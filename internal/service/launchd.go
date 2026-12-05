@@ -2,6 +2,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -111,6 +112,7 @@ func (a Agent) Write(binary, dir string, overrides map[string]string) error {
 	if err != nil {
 		return err
 	}
+	raw = selfCloseBooleans(raw)
 	folder := filepath.Dir(a.Path)
 	if err := os.MkdirAll(folder, 0700); err != nil {
 		return err
@@ -126,6 +128,14 @@ func (a Agent) Write(binary, dir string, overrides map[string]string) error {
 	}
 	// Publish the complete file and keep an existing installation intact.
 	return os.Link(file.Name(), a.Path)
+}
+
+// selfCloseBooleans rewrites the expanded boolean elements encoding/xml
+// produces. launchd's own parser rejects <true></true> and <false></false>
+// with "Invalid property list" even though plutil -lint accepts them.
+func selfCloseBooleans(raw []byte) []byte {
+	raw = bytes.ReplaceAll(raw, []byte("<true></true>"), []byte("<true/>"))
+	return bytes.ReplaceAll(raw, []byte("<false></false>"), []byte("<false/>"))
 }
 
 func (a Agent) Remove() error {
@@ -192,5 +202,14 @@ func commandError(err error, output []byte, args ...string) error {
 	if err == nil {
 		return nil
 	}
-	return fmt.Errorf("launchctl %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(output)))
+	hint := ""
+	if len(args) > 0 && args[0] == "bootstrap" {
+		hint = "\n" + bootstrapHint()
+	}
+	return fmt.Errorf("launchctl %s: %w: %s%s", strings.Join(args, " "), err, strings.TrimSpace(string(output)), hint)
+}
+
+func bootstrapHint() string {
+	return "launchd refused the LaunchAgent. See the reason with: log show --last 5m --predicate 'eventMessage CONTAINS[c] \"" + Label() +
+		"\"'. If macOS blocked it, turn this app on under System Settings > General > Login Items & Extensions > Allow in the Background."
 }

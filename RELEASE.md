@@ -99,6 +99,12 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.10.1
+
+- Fix `bin/takk service install` and the quickstart login-service offer on macOS, which failed with `Bootstrap failed: 5: Input/output error`. The LaunchAgent plist wrote `<true></true>`, which launchd's parser rejects even though `plutil -lint` accepts it. It now writes `<true/>`.
+- A failed `launchctl bootstrap` now adds a hint on how to read launchd's reason and where to allow the item in the background. See the troubleshooting list in `docs/scripts.md`.
+- No action for embedding hosts. Checkout users who answered yes to the login service and saw the failure rebuild and rerun `bin/takk service install`.
+
 ### v0.10.0
 
 - Settings has a Kinds section in place of the comma-separated kinds field, in standalone and embedded Settings. The owner can turn built-in and their own kinds on or off on every board, write when and how agents should use each kind, reset built-in guidance, add kinds and delete their own. Kinds a host publishes through the API are listed read-only. See `docs/settings.md`.
