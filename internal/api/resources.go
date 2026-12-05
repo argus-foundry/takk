@@ -122,8 +122,8 @@ func enabledSettings(kinds []board.Kind) settings {
 }
 
 func (s server) boardSettings(r request) {
-	kinds, err := s.service.Kinds(r.Context(), r.cred, r.id)
-	reply(r.ResponseWriter, http.StatusOK, enabledSettings(kinds), err)
+	kinds, err := s.service.ConfiguredKinds(r.Context(), r.cred, r.id)
+	reply(r.ResponseWriter, http.StatusOK, settings{Kinds: kinds}, err)
 }
 
 func (s server) setBoardKinds(r request) {
