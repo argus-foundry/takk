@@ -1,6 +1,6 @@
 {
   "name": "takk",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "author": { "name": "Aaron Newton" },
   "repository": "https://github.com/argus-foundry/takk",
   "description": "Post decisions and updates to a board, see answered items in the session, and get woken when a human answers.",

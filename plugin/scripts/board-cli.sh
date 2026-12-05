@@ -7,7 +7,7 @@ name=${module##*/}
 command=$1
 shift
 
-if [ "$command" = mcp ] || [ "$command" = claude-permissions ]; then
+if [ "$command" = mcp ] || [ "$command" = claude-permissions ] || [ "$command" = open ]; then
     data_dir=${TAKK_DATA_DIR:-}
     if [ -z "$data_dir" ] && [ -n "${HOME:-}" ]; then
         case "$(uname -s)" in

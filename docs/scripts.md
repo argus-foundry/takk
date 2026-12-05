@@ -1,17 +1,18 @@
 # Checkout scripts and build targets
 
-A checkout ships four scripts at its root and a small Makefile. The scripts set up and run a personal board from the checkout on macOS or Linux. The Makefile targets build and check the code.
+A checkout ships five scripts at its root and a small Makefile. The scripts set up and run a personal board from the checkout on macOS or Linux. The Makefile targets build and check the code.
 
 ## Overview
 
 | Script | Runs | Purpose |
 | --- | --- | --- |
 | `./quickstart.sh` | `bin/takk quickstart --offer-service` | Build the CLI, set up the board and open Decide |
+| `./open.sh` | `bin/takk open` | Open Decide for this project in your browser |
 | `./start.sh` | `bin/takk start` | Start the local server and print its address |
 | `./stop.sh` | `bin/takk stop` | Stop the local server |
 | `./uninstall.sh` | `bin/takk uninstall` | Remove the checkout installation |
 
-`start.sh` is the only launcher script. `stop.sh` and `uninstall.sh` are symbolic links to it. The script reads its own name, drops `.sh` and runs that command on the binary that `bin/.quickstart-cli` points to. It passes every argument through to the command.
+`start.sh` is the only launcher script. `open.sh`, `stop.sh` and `uninstall.sh` are symbolic links to it. The script reads its own name, drops `.sh` and runs that command on the binary that `bin/.quickstart-cli` points to. It passes every argument through to the command.
 
 Each script finds the checkout from its own path, so you can run it from any directory.
 
@@ -73,6 +74,26 @@ Flags: `--data-dir DIR`.
 
 Without `bin/.quickstart-cli`, the script prints **Run ./quickstart.sh to build and set up the checkout.** and exits with status 1.
 
+## `open.sh`
+
+`./open.sh` (or `takk open` on any installed CLI) opens Decide for the current project's board in your browser. Run it from the project.
+
+1. It provisions the project the way quickstart does, without the demo board, and starts the server or reuses the running one. With a LaunchAgent installed for the data directory it starts the LaunchAgent, so it never leaves a second server running.
+2. It mints a fresh one-use review link for the project's board.
+3. It opens the link. On macOS, if a Decide tab for the same address is already open in Safari or in your default browser (Chrome, Arc, Brave or Edge), that tab is focused and navigated to the board instead of a new tab opening. Otherwise, or if scripting is unavailable or denied, it runs `open`. On Linux it runs `xdg-open` when a display is available.
+
+If no browser can be opened, for example over SSH, it prints the link and you open it within 90 seconds.
+
+| Flag | Effect |
+| --- | --- |
+| `--print` | Print the one-use link, and nothing else, instead of opening it. |
+| `--board ID\|NAME` | Focus a board by id, or by exact name ignoring case, instead of the project's board. It must be a board the local reviewer can read. |
+| `--data-dir DIR` | Use `DIR` as the data directory. |
+
+`open` takes no positional arguments. In Claude Code, `/takk open` runs the same command.
+
+**Tab reuse and macOS permissions.** The first time tab reuse talks to your browser, macOS asks whether your terminal (or Claude Code) may control it. Choose **OK** to allow tab reuse. If you choose **Don't Allow**, `open` still works and opens a new tab each time. To change the choice later, open System Settings > Privacy & Security > Automation and turn the browser on under the terminal's entry.
+
 ## `stop.sh`
 
 `./stop.sh` stops the server for the data directory and prints **Server is stopped.** It stops the LaunchAgent's server if one is installed for that data directory, but leaves the LaunchAgent installed, so it starts again at the next login or `./start.sh`. To remove only the LaunchAgent, run `bin/takk service uninstall`.
@@ -110,6 +131,7 @@ Without `bin/.quickstart-cli`, the script prints **No checkout installation foun
 
 The scripts wrap commands you can also run on `bin/takk` directly. Run `bin/takk --help` for the full list.
 
+- `bin/takk open` opens Decide in your browser (see `open.sh`).
 - `bin/takk status` reports whether the server runs, its PID, whether launchd manages it, and the Decide address.
 - `bin/takk service install|uninstall|start|stop|status` manages the macOS LaunchAgent. On Linux it explains that launchd is macOS-only.
 - `bin/takk demo --reset` removes the demo board and its items.
@@ -135,7 +157,9 @@ Set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in the environment
 - **Settings changed while the server runs:** commands report **server is using earlier settings** or **the launchd server is using different settings**. Run `./stop.sh` and then `./start.sh`, or reinstall the LaunchAgent as above.
 - **Stale `bin/.quickstart-cli`:** if `bin/takk` was deleted or renamed, the link points at nothing. `start.sh` then asks you to run quickstart, and `stop.sh` and `uninstall.sh` report **No checkout installation found.** even if a server or LaunchAgent remains. Run `./quickstart.sh` to rebuild the binary and repair the link, then run the script again. To remove only the link, delete `bin/.quickstart-cli`.
 - **Uninstall says to run it through `uninstall.sh`:** `bin/takk uninstall` works only on the checkout binary that quickstart installed. Run `./quickstart.sh` first if you built `bin/takk` with `make build`.
-- **Decide asks for a fresh review link:** run `./quickstart.sh --no-demo --no-browser` from the project and open the printed link within 90 seconds.
+- **Decide asks for a fresh review link:** run `./open.sh` from the project. Use `./open.sh --print` to print the link and open it within 90 seconds.
+- **`open` opens a new tab every time on macOS:** tab reuse needs Automation permission for your browser (see `open.sh` above), and a default browser of Safari, Chrome, Arc, Brave or Edge. Other browsers always get a new tab.
+- **`open` prints a link instead of opening a browser:** no display was found (an SSH session, or no `DISPLAY` or `WAYLAND_DISPLAY` on Linux). Open the printed link from a browser on this machine within 90 seconds.
 - **`service install` fails with `Bootstrap failed: 5: Input/output error`:** launchd refused the LaunchAgent and gives no reason. Read its reason with `log show --last 5m --predicate 'eventMessage CONTAINS[c] "io.argus-foundry.takk"'`. If the board was already running, it keeps running detached, and `bin/takk service install` can be retried. Installing stops a detached server for the same data directory, loads the LaunchAgent, and starts the detached server again if the load fails.
 - **launchd blocks the LaunchAgent:** open System Settings > General > Login Items & Extensions and turn the entry on under **Allow in the Background**, then rerun `bin/takk service install`.
 - **Anything else:** read `server.log` in the data directory and run `bin/takk status`.

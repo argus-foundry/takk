@@ -33,7 +33,7 @@ func main() {
 	}
 
 	switch args[0] {
-	case "serve", "token", "decide", "mcp", "init", "quickstart", "start", "status", "stop", "service", "uninstall", "demo", "claude-permissions":
+	case "serve", "token", "decide", "mcp", "init", "quickstart", "start", "status", "stop", "service", "uninstall", "demo", "claude-permissions", "open":
 		if err := run(args); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -55,6 +55,8 @@ func run(args []string) error {
 		return quickstartCommand(ctx, args[1:], os.Stdin, os.Stdout, os.Stderr)
 	case "claude-permissions":
 		return claudePermissionCommand(ctx, args[1:])
+	case "open":
+		return openCommand(ctx, args[1:], os.Stdout, os.Stderr, openInBrowser)
 	case "start", "status", "stop":
 		return lifecycleCommand(ctx, args[0], args[1:], os.Stdout, os.Stderr)
 	case "service":
@@ -98,6 +100,7 @@ func openBoardService(ctx context.Context, cfg config.Config) (*board.Service, f
 func printHelp() {
 	fmt.Printf("Usage: %s <command> [options]\n\n", brand.Name)
 	fmt.Println("  quickstart  Set up and open the local board")
+	fmt.Println("  open        Open Decide for this project in your browser")
 	fmt.Println("  start       Start the local server")
 	fmt.Println("  status      Show local server status")
 	fmt.Println("  stop        Stop the local server")

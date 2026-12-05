@@ -102,6 +102,12 @@ func TestInstalledPluginFindsCheckoutCLI(t *testing.T) {
 	if err != nil || string(out) != "mcp\n"+project+"\n" {
 		t.Fatalf("launch from uninitialized project: %s (%v)", out, err)
 	}
+	cmd = exec.CommandContext(t.Context(), launcher, "open")
+	cmd.Dir = project
+	out, err = cmd.CombinedOutput()
+	if err != nil || string(out) != "open\n"+project+"\n" {
+		t.Fatalf("open through the recorded CLI path: %s (%v)", out, err)
+	}
 }
 
 func TestOfferClaude(t *testing.T) {

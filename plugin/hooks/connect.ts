@@ -152,3 +152,13 @@ export async function healthy($: Engine): Promise<boolean> {
     return false
   }
 }
+
+/**
+ * The CLI to run: the path `takk quickstart` recorded in the data directory
+ * (so a checkout install works with no PATH entry), else `takk` on PATH.
+ */
+export async function cliPath($: Engine): Promise<string> {
+  const directory = await dataDir($)
+  const recorded = directory ? await readText($, `${directory}/cli-path`) : undefined
+  return recorded?.startsWith('/') ? recorded : PRODUCT
+}
