@@ -262,7 +262,7 @@ func (s *Service) addSetupKinds(ctx context.Context, tx *sql.Tx, keys []string) 
 			}
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO kind_settings(namespace,key,origin) VALUES(?,?,'settings') ON CONFLICT DO NOTHING`,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO kind_settings(namespace,key,origin,auto_default) VALUES(?,?,'settings',0) ON CONFLICT DO NOTHING`,
 			s.settings().Namespace, k.Key); err != nil {
 			return err
 		}

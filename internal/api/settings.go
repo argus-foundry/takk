@@ -138,11 +138,13 @@ func (k kindSettings) change(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, setting, err)
 }
 
-// addToDefaultList adds a built-in kind the kinds setting omits, so turning
-// it on offers it on boards that use the default list.
+// addToDefaultList adds a kind the kinds setting omits, so turning it on
+// offers it on boards that use the default list. It writes the setting
+// before the database so a failure leaves the kind off.
 func (k kindSettings) addToDefaultList(ctx context.Context, key string) error {
-	if !slices.Contains(board.BuiltinKinds, key) {
-		return nil
+	listed, err := k.service.ListedBySetting(ctx, key)
+	if err != nil || !listed {
+		return err
 	}
 	current := k.service.DefaultKindsSetting()
 	if slices.Contains(current, key) {
@@ -161,10 +163,15 @@ func (k kindSettings) saveDefaultList(ctx context.Context, keys []string) error 
 }
 
 func (k kindSettings) remove(w http.ResponseWriter, r *http.Request) {
+	// The kinds setting changes first: if the delete then fails, a Settings
+	// kind stays in the default list through the catalog.
 	key := r.PathValue("key")
-	err := k.service.DeleteSettingsKind(r.Context(), key)
+	err := k.service.CheckDeletable(r.Context(), key)
 	if current := k.service.DefaultKindsSetting(); err == nil && slices.Contains(current, key) {
 		err = k.saveDefaultList(r.Context(), slices.DeleteFunc(current, func(k string) bool { return k == key }))
+	}
+	if err == nil {
+		err = k.service.DeleteSettingsKind(r.Context(), key)
 	}
 	reply(w, http.StatusNoContent, nil, err)
 }

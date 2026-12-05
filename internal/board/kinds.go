@@ -358,7 +358,7 @@ func (s *Service) PublishKind(ctx context.Context, cred Credential, k Kind) (Kin
 			return Kind{}, err
 		}
 		_, err = tx.ExecContext(ctx, `INSERT INTO kind_settings(namespace,key,origin) VALUES(?,?,'host')
-			ON CONFLICT DO UPDATE SET origin='host', deleted=0`, s.settings().Namespace, k.Key)
+			ON CONFLICT DO UPDATE SET origin='host', deleted=0, disabled=0, guidance=NULL`, s.settings().Namespace, k.Key)
 		return k, err
 	})
 }

@@ -242,9 +242,12 @@ async function verifyKinds(page, fixture, phone, screenshots) {
     data: { kind: 'local/release-note', subject: 'v2 shipped' }, headers: agent });
   assert.equal(refused.status(), 400);
   assert.match((await refused.json()).message, /turned off in Settings > Kinds/);
+  await note.getByLabel('When and how to use it').fill('Unsaved draft');
   await note.getByRole('switch', { name: 'Release note' }).click();
   await status.getByText('Release note is on.').waitFor();
   assert.ok((await offered()).includes('local/release-note'));
+  assert.equal(await note.getByLabel('When and how to use it').inputValue(), 'Unsaved draft', 'toggling keeps unsaved guidance');
+  assert.equal(await note.getByRole('button', { name: 'Save guidance' }).isDisabled(), false);
 
   // Edit and reset a built-in kind.
   const decision = row('decision');

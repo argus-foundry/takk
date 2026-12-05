@@ -256,3 +256,55 @@ func TestSetupKindsBelongToSettings(t *testing.T) {
 		t.Fatalf("setup kind = %+v, %v", setting, ok)
 	}
 }
+
+func TestHostClaimsDeletedKindTurnedOn(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	b := must(s.ResolveBoard(ctx, agent, 0))
+	must(s.CreateSettingsKind(ctx, board.KindDraft{Key: "local/x", Label: "X", Guidance: "Owner text."}))
+	must(s.SetKindEnabled(ctx, "local/x", false))
+	must(struct{}{}, s.DeleteSettingsKind(ctx, "local/x"))
+	def := board.Kind{Key: "local/x", Label: "X", Purpose: "Host text.", Initial: "open",
+		States:      []board.State{{Key: "open"}, {Key: "done", Terminal: true}},
+		Transitions: []board.Transition{{Key: "done", From: "open", To: "done", Roles: []board.Role{board.Human}, Feedback: board.FeedbackTransition}}}
+	must(s.PublishKind(ctx, admin, def))
+	must(s.SetBoardKinds(ctx, admin, b.ID, []string{"decision", "local/x"}))
+	if keys := kindKeys(must(s.Kinds(ctx, agent, b.ID))); !slices.Contains(keys, "local/x") {
+		t.Fatalf("claimed host kind is still off: %v", keys)
+	}
+}
+
+func TestLastKindGuardIgnoresMissingKinds(t *testing.T) {
+	ctx := context.Background()
+	s, _, _, _ := fixture(t, board.ProjectMode)
+	must(struct{}{}, s.SetSettings(board.Settings{Namespace: "test", EnabledKinds: []string{"decision", "acme/never-published"}}))
+	if _, err := s.SetKindEnabled(ctx, "decision", false); !errors.Is(err, board.ErrInvalid) {
+		t.Fatalf("turning off the only real kind: %v", err)
+	}
+}
+
+func TestSetupKindsFollowTheKindsSetting(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, _ := fixture(t, board.ProjectMode)
+	b := must(s.ResolveBoard(ctx, agent, 0))
+	must(struct{}{}, s.ApplySetupSettings(ctx, nil, []string{"decision", "local/check"}, func() error { return nil }))
+	listed := must(s.ListedBySetting(ctx, "local/check"))
+	if !listed {
+		t.Fatal("a setup kind should be listed by the kinds setting")
+	}
+	// The owner removed it from the kinds setting before upgrading.
+	must(struct{}{}, s.SetSettings(board.Settings{Namespace: "test", EnabledKinds: []string{"decision"}}))
+	if setting, _ := settingFor(t, s, "local/check"); setting.Enabled {
+		t.Fatalf("removed setup kind shows on: %+v", setting)
+	}
+	if keys := kindKeys(must(s.Kinds(ctx, agent, b.ID))); slices.Contains(keys, "local/check") {
+		t.Fatalf("removed setup kind came back: %v", keys)
+	}
+	if listed := must(s.ListedBySetting(ctx, "decision")); !listed {
+		t.Fatal("built-ins are listed by the kinds setting")
+	}
+	must(s.CreateSettingsKind(ctx, board.KindDraft{Key: "local/new", Label: "New", Guidance: "x"}))
+	if listed := must(s.ListedBySetting(ctx, "local/new")); listed {
+		t.Fatal("a kind added in Settings is always in the default list")
+	}
+}

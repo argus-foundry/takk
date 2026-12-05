@@ -49,8 +49,10 @@ window.SettingsKinds = (() => {
   }
 
   // rerender replaces one row and keeps keyboard focus on the same control.
+  // Unless the guidance itself was saved, unsaved guidance text is kept.
   function rerender(key, focus) {
     const old = list.querySelector(`[data-key="${CSS.escape(key)}"]`);
+    const draft = focus === 'guidance' ? null : old?.querySelector('textarea.kind-guidance');
     const setting = kinds.find(kind => kind.key === key);
     if (!setting) {
       old?.remove();
@@ -61,6 +63,11 @@ window.SettingsKinds = (() => {
     if (old) old.replaceWith(row);
     else if (hostRow && setting.origin !== 'host') hostRow.before(row);
     else list.append(row);
+    const guidance = row.querySelector('textarea.kind-guidance');
+    if (draft && !draft.readOnly && draft.value !== draft.defaultValue && guidance) {
+      guidance.value = draft.value;
+      guidance.dispatchEvent(new Event('input'));
+    }
     if (focus) row.querySelector(`[data-control="${focus}"]`)?.focus();
   }
 
@@ -128,7 +135,7 @@ window.SettingsKinds = (() => {
     guidance.id = guidanceID;
     guidance.rows = 3;
     guidance.maxLength = 4096;
-    guidance.value = setting.guidance;
+    guidance.defaultValue = setting.guidance;
     guidance.dataset.control = 'guidance';
     row.append(label, guidance);
 

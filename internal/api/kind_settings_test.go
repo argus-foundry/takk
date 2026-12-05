@@ -101,7 +101,13 @@ func TestKindSettingsAPI(t *testing.T) {
 		Transitions: []board.Transition{{Key: "done", From: "open", To: "done", Roles: []board.Role{board.Human}, Feedback: board.FeedbackTransition}}}
 	must(f.service.PublishKind(ctx, board.Bearer(f.admin), kind))
 	f.call(t, "PATCH", path+"/host/task", 403, map[string]bool{"enabled": false}, headers)
+	// A refused delete leaves the kinds setting alone, even when it names the kind.
+	must(struct{}{}, f.service.SetSettings(board.Settings{Namespace: "test", Mode: board.ProjectMode, AllowOverride: true, EnabledKinds: []string{"decision", "fyi", "todo", "host/task"}}))
+	saved := len(backend.saved)
 	f.call(t, "DELETE", path+"/host/task", 403, nil, headers)
+	if len(backend.saved) != saved {
+		t.Fatalf("refused delete wrote the kinds setting: %v", backend.saved)
+	}
 
 	f.call(t, "DELETE", path+"/local/release-note", 403, nil, noCSRF)
 	f.call(t, "DELETE", path+"/local/release-note", 204, nil, headers)

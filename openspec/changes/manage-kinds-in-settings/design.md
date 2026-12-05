@@ -12,13 +12,13 @@ Non-goals: editing a custom kind's fields, states or transitions in the browser;
 
 ### D1. A catalog table records origin and owner state
 
-Add `kind_settings(namespace, key, origin, disabled, deleted, guidance, created)` keyed by namespace and key. `origin` is `builtin`, `settings` or `host`. Rows are optional for built-ins (no row means on, default guidance). `PublishKind` upserts `origin='host'`, because only API callers with the kind-authoring grant reach it. It returns a conflict for a key the owner created in Settings, so an API caller cannot change the owner's kind; after the owner deletes it, an API caller can publish the key as a host kind. Creating a kind in Settings, and the existing setup path that creates custom kinds from the `kinds` setting, insert `origin='settings'`.
+Add `kind_settings(namespace, key, origin, disabled, deleted, guidance, auto_default)` keyed by namespace and key. `origin` is `builtin`, `settings` or `host`. Rows are optional for built-ins (no row means on, default guidance). `PublishKind` upserts `origin='host'`, because only API callers with the kind-authoring grant reach it. It returns a conflict for a key the owner created in Settings, so an API caller cannot change the owner's kind; after the owner deletes it, an API caller can publish the key as a host kind. Creating a kind in Settings, and the existing setup path that creates custom kinds from the `kinds` setting, insert `origin='settings'`.
 
-The migration classifies existing custom kinds: a kind whose latest definition has the purpose the setup path writes is `settings`; every other custom kind is `host`.
+The migration classifies existing custom kinds: a kind whose latest definition has the purpose the setup path writes is `settings`; every other custom kind is `host`. Setup-path kinds get `auto_default=0`, so they stay in the default list only while the `kinds` setting names them; an owner who removed one from that setting before upgrading does not see it come back. Kinds added with Add kind get `auto_default=1`.
 
 ### D2. Effective kinds are the board list filtered by the catalog
 
-A board's configured list is its own list or, when it has none, the default list: the `kinds` setting followed by every Settings kind that is not already in it. The effective list removes turned-off and deleted kinds. `board_kinds`, REST kind discovery and posting use the effective list. Board settings reads return the configured list, so a host that reads and writes a board's list does not lose a kind that is only turned off.
+A board's configured list is its own list or, when it has none, the default list: the `kinds` setting followed by every kind added with Add kind (`auto_default=1`) that is not already in it. The effective list removes turned-off and deleted kinds. `board_kinds`, REST kind discovery and posting use the effective list. Board settings reads return the configured list, so a host that reads and writes a board's list does not lose a kind that is only turned off.
 
 Including Settings kinds in the default list means a kind the owner adds is offered at once on every board that uses the default list, without the page writing the configuration file. Boards with their own list are unchanged; API callers add the kind to them as today.
 
@@ -28,7 +28,7 @@ Rejected alternative: make the default list "every built-in, Settings and host k
 
 A built-in row shows on only when the kind is not turned off and is in the default list. Turning a built-in on clears the off flag and, if the `kinds` setting omits it, adds it through the existing settings backend, which writes the configuration file and applies it live. Turning it off only sets the flag, so turning it on again restores it on every board whose list includes it. The configuration write happens before the database change, so a failure leaves the kind off.
 
-A Settings kind is always in the default list, so its toggle is only the off flag. Host kinds have no toggle.
+A kind added with Add kind is always in the default list, so its toggle is only the off flag. A setup-path Settings kind behaves like a built-in. Host kinds have no toggle.
 
 ### D4. Guidance is the kind's purpose
 
@@ -42,11 +42,11 @@ The setup path already clones the FYI preset for custom keys. Settings uses the 
 
 ### D6. Deletion
 
-Only Settings kinds can be deleted. Deletion marks the catalog row deleted, removes the key from every board's own list (a board left with an empty list falls back to the default list) and from the `kinds` setting. Kind versions stay in the `kinds` table, so existing items render and can be answered and closed. Posting, re-kinding to it and adding it to a board list are rejected. Creating a kind with the same key later revives it as the next version.
+Only Settings kinds can be deleted. The handler checks the kind can be deleted, removes the key from the `kinds` setting, and then marks the catalog row deleted and removes the key from every board's own list (a board left with an empty list falls back to the default list). The setting is written first so a failed database change never leaves a deleted key in it. Kind versions stay in the `kinds` table, so existing items render and can be answered and closed. Posting, re-kinding to it and adding it to a board list are rejected. Creating a kind with the same key later revives it as the next version.
 
 ### D7. At least one kind stays on
 
-Turning off or deleting a kind is rejected when no kind in the effective default list would remain.
+Turning off or deleting a kind is rejected when no published kind in the effective default list would remain.
 
 ### D8. MCP instructions
 

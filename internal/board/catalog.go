@@ -64,12 +64,21 @@ type catalogEntry struct {
 	disabled bool
 	deleted  bool
 	guidance sql.NullString
+	// autoDefault puts a Settings kind in the default list without the kinds
+	// setting naming it.
+	autoDefault bool
+}
+
+// listedBySetting reports whether the kinds setting decides if the kind is in
+// the default list.
+func (e catalogEntry) listedBySetting() bool {
+	return e.origin == OriginBuiltin || e.origin == OriginSettings && !e.autoDefault
 }
 
 const lastKindMessage = "At least one kind must stay on."
 
 func (s *Service) catalogEntries(ctx context.Context, tx *sql.Tx) (map[string]catalogEntry, []catalogEntry, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT key,origin,disabled,deleted,guidance FROM kind_settings WHERE namespace=? ORDER BY rowid`, s.settings().Namespace)
+	rows, err := tx.QueryContext(ctx, `SELECT key,origin,disabled,deleted,guidance,auto_default FROM kind_settings WHERE namespace=? ORDER BY rowid`, s.settings().Namespace)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -78,7 +87,7 @@ func (s *Service) catalogEntries(ctx context.Context, tx *sql.Tx) (map[string]ca
 	var ordered []catalogEntry
 	for rows.Next() {
 		var e catalogEntry
-		if err := rows.Scan(&e.key, &e.origin, &e.disabled, &e.deleted, &e.guidance); err != nil {
+		if err := rows.Scan(&e.key, &e.origin, &e.disabled, &e.deleted, &e.guidance, &e.autoDefault); err != nil {
 			return nil, nil, err
 		}
 		byKey[e.key] = e
@@ -89,8 +98,8 @@ func (s *Service) catalogEntries(ctx context.Context, tx *sql.Tx) (map[string]ca
 
 func (s *Service) catalogEntry(ctx context.Context, tx *sql.Tx, key string) (catalogEntry, error) {
 	e := catalogEntry{key: key}
-	err := tx.QueryRowContext(ctx, `SELECT origin,disabled,deleted,guidance FROM kind_settings WHERE namespace=? AND key=?`,
-		s.settings().Namespace, key).Scan(&e.origin, &e.disabled, &e.deleted, &e.guidance)
+	err := tx.QueryRowContext(ctx, `SELECT origin,disabled,deleted,guidance,auto_default FROM kind_settings WHERE namespace=? AND key=?`,
+		s.settings().Namespace, key).Scan(&e.origin, &e.disabled, &e.deleted, &e.guidance, &e.autoDefault)
 	if errors.Is(err, sql.ErrNoRows) {
 		if _, ok := builtinGuidance[key]; ok {
 			return catalogEntry{key: key, origin: OriginBuiltin}, nil
@@ -114,7 +123,7 @@ func (s *Service) builtinGuidance(ctx context.Context, tx *sql.Tx, key string) (
 // defaultKeys returns the kinds setting followed by every Settings kind.
 func (s *Service) defaultKeys(ctx context.Context, tx *sql.Tx) ([]string, error) {
 	keys := slices.Clone(s.settings().EnabledKinds)
-	rows, err := tx.QueryContext(ctx, `SELECT key FROM kind_settings WHERE namespace=? AND origin='settings' AND deleted=0 ORDER BY rowid`, s.settings().Namespace)
+	rows, err := tx.QueryContext(ctx, `SELECT key FROM kind_settings WHERE namespace=? AND origin='settings' AND auto_default=1 AND deleted=0 ORDER BY rowid`, s.settings().Namespace)
 	if err != nil {
 		return nil, err
 	}
@@ -191,6 +200,18 @@ func (s *Service) GuidanceKinds(ctx context.Context) ([]Kind, error) {
 	})
 }
 
+// ListedBySetting reports whether turning key on must add it to the kinds
+// setting: built-ins, and Settings kinds created through that setting.
+func (s *Service) ListedBySetting(ctx context.Context, key string) (bool, error) {
+	return transact(ctx, s.db, func(tx *sql.Tx) (bool, error) {
+		e, err := s.catalogEntry(ctx, tx, key)
+		if errors.Is(err, ErrNotFound) {
+			return false, nil
+		}
+		return err == nil && !e.deleted && e.listedBySetting(), err
+	})
+}
+
 // DefaultKindsSetting returns the kinds setting, which starts the default list.
 func (s *Service) DefaultKindsSetting() []string {
 	return slices.Clone(s.settings().EnabledKinds)
@@ -248,6 +269,8 @@ func (s *Service) kindSetting(ctx context.Context, tx *sql.Tx, e catalogEntry) (
 	if e.origin == OriginBuiltin {
 		setting.DefaultGuidance = builtinGuidance[e.key]
 		setting.Customized = e.guidance.Valid
+	}
+	if e.listedBySetting() {
 		setting.Enabled = setting.Enabled && slices.Contains(s.settings().EnabledKinds, e.key)
 	}
 	return setting, nil
@@ -323,7 +346,7 @@ func (s *Service) CreateSettingsKind(ctx context.Context, draft KindDraft) (Kind
 			return KindSetting{}, err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO kind_settings(namespace,key,origin) VALUES(?,?,'settings')
-			ON CONFLICT DO UPDATE SET origin='settings', disabled=0, deleted=0, guidance=NULL`, s.settings().Namespace, key); err != nil {
+			ON CONFLICT DO UPDATE SET origin='settings', disabled=0, deleted=0, guidance=NULL, auto_default=1`, s.settings().Namespace, key); err != nil {
 			return KindSetting{}, err
 		}
 		return s.kindSettingFor(ctx, tx, key)
@@ -421,12 +444,8 @@ func (s *Service) SetKindEnabled(ctx context.Context, key string, enabled bool) 
 // authorize the owner and remove the key from the kinds setting.
 func (s *Service) DeleteSettingsKind(ctx context.Context, key string) error {
 	_, err := transact(ctx, s.db, func(tx *sql.Tx) (struct{}, error) {
-		e, err := s.ownerKind(ctx, tx, key)
-		if err != nil {
+		if err := s.deletable(ctx, tx, key); err != nil {
 			return struct{}{}, err
-		}
-		if e.origin == OriginBuiltin {
-			return struct{}{}, fmt.Errorf("%w: built-in kinds cannot be deleted; turn them off instead", ErrForbidden)
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE kind_settings SET deleted=1 WHERE namespace=? AND key=?`, s.settings().Namespace, key); err != nil {
 			return struct{}{}, err
@@ -437,6 +456,25 @@ func (s *Service) DeleteSettingsKind(ctx context.Context, key string) error {
 		return struct{}{}, s.requireDefaultKind(ctx, tx)
 	})
 	return err
+}
+
+// CheckDeletable reports why the owner cannot delete key, if they cannot.
+func (s *Service) CheckDeletable(ctx context.Context, key string) error {
+	_, err := transact(ctx, s.db, func(tx *sql.Tx) (struct{}, error) {
+		return struct{}{}, s.deletable(ctx, tx, key)
+	})
+	return err
+}
+
+func (s *Service) deletable(ctx context.Context, tx *sql.Tx, key string) error {
+	e, err := s.ownerKind(ctx, tx, key)
+	if err != nil {
+		return err
+	}
+	if e.origin == OriginBuiltin {
+		return fmt.Errorf("%w: built-in kinds cannot be deleted; turn them off instead", ErrForbidden)
+	}
+	return nil
 }
 
 func (s *Service) removeFromBoardLists(ctx context.Context, tx *sql.Tx, key string) error {
@@ -492,10 +530,16 @@ func (s *Service) requireDefaultKind(ctx context.Context, tx *sql.Tx) error {
 	if keys, err = s.effectiveKeys(ctx, tx, keys); err != nil {
 		return err
 	}
-	if len(keys) == 0 {
-		return fmt.Errorf("%w: %s", ErrInvalid, lastKindMessage)
+	for _, key := range keys {
+		_, err := s.loadKind(ctx, tx, key, 0)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return err
+		}
 	}
-	return nil
+	return fmt.Errorf("%w: %s", ErrInvalid, lastKindMessage)
 }
 
 // deletedKind reports whether key names a deleted kind.
