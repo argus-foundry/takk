@@ -86,7 +86,16 @@ func TestMCPCommandProcess(t *testing.T) {
 	os.Exit(0)
 }
 
-func TestMCPCommandFromUninitializedProject(t *testing.T) {
+func TestMCPCommandFromUninitializedProject(t *testing.T) { uninitializedProject(t, false) }
+
+// With the browser domain active the proxy must still use the loopback
+// address: the MCP endpoint refuses the domain's Host header, which used to
+// surface as a rejected credential on every call.
+func TestMCPCommandFromUninitializedProjectWithDomainActive(t *testing.T) {
+	uninitializedProject(t, true)
+}
+
+func uninitializedProject(t *testing.T, domain bool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	home := t.TempDir()
@@ -109,6 +118,12 @@ func TestMCPCommandFromUninitializedProject(t *testing.T) {
 	server := httptest.NewUnstartedServer(mux)
 	defer server.Close()
 	cfg.Port = server.Listener.Addr().(*net.TCPAddr).Port
+	if domain {
+		cfg.Setup.Address, cfg.Setup.DomainOrigin = "domain", "https://"+brand.DomainHost
+		if !cfg.UsesDomain() {
+			t.Fatal("test config does not activate the domain")
+		}
+	}
 	service, closeDB, err := openBoardService(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
