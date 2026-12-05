@@ -163,17 +163,18 @@ test('a disabled plugin does not run /takk open', async ($, on) => {
   expect(runs).toEqual([])
 })
 
-test('the band offers [view board] that runs the same open path as /takk', async ($, on) => {
+test('the band offers a bracket-free view board link that runs the same open path as /takk', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false }, version: 1 } }))
   const runs = openSession($, on, '/opt/checkout/bin/takk')
   const ui = await $.ui.mount(BAND)
-  expect(await ui.find({ type: 'Button', text: /\[view board\]/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', text: /^view board$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', text: /[[\]]/ })).toBeFalsy()
   await ui.press({ key: 'view' })
   expect(runs.map(r => r.argv)).toEqual([['/opt/checkout/bin/takk', 'open']])
   await ui.unmount()
 })
 
-test('the band has no [view board] while the board is offline', async ($, on) => {
+test('the band has no view board link while the board is offline', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: true }, version: 1 } }))
   const ui = await $.ui.mount(BAND)
   expect(await ui.find({ type: 'Text', text: /offline/ })).toBeTruthy()
