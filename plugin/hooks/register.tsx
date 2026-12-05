@@ -87,6 +87,8 @@ async function safe(work: () => Promise<unknown>): Promise<void> {
 async function start($: Engine, m: Mod): Promise<void> {
   stop(m)
   await update($, owner, () => m.boot)
+  // Nothing has answered yet: show "connecting", not offline, until the first check completes.
+  await update($, status, () => ({ open: 0, answered: 0, isOffline: false, isConnecting: true }) satisfies Status)
   if ((await $.env.get('TAKK_AUTOSTART')) === '1') await safe(() => startService($, m))
   m.waker = new Waker(envFor($, m))
   const waker = m.waker
@@ -130,6 +132,12 @@ const VERIFY_EVERY_MS = 1000
 
 /** What the person sees when the pane tab loaded; Decide cannot reveal the pane itself. */
 const PANE_OPENED = 'Opened Decide in the Browser pane. Press ⇧⌘B if you do not see it.'
+
+/** What `open --print --pane` says when Settings leaves the pane off: not a failure, so nothing to explain. */
+const PANE_OFF = /turned off in Settings/
+
+/** Either the pane opened (`text`), or why it did not. A missing `reason` means the pane was not wanted (terminal session, setting off). Reasons never contain the link. */
+type PaneResult = { text: string } | { reason: string | undefined }
 
 
 /** Calls one browser tool and keeps only what the opener reads; the raw result, which can repeat the link, goes no further. */
@@ -180,13 +188,14 @@ async function tabLoaded($: Engine, server: string, ref: TabRef): Promise<'loade
  * server: it is never returned, toasted or logged, and nothing the server
  * answers is echoed, because a result can repeat the URL.
  */
-async function openInPane($: Engine): Promise<string | undefined> {
+async function openInPane($: Engine): Promise<PaneResult> {
   let opened: { server: string; tab: TabRef } | undefined
   try {
-    if (!(await $.session.surfaces()).includes('desktop')) return undefined
+    if (!(await $.session.surfaces()).includes('desktop')) return { reason: undefined }
     const run = await $.process.run([await cliPath($), 'open', '--print', '--pane'], { timeoutMs: 30_000 })
     const url = run.stdout.trim()
-    if (run.exitCode !== 0 || !/^https?:\/\/\S+$/.test(url)) return undefined
+    if (run.exitCode !== 0) return { reason: PANE_OFF.test(run.stderr) ? undefined : 'the CLI could not provide a link' }
+    if (!/^https?:\/\/\S+$/.test(url)) return { reason: 'the CLI printed no link' }
     let server: string | undefined
     for (const name of BROWSER_SERVERS) {
       const connection = await $.mcp.connect(name)
@@ -195,9 +204,9 @@ async function openInPane($: Engine): Promise<string | undefined> {
         break
       }
     }
-    if (server === undefined) return undefined
+    if (server === undefined) return { reason: 'the browser server is not available' }
     const before = await browserCall($, server, 'tabs_context')
-    if (before.isError) return undefined
+    if (before.isError) return { reason: 'the browser has no tab tools to check the page' }
     const existing = before.tabs.find(t => isDecideTab(t.url, url))
     let tab: TabRef | undefined
     if (existing) {
@@ -205,23 +214,23 @@ async function openInPane($: Engine): Promise<string | undefined> {
       if (!moved.isError) tab = existing
     } else {
       const started = await browserCall($, server, 'preview_start', { url })
-      if (started.isError) return undefined
+      if (started.isError) return { reason: 'the browser would not open a tab' }
       const known = new Set(before.tabs.map(t => t.id))
       tab = started.tabId ?? (await browserCall($, server, 'tabs_context')).tabs.find(candidate => !known.has(candidate.id))
     }
-    if (tab === undefined) return undefined
+    if (tab === undefined) return { reason: 'the new tab could not be found' }
     opened = { server, tab }
     for (let i = 0; i < VERIFY_TRIES; i++) {
       const state = await tabLoaded($, server, tab)
-      if (state === 'loaded') return PANE_OPENED
-      if (state === 'gone') return undefined
+      if (state === 'loaded') return { text: PANE_OPENED }
+      if (state === 'gone') return { reason: 'the tab was closed' }
       await $.clock.sleep(VERIFY_EVERY_MS)
     }
     await wipeTab($, server, tab)
-    return undefined
+    return { reason: "the page didn't load in 10 seconds" }
   } catch {
     if (opened) await safe(() => wipeTab($, opened!.server, opened!.tab))
-    return undefined
+    return { reason: 'an unexpected error' }
   }
 }
 
@@ -232,7 +241,15 @@ async function openInPane($: Engine): Promise<string | undefined> {
  */
 async function openDecide($: Engine): Promise<string> {
   const pane = await openInPane($)
-  if (pane !== undefined) return pane
+  if ('text' in pane) return pane.text
+  const outcome = await openExternal($)
+  if (pane.reason === undefined) return outcome
+  const why = pane.reason
+  await safe(async () => $.ui.log(`${PRODUCT}: desktop pane fell back to the browser: ${why}`))
+  return `Couldn't open the desktop pane (${why}); ${outcome.charAt(0).toLowerCase()}${outcome.slice(1)}`
+}
+
+async function openExternal($: Engine): Promise<string> {
   try {
     const run = await $.process.run([await cliPath($), 'open'], { timeoutMs: 30_000 })
     if (run.exitCode !== 0) return `Could not open Decide: ${run.stderr.trim().split('\n')[0] || 'the CLI failed'}`
@@ -330,11 +347,17 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     return (
       <Box>
-        <Text dimColor>{PRODUCT} board: {s.open} open</Text>
-        <Text dimColor> • </Text>
-        <Text color={s.answered > 0 ? 'warning' : undefined} bold={s.answered > 0}>
-          {s.answered} answered
-        </Text>
+        {s.isConnecting ? (
+          <Text dimColor>{PRODUCT} board: connecting…</Text>
+        ) : (
+          <Text dimColor>{PRODUCT} board: {s.open} open</Text>
+        )}
+        {s.isConnecting ? null : <Text dimColor> • </Text>}
+        {s.isConnecting ? null : (
+          <Text color={s.answered > 0 ? 'warning' : undefined} bold={s.answered > 0}>
+            {s.answered} answered
+          </Text>
+        )}
         <Text dimColor> • </Text>
         {s.isOffline ? <Text color="warning">⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => $.ui.toast(await openDecide($)))}><Text color="suggestion" underline>view takk board</Text></Button>}
       </Box>

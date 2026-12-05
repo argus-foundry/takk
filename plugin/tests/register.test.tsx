@@ -13,6 +13,28 @@ test('the band shows open and answered counts', async ($, on) => {
   await ui.unmount()
 })
 
+test('the band says connecting, with no counts and no offline badge, before the first answer', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 0, answered: 0, isOffline: false, isConnecting: true }, version: 1 } }))
+  const runs = openSession($, on, undefined)
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /connecting/ }))?.text).toBe('takk board: connecting…')
+  expect(await ui.find({ type: 'Text', text: /offline/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /open|answered/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Button', text: /^view takk board$/ })).toBeTruthy()
+  expect(await ui.findAll({ type: 'Text', text: /^ • $/ })).toHaveLength(1)
+  await ui.press({ key: 'view' })
+  expect(runs.map(r => r.argv)).toEqual([['takk', 'open']])
+  await ui.unmount()
+})
+
+test('the band shows counts once the board answered, never connecting', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 2, answered: 1, isOffline: false, isConnecting: false }, version: 1 } }))
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /connecting/ })).toBeFalsy()
+  expect((await ui.find({ type: 'Text', text: /2 open/ }))?.text).toContain('takk board: 2 open')
+  await ui.unmount()
+})
+
 test('the band flags an unreachable board', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: true }, version: 1 } }))
   const ui = await $.ui.mount(BAND)
@@ -121,6 +143,7 @@ function openSession($: any, on: any, cliPathFile: string | undefined, result = 
   on('env.get', (_: unknown, e: { name: string }) => ({
     value: e.name === 'TAKK_DATA_DIR' ? '/data' : e.name === 'TAKK_PLUGIN_DISABLED' ? disabled : undefined,
   }))
+  on('session.surfaces', () => ({ value: ['terminal'] }))
   on('fs.read', (_: unknown, e: { path: string }) => {
     if (e.path === '/data/cli-path' && cliPathFile !== undefined) return { value: cliPathFile }
     throw new Error('ENOENT')
@@ -213,7 +236,7 @@ type Opts = {
   /** How the pane's browser behaves for the tab Decide opens. */
   pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed'
   existing?: Tab[]
-  printed?: { exitCode: number; stdout: string }
+  printed?: { exitCode: number; stdout: string; stderr?: string }
   printThrows?: boolean
 }
 
@@ -223,6 +246,7 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
   const runs: string[][] = []
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   const toasts: string[] = []
+  const logs: string[] = []
   const connects: string[] = []
   const tabs: Tab[] = [...(opts.existing ?? [])]
   const settled = () => pane === 'loads' || pane === 'noTabId'
@@ -273,15 +297,20 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
     if (e.argv.includes('--pane')) return { value: { ...RUN_OK, ...(opts.printed ?? { exitCode: 0, stdout: `${LINK}\n` }) } }
     return { value: RUN_OK }
   })
+  on('ui.log', (_: unknown, e: { text: string }) => {
+    logs.push(e.text)
+    return { value: undefined }
+  })
   on('ui.toast', (_: unknown, e: { text: string }) => {
     toasts.push(e.text)
     return { value: undefined }
   })
-  return { runs, calls, toasts, connects, tabs, tools: () => calls.map(c => c.tool) }
+  return { runs, calls, toasts, logs, connects, tabs, tools: () => calls.map(c => c.tool) }
 }
 
 const PRINT = ['takk', 'open', '--print', '--pane']
 const EXTERNAL = ['takk', 'open']
+const FELL_BACK = (why: string) => `Couldn't open the desktop pane (${why}); opened Decide in your browser.`
 
 test('in the desktop app /takk opens a Decide tab, waits until it loaded, and never echoes the link', async ($, on) => {
   const s = desktopSession($, on)
@@ -319,15 +348,16 @@ test('a tab that never loads is closed and the external browser opens, leaving n
   expect(s.calls.find(c => c.tool === 'tabs_close')?.args).toEqual({ tabId: 7 })
   expect(s.tabs).toEqual([])
   expect(s.runs).toEqual([PRINT, EXTERNAL])
-  expect(text).toBe('Opened Decide in your browser.')
-  expect(text).not.toContain('SECRET')
+  expect(text).toBe(FELL_BACK("the page didn't load in 10 seconds"))
+  expect(s.logs).toEqual(["takk: desktop pane fell back to the browser: the page didn't load in 10 seconds"])
+  expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
 })
 
 test('a blank page counts as not rendered', async ($, on) => {
   const s = desktopSession($, on, { pane: 'blank' })
   s.tabs.length = 0
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
-  expect(text).toBe('Opened Decide in your browser.')
+  expect(text).toBe(FELL_BACK("the page didn't load in 10 seconds"))
   expect(s.runs).toEqual([PRINT, EXTERNAL])
 })
 
@@ -344,8 +374,8 @@ test('without the pane\'s tab tools nothing is opened and the external browser i
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(s.tools()).toEqual(['tabs_context'])
   expect(s.runs).toEqual([PRINT, EXTERNAL])
-  expect(text).toBe('Opened Decide in your browser.')
-  expect(text).not.toContain('SECRET')
+  expect(text).toBe(FELL_BACK('the browser has no tab tools to check the page'))
+  expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
 })
 
 test('a missing browser server falls back to the CLI open path', async ($, on) => {
@@ -353,7 +383,7 @@ test('a missing browser server falls back to the CLI open path', async ($, on) =
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(s.runs).toEqual([PRINT, EXTERNAL])
   expect(s.calls).toEqual([])
-  expect(text).toBe('Opened Decide in your browser.')
+  expect(text).toBe(FELL_BACK('the browser server is not available'))
 })
 
 for (const pane of ['startError', 'startThrows'] as const) {
@@ -361,8 +391,8 @@ for (const pane of ['startError', 'startThrows'] as const) {
     const s = desktopSession($, on, { pane })
     const { text } = await $.command.run({ command: 'takk', args: 'open' })
     expect(s.runs).toEqual([PRINT, EXTERNAL])
-    expect(text).toBe('Opened Decide in your browser.')
-    expect(text).not.toContain('SECRET')
+    expect(text).toBe(FELL_BACK(pane === 'startError' ? 'the browser would not open a tab' : 'an unexpected error'))
+    expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
   })
 }
 
@@ -377,24 +407,26 @@ test('a CLI that prints no link falls back without calling the browser', async (
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(s.calls).toEqual([])
   expect(s.runs).toEqual([PRINT, EXTERNAL])
-  expect(text).toBe('Opened Decide in your browser.')
+  expect(text).toBe(FELL_BACK('the CLI printed no link'))
 })
 
 test('a failed --print falls back and never echoes its output', async ($, on) => {
   const s = desktopSession($, on, { printed: { exitCode: 1, stdout: LINK } })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(s.calls).toEqual([])
-  expect(text).not.toContain('SECRET')
+  expect(text).toBe(FELL_BACK('the CLI could not provide a link'))
+  expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
 })
 
 test('with the Settings option off, a desktop session opens the external browser and never touches the browser server', async ($, on) => {
   // `open --print --pane` refuses with a failure and no output while the option is off (the default).
-  const s = desktopSession($, on, { printed: { exitCode: 1, stdout: '' } })
+  const s = desktopSession($, on, { printed: { exitCode: 1, stdout: '', stderr: 'the Claude desktop browser pane is turned off in Settings\n' } })
   const { text } = await $.command.run({ command: 'takk', args: '' })
   expect(s.runs).toEqual([PRINT, EXTERNAL])
   expect(s.connects).toEqual([])
   expect(s.calls).toEqual([])
-  expect(text).toBe('Opened Decide in your browser.')
+  expect(text).toBe('Opened Decide in your browser.') // off is the default: nothing to explain
+  expect(s.logs).toEqual([])
 })
 
 test('a failed read of the Settings option means off', async ($, on) => {
@@ -403,7 +435,7 @@ test('a failed read of the Settings option means off', async ($, on) => {
   expect(s.runs).toEqual([PRINT, EXTERNAL])
   expect(s.connects).toEqual([])
   expect(s.calls).toEqual([])
-  expect(text).toBe('Opened Decide in your browser.')
+  expect(text).toBe(FELL_BACK('an unexpected error'))
 })
 
 test('a terminal session never touches the browser server', async ($, on) => {
@@ -413,4 +445,17 @@ test('a terminal session never touches the browser server', async ($, on) => {
   expect(s.connects).toEqual([])
   expect(s.calls).toEqual([])
   expect(text).toBe('Opened Decide in your browser.')
+})
+
+test('a fresh session starts in the connecting state, not offline', async ($, on) => {
+  const written: { key: string; value: unknown }[] = []
+  recordSession($, on, undefined)
+  on('state.get', () => ({ value: { value: null, version: 0 } }))
+  on('state.set', (_: unknown, e: { key: string; value: unknown }) => {
+    written.push({ key: e.key, value: e.value })
+    return { value: { isSet: true, version: written.length } }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const first = written.find(w => w.key === 'status')
+  expect(first?.value).toEqual({ open: 0, answered: 0, isOffline: false, isConnecting: true })
 })

@@ -99,6 +99,11 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.2
+
+- Claude Code: in a fresh session the band now shows a dimmed `takk board: connecting…` until the board first answers, instead of the yellow `⚠ offline` badge. It shows offline only after the first check and one retry both fail, or after any failure once the board has answered. The **view takk board** link stays available while connecting.
+- Claude Code: when the desktop browser pane is turned on but cannot be used, the confirmation now says so with a short reason (for example "the page didn't load in 10 seconds"), and the reason is logged without any link. When the pane is off, nothing changes. The Claude Code plugin manifest version is now 0.3.2. No action for embedding hosts or REST clients.
+
 ### v0.14.1
 
 - Claude Code: the band's link is now **view takk board** (it was **view board**), so it is clear which board it opens. It does the same thing.

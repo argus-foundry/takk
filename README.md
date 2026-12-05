@@ -160,7 +160,7 @@ set:
   contact the service.
 
 Any other value, or leaving it unset, keeps the plugin on. The band reads
-`takk board: <n> open • <n> answered • view takk board` when it is on.
+`takk board: <n> open • <n> answered • view takk board` when it is on, or `takk board: connecting… • view takk board` until the board first answers.
 
 The hooks and band come from the plugin, and the MCP behavior comes from the
 `takk` binary, so update both: run `claude plugin update takk@takk` and restart
