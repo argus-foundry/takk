@@ -35,6 +35,10 @@ command printed by status from the project you want to review. For headless
 setup, service commands and manual provisioning, see the
 [quickstart guide](docs/quickstart.md).
 
+Decide folds boards with nothing open behind **Show N empty boards**, and
+**⋯ > Remove board** archives a board you no longer need. See
+[Decide](docs/decide.md) for the rail, archived boards and restoring them.
+
 Open the gear in Decide to manage [Settings](docs/settings.md). Under Kinds,
 turn kinds on or off, add your own, and write when and how agents should use
 each one. Every agent receives that guidance when its MCP session starts.

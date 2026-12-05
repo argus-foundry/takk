@@ -141,7 +141,7 @@ body.panel-open .page-layout { grid-template-columns: var(--rail-width) minmax(0
 .board-title h1 { min-width: 0; overflow-wrap: anywhere; }
 .board-actions { position: relative; flex-shrink: 0; }
 .board-actions-trigger { font-size: 18px; line-height: 1; }
-.board-menu { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; min-width: 180px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--dialog-bg); box-shadow: var(--card-shadow, 0 8px 24px rgba(0,0,0,.25)); }
+.board-menu { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; min-width: 180px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--dialog-bg); box-shadow: var(--shadow-lg); }
 .board-menu-item { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink); font: 500 13px/1.3 var(--body); text-align: left; cursor: pointer; }
 .board-menu-item:hover, .board-menu-item:focus-visible { background: var(--hover); }
 .archive-confirm { display: grid; gap: 10px; margin-top: 6px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--card-bg); }
