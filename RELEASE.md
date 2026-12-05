@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.12.2
+
+- Claude Code: the band now separates its parts with a dimmed bullet: `takk board: 4 open • 0 answered • view board`, or `takk board: 4 open • 0 answered • ⚠ offline` when the board is unreachable. The answered highlight and the link styling are unchanged. The Claude Code plugin manifest version is now 0.2.2. No action for embedding hosts or REST clients.
+
 ### v0.12.1
 
 - Claude Code: the band's **view board** link is drawn as plain underlined link text, without the extra brackets Claude Code adds around a button (`takk board: 4 open 0 answered view board`). It still runs the same open path, with a fresh one-use link, and is hidden when the board is unreachable or `TAKK_PLUGIN_DISABLED` is set. The Claude Code plugin manifest version is now 0.2.1. No action for embedding hosts or REST clients.

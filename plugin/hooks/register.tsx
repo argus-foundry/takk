@@ -223,11 +223,13 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     return (
       <Box>
-        <Text dimColor>{PRODUCT} board: {s.open} open </Text>
+        <Text dimColor>{PRODUCT} board: {s.open} open</Text>
+        <Text dimColor> • </Text>
         <Text color={s.answered > 0 ? 'warning' : undefined} bold={s.answered > 0}>
-          {s.answered} answered{' '}
+          {s.answered} answered
         </Text>
-        {s.isOffline ? <Text color="warning"> ⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => $.ui.toast(await openDecide($)))}><Text color="suggestion" underline>view board</Text></Button>}
+        <Text dimColor> • </Text>
+        {s.isOffline ? <Text color="warning">⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => $.ui.toast(await openDecide($)))}><Text color="suggestion" underline>view board</Text></Button>}
       </Box>
     )
   })
