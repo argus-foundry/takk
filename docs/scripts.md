@@ -122,6 +122,12 @@ The scripts wrap commands you can also run on `bin/takk` directly. Run `bin/takk
 
 To start completely fresh, run `./uninstall.sh --delete-data` and then `./quickstart.sh`.
 
+The Claude Code plugin updates separately: run `claude plugin update takk@takk` and restart Claude Code. The plugin's hooks and band come from the plugin, but its MCP server is `bin/takk mcp`, so rerun `./quickstart.sh` too when a release changes MCP behavior.
+
+## Keeping the plugin out of a session
+
+Set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in the environment a Claude Code session launches with, and the board plugin does nothing in it: no band, no hooks activity and no board tools. An app that launches Claude Code sessions with its own board integration can set it so this standalone plugin stays out of those sessions. Details are in the [README](../README.md#turning-the-plugin-off-for-a-session).
+
 ## Troubleshooting
 
 - **Go is missing:** `quickstart.sh` prints **Go is required.** Install Go from [go.dev/dl](https://go.dev/dl/) and rerun it. `start.sh`, `stop.sh` and `uninstall.sh` do not need Go once `bin/takk` exists.

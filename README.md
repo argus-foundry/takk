@@ -135,6 +135,28 @@ endpoint. The child ends with the session, so use `./quickstart.sh` when
 boards should outlive it. `TAKK_PORT` moves the port the mod and proxy use,
 matching the service's own port setting.
 
+### Turning the plugin off for a session
+
+An app that launches Claude Code sessions with its own board integration can
+set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in those
+sessions' environment so this standalone plugin stays out of them. When it is
+set:
+
+- The band above the prompt renders nothing, including the offline warning.
+- The mod makes no HTTP calls, registers no `/board` command, starts no timer
+  and never starts the service, so nothing wakes the session.
+- `takk mcp` connects cleanly, exposes no tools and tells the agent the board
+  plugin is disabled in this environment. It reads no credential and does not
+  contact the service.
+
+Any other value, or leaving it unset, keeps the plugin on. The band reads
+`takk board: <n> open <n> answered` when it is on.
+
+The hooks and band come from the plugin, and the MCP behavior comes from the
+`takk` binary, so update both: run `claude plugin update takk@takk` and restart
+Claude Code, then rebuild or reinstall the CLI (for a checkout, rerun
+`./quickstart.sh`).
+
 ### Rename checklist
 
 The product name lives in `internal/brand` and the Go module path. Everything
@@ -147,8 +169,9 @@ data path, registration state keys, and mod commands.
 - `internal/brand/brand.go`: the literal `takk.board` hostname. Check the IANA root zone again if changing the suffix.
 - `plugin/.mcp.json`: the server key.
 - `plugin/scripts/board-cli.sh`: the Go module path used to find or install the binary.
-- `plugin/hooks/connect.ts`: the `TAKK_*` variable names, and the data
-  directory name in the token search path.
+- `plugin/hooks/connect.ts`: the `TAKK_*` variable names (including
+  `TAKK_PLUGIN_DISABLED`), the `PRODUCT` label, and the data directory name in
+  the token search path.
 - `plugin/hooks/register.tsx`: the autostart variable and CLI command.
 - `plugin/types/index.d.ts` and the `plugin: 'takk'` atoms in
   `plugin/hooks/register.tsx`: the state key.

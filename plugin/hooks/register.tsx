@@ -8,7 +8,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 import type { Status } from '../types'
-import { connect, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
+import { PRODUCT, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
 import { POLL_MS, Waker, type WakeEnv } from './wake'
 
 type Engine = Parameters<Hook<'session.start'>>[0]
@@ -63,6 +63,15 @@ function envFor($: Engine, m: Mod): WakeEnv {
     release: async ids => {
       if (conn) await setWakeClaim($, conn, m.boot, ids, true)
     },
+  }
+}
+
+/** An unreadable environment means enabled: the opt-out must be explicit. */
+async function safeDisabled($: Engine): Promise<boolean> {
+  try {
+    return await disabled($)
+  } catch {
+    return false
   }
 }
 
@@ -143,6 +152,7 @@ export const register: Register = on => {
   const m = newMod()
 
   on('session.start', async ($, e, next) => {
+    if (await safeDisabled($)) return next(e)
     await safe(() => $.command.register({ name: 'board', description: 'Show open, deferred or history items, status, or start the board service' }))
     await safe(() => start($, m))
     return next(e)
@@ -171,7 +181,9 @@ export const register: Register = on => {
     }
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'board' }, async ($, e) => ({ text: await boardCommand($, m, e.args) }))
+  on('command.run', { command: 'board' }, async ($, e) => ({
+    text: (await safeDisabled($)) ? `The ${PRODUCT} board plugin is disabled in this environment.` : await boardCommand($, m, e.args),
+  }))
 
   on('ui.render', { component: 'Pane', requestId: 'board' }, ($, e, next) => {
     const pane = m.pane
@@ -195,11 +207,11 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const s = await read($, status)
-    if (e.props.hasSurvey || !s) return next(e)
+    if (e.props.hasSurvey || !s || (await safeDisabled($))) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box>
-        <Text dimColor>board: {s.open} open </Text>
+        <Text dimColor>{PRODUCT} board: {s.open} open </Text>
         <Text color={s.answered > 0 ? 'warning' : undefined} bold={s.answered > 0}>
           {s.answered} answered
         </Text>
