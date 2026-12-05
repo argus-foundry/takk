@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 
@@ -69,6 +70,100 @@ func MountSettings(mux *http.ServeMux, service *board.Service, owner string, bac
 	mux.HandleFunc("DELETE "+prefix+"/settings/themes/{theme}", ownerOnly(func(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusNoContent, nil, themeError(appearance.Store.Delete(r.PathValue("theme"))))
 	}))
+	kinds := kindSettings{service: service, backend: backend}
+	mux.HandleFunc("GET "+prefix+"/settings/kinds", ownerOnly(kinds.list))
+	mux.HandleFunc("POST "+prefix+"/settings/kinds", ownerOnly(kinds.create))
+	mux.HandleFunc("PATCH "+prefix+"/settings/kinds/{key...}", ownerOnly(kinds.change))
+	mux.HandleFunc("DELETE "+prefix+"/settings/kinds/{key...}", ownerOnly(kinds.remove))
+}
+
+// kindSettings serves the Settings page's Kinds section. The kinds setting
+// starts the default list, so it changes through the settings backend.
+type kindSettings struct {
+	service *board.Service
+	backend SettingsBackend
+}
+
+type kindSettingList struct {
+	Kinds []board.KindSetting `json:"kinds"`
+}
+
+func (k kindSettings) list(w http.ResponseWriter, r *http.Request) {
+	kinds, err := k.service.KindSettings(r.Context())
+	reply(w, http.StatusOK, kindSettingList{kinds}, err)
+}
+
+func (k kindSettings) create(w http.ResponseWriter, r *http.Request) {
+	var draft board.KindDraft
+	if !readJSON(w, r, &draft) {
+		return
+	}
+	setting, err := k.service.CreateSettingsKind(r.Context(), draft)
+	reply(w, http.StatusCreated, setting, err)
+}
+
+type kindChange struct {
+	Guidance      *string `json:"guidance"`
+	ResetGuidance bool    `json:"reset_guidance"`
+	Enabled       *bool   `json:"enabled"`
+}
+
+func (k kindSettings) change(w http.ResponseWriter, r *http.Request) {
+	var change kindChange
+	if !readJSON(w, r, &change) {
+		return
+	}
+	key := r.PathValue("key")
+	ctx := r.Context()
+	var setting board.KindSetting
+	var err error
+	switch {
+	case change.Guidance != nil && !change.ResetGuidance && change.Enabled == nil:
+		setting, err = k.service.SetKindGuidance(ctx, key, *change.Guidance)
+	case change.ResetGuidance && change.Guidance == nil && change.Enabled == nil:
+		setting, err = k.service.ResetKindGuidance(ctx, key)
+	case change.Enabled != nil && change.Guidance == nil && !change.ResetGuidance:
+		if *change.Enabled {
+			err = k.addToDefaultList(ctx, key)
+		}
+		if err == nil {
+			setting, err = k.service.SetKindEnabled(ctx, key, *change.Enabled)
+		}
+	default:
+		err = fmt.Errorf("%w: change one of guidance, reset_guidance or enabled", board.ErrInvalid)
+	}
+	reply(w, http.StatusOK, setting, err)
+}
+
+// addToDefaultList adds a built-in kind the kinds setting omits, so turning
+// it on offers it on boards that use the default list.
+func (k kindSettings) addToDefaultList(ctx context.Context, key string) error {
+	if !slices.Contains(board.BuiltinKinds, key) {
+		return nil
+	}
+	current := k.service.DefaultKindsSetting()
+	if slices.Contains(current, key) {
+		return nil
+	}
+	return k.saveDefaultList(ctx, append(current, key))
+}
+
+func (k kindSettings) saveDefaultList(ctx context.Context, keys []string) error {
+	raw, err := json.Marshal(keys)
+	if err != nil {
+		return err
+	}
+	_, err = k.backend.Update(ctx, map[string]json.RawMessage{"kinds": raw})
+	return err
+}
+
+func (k kindSettings) remove(w http.ResponseWriter, r *http.Request) {
+	key := r.PathValue("key")
+	err := k.service.DeleteSettingsKind(r.Context(), key)
+	if current := k.service.DefaultKindsSetting(); err == nil && slices.Contains(current, key) {
+		err = k.saveDefaultList(r.Context(), slices.DeleteFunc(current, func(k string) bool { return k == key }))
+	}
+	reply(w, http.StatusNoContent, nil, err)
 }
 
 func withThemes(view SettingsView, store theme.Store) SettingsView {

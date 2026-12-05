@@ -173,7 +173,7 @@ func TestHostKindsAreReadOnly(t *testing.T) {
 	ctx := context.Background()
 	s, _, _, admin := fixture(t, board.ProjectMode)
 	def := board.Kind{Key: "host/task", Label: "Task", Purpose: "Track host work.", Initial: "open",
-		States: []board.State{{Key: "open"}, {Key: "done", Terminal: true}},
+		States:      []board.State{{Key: "open"}, {Key: "done", Terminal: true}},
 		Transitions: []board.Transition{{Key: "done", From: "open", To: "done", Roles: []board.Role{board.Human}, Feedback: board.FeedbackTransition}}}
 	must(s.PublishKind(ctx, admin, def))
 	setting, ok := settingFor(t, s, "host/task")
