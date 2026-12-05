@@ -16,8 +16,8 @@ use `Cache-Control: no-store`. Errors are objects with `code` and `message`.
 | `PATCH /boards/{board}` | Administrators and integrations with board management access can update metadata. An empty external key clears it and a zero parent ID clears the parent. |
 | `POST /boards/counts` | `{board_ids?}`. Returns `{boards}` with a `board_id` and counts per board. Omit the list to count all accessible boards. |
 | `PUT /boards/selection` | `{board_id}` changes the caller's session selection. Zero clears it. Returns 204. |
-| `GET /boards/{board}/settings` | Returns `{kinds}`, the ordered list of enabled kind keys. |
-| `PATCH /boards/{board}/settings` | `{kinds}` replaces the enabled kind keys and returns the updated settings. |
+| `GET /boards/{board}/settings` | Returns `{kinds, follows_default}`: the board's configured kind keys, including turned-off kinds, and whether the board has no list of its own and follows the installation default. |
+| `PATCH /boards/{board}/settings` | Exactly one of `{kinds: [...]}`, which gives the board its own list, or `{follows_default: true}`, which removes it so the board follows the installation default list. Returns `{kinds, follows_default}` with the kinds the board now offers. A body with neither, a null `kinds`, or both is a 400. |
 | `PUT /boards/{board}/members/{principal}` | `{allowed: true}` grants membership. False revokes it. Returns 204. |
 | `GET /boards/{board}/kinds` | Returns `{kinds}` with the current enabled definitions, including purpose, fields, states, transitions, and display hints. |
 | `POST /kinds` | Publishes a namespaced kind definition as a new immutable version. Returns the published definition with status 201. |

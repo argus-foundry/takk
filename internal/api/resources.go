@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"time"
@@ -110,7 +111,8 @@ func (s server) getBoard(r request) {
 }
 
 type settings struct {
-	Kinds []string `json:"kinds"`
+	Kinds          []string `json:"kinds"`
+	FollowsDefault bool     `json:"follows_default"`
 }
 
 func enabledSettings(kinds []board.Kind) settings {
@@ -121,18 +123,39 @@ func enabledSettings(kinds []board.Kind) settings {
 	return out
 }
 
-func (s server) boardSettings(r request) {
-	kinds, err := s.service.ConfiguredKinds(r.Context(), r.cred, r.id)
-	reply(r.ResponseWriter, http.StatusOK, settings{Kinds: kinds}, err)
+type settingsPatch struct {
+	Kinds          *[]string `json:"kinds"`
+	FollowsDefault *bool     `json:"follows_default"`
 }
 
+func (s server) boardSettings(r request) {
+	view, err := s.service.BoardKindSettings(r.Context(), r.cred, r.id)
+	reply(r.ResponseWriter, http.StatusOK, settings{Kinds: view.Kinds, FollowsDefault: view.FollowsDefault}, err)
+}
+
+// setBoardKinds pins the board to an explicit list ({"kinds": [...]}) or
+// returns it to the default list ({"follows_default": true}). Exactly one must
+// be given: a null or missing list is ambiguous, so it is refused.
 func (s server) setBoardKinds(r request) {
-	var input settings
+	var input settingsPatch
 	if !r.read(&input) {
 		return
 	}
-	kinds, err := s.service.SetBoardKinds(r.Context(), r.cred, r.id, input.Kinds)
-	reply(r.ResponseWriter, http.StatusOK, enabledSettings(kinds), err)
+	reset := input.FollowsDefault != nil && *input.FollowsDefault
+	if reset == (input.Kinds != nil) {
+		fail(r.ResponseWriter, fmt.Errorf("%w: send either kinds or follows_default true", board.ErrInvalid))
+		return
+	}
+	var kinds []board.Kind
+	var err error
+	if reset {
+		kinds, err = s.service.ResetBoardKinds(r.Context(), r.cred, r.id)
+	} else {
+		kinds, err = s.service.SetBoardKinds(r.Context(), r.cred, r.id, *input.Kinds)
+	}
+	out := enabledSettings(kinds)
+	out.FollowsDefault = reset
+	reply(r.ResponseWriter, http.StatusOK, out, err)
 }
 
 func (s server) setMembership(r request) {

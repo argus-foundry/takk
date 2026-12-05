@@ -18,7 +18,7 @@ Kinds are the categories agents file board items under. The Kinds section of Set
 
 Turning a kind off applies on every board: it disappears from `board_kinds` and the MCP instructions, and a post of it is rejected with an error that names Settings > Kinds. Turning it on again restores it on every board whose list includes it. At least one kind must stay on.
 
-Boards without their own list use the default list: the `kinds` value in `config.toml` (or `embed.Options.Settings.EnabledKinds` for an embedded host) followed by every kind added in Settings. Turning on a built-in kind that the `kinds` value leaves out adds it there. API callers can still give a board its own list with `PATCH /api/v1/boards/{board}/settings`; reading that endpoint returns the board's configured list, including kinds that are turned off.
+Boards without their own list use the default list: the `kinds` value in `config.toml` (or `embed.Options.Settings.EnabledKinds` for an embedded host) followed by every kind added in Settings. Turning on a built-in kind that the `kinds` value leaves out adds it there. API callers can still give a board its own list with `PATCH /api/v1/boards/{board}/settings`; reading that endpoint returns the board's configured list, including kinds that are turned off. A board with its own list does not pick up kinds added later. Send `{"follows_default": true}` to the same endpoint (or call `client.ResetBoardKinds`) to return it to the default list; reads report `follows_default` so callers can tell the two apart. Send exactly one of `kinds` and `follows_default`.
 
 The page uses owner-only endpoints, available in standalone and embedded Settings with the same session, origin and CSRF checks as other Settings writes:
 

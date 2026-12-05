@@ -99,6 +99,15 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.11.0
+
+- Boards can return to the installation default kinds list. A board whose list a host set at creation never picked up kinds the owner adds in Settings > Kinds. `PATCH /api/v1/boards/{board}/settings` with `{"follows_default": true}` removes the board's own list, so the board offers the default list: the `kinds` setting followed by every Settings kind, minus kinds turned off or deleted. Turned-off kinds stay hidden from discovery and posting, and turning one back on restores it.
+- `GET /api/v1/boards/{board}/settings` now returns `{"kinds": [...], "follows_default": true|false}`. `kinds` is still the configured list including turned-off kinds, so a read-modify-write that ignores the new field behaves as before. The response to a `PATCH` has the same shape and lists the kinds the board now offers.
+- Behavior change: `PATCH /api/v1/boards/{board}/settings` must send exactly one of `kinds` (a list) or `follows_default: true`. A body with neither, with `"kinds": null`, with both, or with `follows_default: false` alone now returns 400. Before, a missing or null `kinds` was stored as an empty list.
+- The Go client gains `ResetBoardKinds(ctx, boardID) (BoardSettings, error)` and a `FollowsDefault bool` field on `BoardSettings`. `SetBoardSettings` still always sends an explicit list and never resets.
+- **Embedding hosts:** upgrade, then for every board where you want owner-added kinds to appear, call `ResetBoardKinds` once, for example for each board you listed. Stop passing `Kinds` to `SetBoardSettings` when you create boards unless you want a fixed list. Kinds the board's old list named that the default list lacks (for example host kinds you published) disappear from the board until you publish and list them in the `kinds` setting or give the board a list again. A host that only reads `kinds` needs no change; check `follows_default` to tell pinned boards from following ones.
+- No change for standalone users and no Settings control: this is API only.
+
 ### v0.10.3
 
 - Fix board tool calls failing with "Board credential rejected, run ./start.sh or /takk:quickstart" in every project once the browser domain (`takk.board`) is active. The credential was fine: the stdio proxy sent MCP requests through the domain, and the MCP endpoint refuses any Host header other than loopback with a 403. The proxy now always uses the loopback address for MCP.

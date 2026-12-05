@@ -53,8 +53,26 @@ func (c *Client) GetBoardSettings(ctx context.Context, id int64) (BoardSettings,
 	return call[BoardSettings](ctx, c, http.MethodGet, boardPath(id)+"/settings", nil, nil)
 }
 
+// SetBoardSettings gives the board its own kind list. Only Kinds is sent, so
+// writing back a value read from GetBoardSettings pins the board to that list;
+// use ResetBoardKinds to follow the installation default again.
 func (c *Client) SetBoardSettings(ctx context.Context, id int64, input BoardSettings) (BoardSettings, error) {
-	return call[BoardSettings](ctx, c, http.MethodPatch, boardPath(id)+"/settings", nil, input)
+	body := struct {
+		Kinds []string `json:"kinds"`
+	}{Kinds: input.Kinds}
+	if body.Kinds == nil {
+		body.Kinds = []string{}
+	}
+	return call[BoardSettings](ctx, c, http.MethodPatch, boardPath(id)+"/settings", nil, body)
+}
+
+// ResetBoardKinds removes the board's own kind list so it follows the
+// installation default list, which includes kinds added later in Settings. The
+// result has FollowsDefault set and Kinds listing the kinds now offered.
+func (c *Client) ResetBoardKinds(ctx context.Context, id int64) (BoardSettings, error) {
+	return call[BoardSettings](ctx, c, http.MethodPatch, boardPath(id)+"/settings", nil, struct {
+		FollowsDefault bool `json:"follows_default"`
+	}{true})
 }
 
 func (c *Client) SetMembership(ctx context.Context, id int64, principal string, allowed bool) error {

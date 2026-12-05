@@ -209,3 +209,14 @@ Human credentials SHALL have access only to boards that are both authorized by t
 - **WHEN** an administrator assigns an item to a human board member or issues that member a scoped bearer token while a board is hidden
 - **THEN** the administrative operation succeeds
 - **AND** the member's credential is denied access to the board until it is visible again
+
+### Requirement: Hosts return boards to the default kinds list
+
+The Go client SHALL expose `ResetBoardKinds`, which sends `follows_default` true, and SHALL report `FollowsDefault` on board settings reads. `SetBoardSettings` SHALL always send an explicit list and SHALL NOT reset. Release notes SHALL tell hosts that pinned lists at board creation how to reset those boards.
+
+#### Scenario: A host resets boards it pinned
+
+- **WHEN** a host calls `ResetBoardKinds` for a board it gave an explicit list
+- **THEN** the returned settings have `FollowsDefault` true
+- **AND** the board offers kinds the owner adds in Settings afterwards
+

@@ -308,3 +308,56 @@ func TestSetupKindsFollowTheKindsSetting(t *testing.T) {
 		t.Fatal("a kind added in Settings is always in the default list")
 	}
 }
+
+func TestBoardReturnsToDefaultList(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	team := must(s.CreateBoard(ctx, admin, "team", false))
+	if view := must(s.BoardKindSettings(ctx, admin, team.ID)); !view.FollowsDefault {
+		t.Fatalf("new board does not follow the default: %+v", view)
+	}
+
+	must(s.CreateSettingsKind(ctx, board.KindDraft{Key: "local/old", Label: "Old", Guidance: "Old."}))
+	must(s.SetBoardKinds(ctx, admin, team.ID, []string{"fyi", "todo"}))
+	must(s.CreateSettingsKind(ctx, board.KindDraft{Key: "local/new", Label: "New", Guidance: "New."}))
+	view := must(s.BoardKindSettings(ctx, admin, team.ID))
+	if view.FollowsDefault || !slices.Equal(view.Kinds, []string{"fyi", "todo"}) {
+		t.Fatalf("pinned board = %+v", view)
+	}
+	if keys := kindKeys(must(s.Kinds(ctx, admin, team.ID))); slices.Contains(keys, "local/new") {
+		t.Fatalf("pinned board picked up a later kind: %v", keys)
+	}
+
+	// A kind turned off before the reset stays hidden after it.
+	must(s.SetKindEnabled(ctx, "todo", false))
+	kinds := must(s.ResetBoardKinds(ctx, admin, team.ID))
+	keys := kindKeys(kinds)
+	if slices.Contains(keys, "todo") || !slices.Contains(keys, "local/new") || !slices.Contains(keys, "local/old") {
+		t.Fatalf("offered after reset = %v", keys)
+	}
+	view = must(s.BoardKindSettings(ctx, admin, team.ID))
+	if !view.FollowsDefault || !slices.Contains(view.Kinds, "todo") {
+		t.Fatalf("configured list should keep the turned-off kind: %+v", view)
+	}
+	if got := kindKeys(must(s.Kinds(ctx, admin, team.ID))); !slices.Equal(got, keys) {
+		t.Fatalf("discovery = %v, reset reported %v", got, keys)
+	}
+
+	// Following the default, the board gains and loses Settings kinds.
+	must(s.CreateSettingsKind(ctx, board.KindDraft{Key: "local/later", Label: "Later", Guidance: "Later."}))
+	if got := kindKeys(must(s.Kinds(ctx, admin, team.ID))); !slices.Contains(got, "local/later") {
+		t.Fatalf("followed board missed a new kind: %v", got)
+	}
+	if err := s.DeleteSettingsKind(ctx, "local/old"); err != nil {
+		t.Fatal(err)
+	}
+	if got := kindKeys(must(s.Kinds(ctx, admin, team.ID))); slices.Contains(got, "local/old") {
+		t.Fatalf("followed board kept a deleted kind: %v", got)
+	}
+
+	// Resetting again is harmless; a board agent may not reset its own list.
+	must(s.ResetBoardKinds(ctx, admin, team.ID))
+	if _, err := s.ResetBoardKinds(ctx, agent, team.ID); err == nil {
+		t.Fatal("agent reset a board list")
+	}
+}
