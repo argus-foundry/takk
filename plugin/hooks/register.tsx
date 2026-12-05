@@ -9,7 +9,7 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 import type { Status } from '../types'
 import { PRODUCT, cliPath, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
-import { isDecideTab, pageRendered, shapeOf, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
+import { isDecideTab, mask, pageRendered, shapeOf, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
 import { POLL_MS, STARTUP_RETRY_MS, Waker, type WakeEnv } from './wake'
 
 type Engine = Parameters<Hook<'session.start'>>[0]
@@ -26,6 +26,8 @@ type Mod = {
   timer: { cancel(): void } | undefined
   startupTimer: { cancel(): void } | undefined
   isSpawning: boolean
+  /** True while a click's open is running, so a second press of the same click cannot open twice. */
+  isOpening: boolean
 }
 
 function newMod(): Mod {
@@ -37,6 +39,7 @@ function newMod(): Mod {
     timer: undefined,
     startupTimer: undefined,
     isSpawning: false,
+    isOpening: false,
   }
 }
 
@@ -143,6 +146,8 @@ const BROWSER_SERVERS = ['Claude_Browser', 'Claude Browser']
 const FIND_TRIES = 4
 const FIND_EVERY_MS = 500
 const VERIFY_TRIES = 10
+/** Consecutive tab listings without the tab before it counts as closed. */
+const MISSES_BEFORE_CLOSED = 3
 const VERIFY_EVERY_MS = 1000
 
 /** What the person sees when the pane tab loaded; Decide cannot reveal the pane itself. */
@@ -176,13 +181,30 @@ async function wipeTab($: Engine, server: string, tab: TabRef): Promise<void> {
   }
 }
 
-/** True once the tab's script consumed the ticket (it left the URL) and the page drew past its loading placeholder. */
-async function tabLoaded($: Engine, server: string, ref: TabRef): Promise<'loaded' | 'waiting' | 'gone'> {
-  const tab = (await browserCall($, server, 'tabs_context')).tabs.find(t => t.id === ref.id)
-  if (!tab) return 'gone'
-  if (!ticketConsumed(tab.url)) return 'waiting'
-  const page = await browserCall($, server, 'get_page_text', { tabId: ref.raw })
-  return !page.isError && pageRendered(page.text) ? 'loaded' : 'waiting'
+type TabCheck = { state: 'loaded' | 'waiting' | 'missing'; tab: TabRef; shape: string; ids: string; count: number; pageShape: string }
+
+/**
+ * Looks at the pane tab once. The tab is found by the id we stored, else (the
+ * pane may renumber it) as the one new Decide tab by address, else as the only
+ * new tab; the id found then replaces the stored one. `missing` is one miss:
+ * the caller needs several in a row before it believes the tab is gone.
+ * `loaded` needs the ticket out of the URL and the page drawn.
+ */
+async function checkTab($: Engine, server: string, ref: TabRef, link: string, known: ReadonlySet<string>, pageShape: string): Promise<TabCheck> {
+  const listed = await browserCall($, server, 'tabs_context')
+  const fresh = listed.tabs.filter(t => !known.has(t.id))
+  const tab = listed.tabs.find(t => t.id === ref.id) ?? (fresh.filter(t => isDecideTab(t.url, link)).length === 1 ? fresh.find(t => isDecideTab(t.url, link)) : undefined) ?? (fresh.length === 1 ? fresh[0] : undefined)
+  const seen = { shape: listed.shape, ids: listed.tabs.map(t => mask(t.id)).join(','), count: listed.tabs.length }
+  if (!tab) return { state: 'missing', tab: ref, pageShape, ...seen }
+  if (!ticketConsumed(tab.url)) return { state: 'waiting', tab, pageShape, ...seen }
+  const page = await browserCall($, server, 'get_page_text', { tabId: tab.raw })
+  return { state: !page.isError && pageRendered(page.text) ? 'loaded' : 'waiting', tab, pageShape: page.shape, ...seen }
+}
+
+/** One masked line (key names, types and id formats only) saying what the opener saw when it gave up. */
+async function logPaneDiagnostics($: Engine, why: string, ref: TabRef, check: TabCheck | undefined, known: ReadonlySet<string>): Promise<void> {
+  const seen = check ? `tabs_context=${check.shape}; parsed ${check.count} tabs with ids [${check.ids}]; page=${check.pageShape}` : 'no check ran'
+  await safe(async () => $.ui.log(`${PRODUCT}: pane diagnostics (${why}): looked for id ${mask(ref.id)}; ${known.size} tabs known before; ${seen}`))
 }
 
 /**
@@ -245,13 +267,29 @@ async function openInPane($: Engine): Promise<PaneResult> {
     }
     if (tab === undefined) return { reason: 'the new tab could not be found' }
     opened = { server, tab }
+    const known = new Set(before.tabs.map(t => t.id))
+    let current: TabRef = tab
+    let check: TabCheck | undefined
+    let misses = 0
     for (let i = 0; i < VERIFY_TRIES; i++) {
-      const state = await tabLoaded($, server, tab)
-      if (state === 'loaded') return { text: PANE_OPENED }
-      if (state === 'gone') return { reason: 'the tab was closed' }
+      check = await checkTab($, server, current, url, known, check?.pageShape ?? '')
+      if (check.state === 'loaded') return { text: PANE_OPENED }
+      if (check.state === 'missing') {
+        // One missing listing is not a closed tab: the list can lag or the tab be renumbered.
+        misses += 1
+        if (misses >= MISSES_BEFORE_CLOSED) {
+          await logPaneDiagnostics($, 'the tab was closed', current, check, known)
+          return { reason: 'the tab was closed' }
+        }
+      } else {
+        misses = 0
+        current = check.tab
+        opened = { server, tab: current }
+      }
       await $.clock.sleep(VERIFY_EVERY_MS)
     }
-    await wipeTab($, server, tab)
+    await wipeTab($, server, current)
+    await logPaneDiagnostics($, "the page didn't load", current, check, known)
     return { reason: "the page didn't load in 10 seconds" }
   } catch {
     if (opened) await safe(() => wipeTab($, opened!.server, opened!.tab))
@@ -264,14 +302,21 @@ async function openInPane($: Engine): Promise<PaneResult> {
  * CLI's own open path. Either way the mod reports only the outcome, never the
  * one-use review link.
  */
-async function openDecide($: Engine): Promise<string> {
-  const pane = await openInPane($)
-  if ('text' in pane) return pane.text
-  const outcome = await openExternal($)
-  if (pane.reason === undefined) return outcome
-  const why = pane.reason
-  await safe(async () => $.ui.log(`${PRODUCT}: desktop pane fell back to the browser: ${why}`))
-  return `Couldn't open the desktop pane (${why}); ${outcome.charAt(0).toLowerCase()}${outcome.slice(1)}`
+async function openDecide($: Engine, m: Mod): Promise<string | undefined> {
+  // The pane check takes seconds, so a second press of the same click must not start another open.
+  if (m.isOpening) return undefined
+  m.isOpening = true
+  try {
+    const pane = await openInPane($)
+    if ('text' in pane) return pane.text
+    const outcome = await openExternal($)
+    if (pane.reason === undefined) return outcome
+    const why = pane.reason
+    await safe(async () => $.ui.log(`${PRODUCT}: desktop pane fell back to the browser: ${why}`))
+    return `Couldn't open the desktop pane (${why}); ${outcome.charAt(0).toLowerCase()}${outcome.slice(1)}`
+  } finally {
+    m.isOpening = false
+  }
 }
 
 async function openExternal($: Engine): Promise<string> {
@@ -287,7 +332,7 @@ async function openExternal($: Engine): Promise<string> {
 async function boardCommand($: Engine, m: Mod, args: string): Promise<string> {
   const word = args.trim().split(/\s+/)[0] ?? ''
   if (word === 'start') return startService($, m)
-  if (word === '' || word === 'open') return openDecide($)
+  if (word === '' || word === 'open') return (await openDecide($, m)) ?? ''
   const view = word === 'deferred' ? 'Deferred' : word === 'history' ? 'History' : 'Open'
   try {
     m.pane = { view, snapshot: await paneSnapshot($) }
@@ -384,7 +429,10 @@ export const register: Register = on => {
           </Text>
         )}
         <Text dimColor> • </Text>
-        {s.isOffline ? <Text color="warning">⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => $.ui.toast(await openDecide($)))}><Text color="suggestion" underline>view takk board</Text></Button>}
+        {s.isOffline ? <Text color="warning">⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => {
+          const text = await openDecide($, m)
+          if (text) $.ui.toast(text)
+        })}><Text color="suggestion" underline>view takk board</Text></Button>}
       </Box>
     )
   })

@@ -100,7 +100,7 @@ export function pageRendered(pageText: string): boolean {
 const KEY_WORDS = new Set(['tabId', 'tab_id', 'id', 'url', 'title', 'tabs', 'active', 'index', 'windowId', 'status', 'success', 'error'])
 
 /** Letters become `a` and digits `9`, so an id's format shows but its content does not. */
-function mask(text: string): string {
+export function mask(text: string): string {
   return text.replace(/[A-Za-z]/g, 'a').replace(/\d/g, '9')
 }
 

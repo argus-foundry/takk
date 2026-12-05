@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.4
+
+- Claude Code: the desktop browser pane no longer gives up with "the tab was closed" on a single missed tab listing. The check now follows the tab if the pane renumbers it after the ticket redirect, and calls it closed only after three listings in a row without it. A second press of the same open while one is running is ignored. When it still falls back, the log carries masked diagnostics (the tab-list structure and id formats, never a link, title or page text). The Claude Code plugin manifest version is now 0.3.4. No action for embedding hosts or REST clients.
+
 ### v0.14.3
 
 - Claude Code: the band now connects within about a second of the board being ready. Before the board first answered, the plugin backed off 5, 10 and 20 seconds between checks, so a board that became ready at 6 seconds was noticed at 15 and one ready at 16 seconds at 35. It now checks every second until the first answer, shows `connecting…` for ten seconds of failed checks before `⚠ offline`, and keeps retrying. A start slower than five seconds logs how long it took, how many checks it needed and the last failure.

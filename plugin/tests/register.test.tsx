@@ -234,7 +234,7 @@ type Tab = { tabId: number | string; url: string; title: string }
 type Opts = {
   surfaces?: string[]
   /** How the pane's browser behaves for the tab Decide opens. */
-  pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed' | 'stringIds' | 'lateTab' | 'neverListed'
+  pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed' | 'stringIds' | 'lateTab' | 'neverListed' | 'renumbered'
   existing?: Tab[]
   printed?: { exitCode: number; stdout: string; stderr?: string }
   printThrows?: boolean
@@ -251,7 +251,9 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
   const tabs: Tab[] = [...(opts.existing ?? [])]
   const ID = pane === 'stringIds' ? 'tab-7a' : 7
   let pendingTab = 0
-  const settled = () => ['loads', 'noTabId', 'stringIds', 'lateTab'].includes(pane)
+  let started = false
+  let listings = 0
+  const settled = () => ['loads', 'noTabId', 'stringIds', 'lateTab', 'renumbered'].includes(pane)
   const reply = (value: unknown, isError = false) => ({ value: { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }], isError } })
   on('env.get', (_: unknown, e: { name: string }) => ({ value: e.name === 'TAKK_DATA_DIR' ? '/data' : undefined }))
   on('fs.read', () => {
@@ -272,6 +274,8 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
         if (pane === 'noTabTools') return reply(`no such tool, was ${LINK}`, true)
         // Once the page's script runs the ticket leaves the URL; `stuck` never does.
         if (settled()) for (const t of tabs) t.url = t.url.replace(/#ticket=\w+/, '')
+        if (started && ++listings === 2 && pane === 'renumbered') for (const t of tabs) t.tabId = 8
+        if (started && listings >= 2 && pane === 'tabClosed') tabs.length = 0
         if (pendingTab > 0 && --pendingTab === 0) tabs.push({ tabId: ID, url: LINK.replace(/#ticket=\w+/, ''), title: 'Decide' })
         return reply({ tabs: tabs.map(t => ({ ...t, url: t.url })) })
       case 'preview_start':
@@ -282,6 +286,7 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
           pendingTab = 2 // the tab shows up on the second listing after the start
           return reply('started')
         }
+        started = true
         tabs.push({ tabId: ID, url: LINK, title: 'Decide' })
         return pane === 'noTabId' ? reply('started') : reply({ tabId: ID })
       case 'navigate': {
@@ -357,7 +362,9 @@ test('a tab that never loads is closed and the external browser opens, leaving n
   expect(s.tabs).toEqual([])
   expect(s.runs).toEqual([PRINT, EXTERNAL])
   expect(text).toBe(FELL_BACK("the page didn't load in 10 seconds"))
-  expect(s.logs).toEqual(["takk: desktop pane fell back to the browser: the page didn't load in 10 seconds"])
+  expect(s.logs).toHaveLength(2)
+  expect(s.logs[0]).toContain("pane diagnostics (the page didn't load)")
+  expect(s.logs[1]).toBe("takk: desktop pane fell back to the browser: the page didn't load in 10 seconds")
   expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
 })
 
@@ -492,4 +499,34 @@ test('when the new tab is never found, a masked diagnostic is logged with no lin
   expect(diag).toContain('parsed 1 tabs, 1 known before')
   const everything = `${text}${s.logs.join('\n')}`
   for (const secret of ['SECRET', 'ticket', 'takk.localhost', 'private.example', 'inbox', 'token=abc']) expect(everything).not.toContain(secret)
+})
+
+test('a pane that renumbers the tab after the ticket redirect is still found and verified', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'renumbered' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(OPENED)
+  expect(s.logs).toEqual([])
+  expect(s.runs).toEqual([PRINT])
+})
+
+test('a tab that is really gone falls back only after repeated misses, with masked diagnostics', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'tabClosed' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(FELL_BACK('the tab was closed'))
+  expect(s.calls.filter(c => c.tool === 'tabs_context').length).toBeGreaterThanOrEqual(4)
+  const diag = s.logs.find(l => l.includes('pane diagnostics (the tab was closed)'))
+  expect(diag).toContain('looked for id 9')
+  expect(diag).toContain('parsed 0 tabs')
+  for (const secret of ['SECRET', 'ticket', 'takk.localhost']) expect(`${text}${s.logs.join('\n')}`).not.toContain(secret)
+})
+
+test('two presses of the same open run the pane open once and fall back once', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'stuck' })
+  const [a, b] = await Promise.all([
+    $.command.run({ command: 'takk', args: 'open' }),
+    $.command.run({ command: 'takk', args: 'open' }),
+  ])
+  expect(s.runs.filter(r => r.includes('--pane')).length).toBe(1)
+  expect(s.logs.filter(l => l.includes('fell back to the browser')).length).toBe(1)
+  expect([a.text, b.text].filter(t => t.includes("Couldn't open")).length).toBe(1)
 })
