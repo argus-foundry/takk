@@ -1,0 +1,146 @@
+# Checkout scripts and build targets
+
+A checkout ships four scripts at its root and a small Makefile. The scripts set up and run a personal board from the checkout on macOS or Linux. The Makefile targets build and check the code.
+
+## Overview
+
+| Script | Runs | Purpose |
+| --- | --- | --- |
+| `./quickstart.sh` | `bin/takk quickstart --offer-service` | Build the CLI, set up the board and open Decide |
+| `./start.sh` | `bin/takk start` | Start the local server and print its address |
+| `./stop.sh` | `bin/takk stop` | Stop the local server |
+| `./uninstall.sh` | `bin/takk uninstall` | Remove the checkout installation |
+
+`start.sh` is the only launcher script. `stop.sh` and `uninstall.sh` are symbolic links to it. The script reads its own name, drops `.sh` and runs that command on the binary that `bin/.quickstart-cli` points to. It passes every argument through to the command.
+
+Each script finds the checkout from its own path, so you can run it from any directory.
+
+## What the scripts touch on disk
+
+- **Checkout `bin/`:** `bin/takk` is the CLI binary. `bin/.quickstart-cli` is a symbolic link to `takk` that marks a checkout installed by quickstart. `bin/.quickstart-plugin` records the Claude Code configuration directory when quickstart installed the plugin.
+- **Data directory:** By default this is `takk` in the user configuration directory, which is `~/Library/Application Support/takk` on macOS and `~/.config/takk` on Linux. `--data-dir DIR` or `TAKK_DATA_DIR` moves it. When a LaunchAgent is installed and neither is set, the commands use the LaunchAgent's data directory.
+- **Data directory contents:** `board.sqlite` and its `-wal` and `-shm` files hold the boards. `config.toml` holds settings. `tokens/` holds project agent credentials and `local/` holds the local reviewer credential. `cli-path` records the CLI that quickstart last ran. `server.pid` identifies the running server and `server.log` collects its output. `serve.lock` and `quickstart.lock` keep two servers or lifecycle commands from running at once. Custom themes live in `themes/`.
+- **LaunchAgent (macOS only):** `~/Library/LaunchAgents/io.argus-foundry.takk.plist`, with the label `io.argus-foundry.takk`. It runs the checkout's `bin/takk serve` at login with the chosen data directory.
+- **Claude Code (optional):** the plugin installed at user scope, and a `mcp__plugin_takk_takk__*` allow rule in your Claude Code user settings if you accepted the board tool permission. Quickstart writes a receipt file in the Claude Code configuration directory so uninstall removes only a rule it added.
+
+## `quickstart.sh`
+
+Quickstart builds the CLI and then runs `bin/takk quickstart --offer-service` with your arguments.
+
+1. It checks that `go` is on PATH. Without Go it prints an install hint and exits with status 1.
+2. It builds `./cmd/takk` into a temporary file under `bin/`, then moves it over `bin/takk` and points `bin/.quickstart-cli` at it. A running server keeps the binary it started with.
+3. It registers the current directory as a project and provisions the local reviewer. The project name is the directory name with anything but letters, digits, hyphens and underscores replaced by hyphens.
+4. It starts the server, or reuses a server already running for the same data directory. The default address is `http://takk.localhost:7337`.
+5. It creates the **Demo board** with four example items unless you pass `--no-demo`, and the **Getting started** board.
+6. On macOS, at an interactive terminal, it asks **Keep the board running after login with launchd? [y/N]** when no LaunchAgent is installed. The answer defaults to No.
+7. It prints the next-step commands and opens Decide in your browser, or prints a one-use review link.
+
+### Flags
+
+All flags work with one or two leading dashes.
+
+| Flag | Effect |
+| --- | --- |
+| `--yes` | Accept the defaults without prompting. Skips the LaunchAgent question, which leaves no service installed. |
+| `--no` | Skip the LaunchAgent offer. Cannot be combined with `--yes`. |
+| `--no-browser` | Print the one-use review link instead of opening a browser. Open it within 90 seconds. |
+| `--no-demo` | Open the project board without creating the demo board. |
+| `--install-plugin` | Install the Claude Code plugin at user scope with the `claude` CLI, then offer the board tool permission rule. |
+| `--data-dir DIR` | Use `DIR` as the data directory. |
+| `--offer-claude-permissions` | For the Claude Code quickstart skill. Reports that the skill should ask about the board tool permission. |
+| `--offer-service` | Allow the LaunchAgent offer. The script always passes it. |
+
+Quickstart takes no positional arguments. Without `--install-plugin` it prints the `claude plugin install` command and a one-session `claude --plugin-dir` command when the `claude` CLI is available.
+
+### Examples
+
+```sh
+./quickstart.sh                          # interactive setup
+./quickstart.sh --yes --no-browser       # headless setup that prints a review link
+./quickstart.sh --no-demo --no-browser   # a fresh review link for this project
+./quickstart.sh --install-plugin         # also install the Claude Code plugin
+```
+
+## `start.sh`
+
+`./start.sh` starts the server for the data directory and prints `Open Decide at <address>`.
+
+- With a LaunchAgent installed for that data directory, it starts the LaunchAgent.
+- Otherwise it starts `bin/takk serve` as a detached process that logs to `server.log`. If a server is already running, it reuses it.
+- The detached server requires `listen_address = 127.0.0.1` in `config.toml`. Use `bin/takk serve` directly for other addresses.
+
+Flags: `--data-dir DIR`.
+
+Without `bin/.quickstart-cli`, the script prints **Run ./quickstart.sh to build and set up the checkout.** and exits with status 1.
+
+## `stop.sh`
+
+`./stop.sh` stops the server for the data directory and prints **Server is stopped.** It stops the LaunchAgent's server if one is installed for that data directory, but leaves the LaunchAgent installed, so it starts again at the next login or `./start.sh`. To remove only the LaunchAgent, run `bin/takk service uninstall`.
+
+Flags: `--data-dir DIR`.
+
+Without `bin/.quickstart-cli`, the script prints **No checkout installation found.** and exits with status 0.
+
+## `uninstall.sh`
+
+`./uninstall.sh` removes the checkout installation.
+
+1. It stops the server and removes the LaunchAgent if it serves this data directory.
+2. It uninstalls the Claude Code plugin if this checkout's quickstart installed it, and removes the board tool permission rule if quickstart added it.
+3. It deletes `bin/takk` and `bin/.quickstart-cli`.
+4. It keeps board data unless you choose to delete it.
+
+| Flag | Effect |
+| --- | --- |
+| `--delete-data` | Also delete board data and configuration without asking. |
+| `--data-dir DIR` | Uninstall for `DIR` instead of the default data directory. |
+
+### Keep or delete board data
+
+At an interactive terminal without `--delete-data`, uninstall asks **Delete board data and local configuration in DIR? [y/N]**. The answer defaults to No. Without a terminal, it keeps the data.
+
+- **Keep data:** answer No or press Enter. Uninstall prints where the data stays. A later `./quickstart.sh` reuses it.
+- **Delete data:** answer `y` or pass `--delete-data`. Uninstall removes `board.sqlite` and its `-wal` and `-shm` files, `config.toml`, `tokens/`, `local/`, `cli-path`, `server.pid` and `server.log`. It leaves the directory itself, the lock files and any custom `themes/`.
+
+Uninstall refuses to run unless the binary is the checkout's `bin/takk` and `bin/.quickstart-cli` points at it. If the LaunchAgent runs this checkout's binary with a different data directory, uninstall stops and names that directory. Rerun with `--data-dir` set to it.
+
+Without `bin/.quickstart-cli`, the script prints **No checkout installation found.** and exits with status 0.
+
+## Other CLI commands for a checkout
+
+The scripts wrap commands you can also run on `bin/takk` directly. Run `bin/takk --help` for the full list.
+
+- `bin/takk status` reports whether the server runs, its PID, whether launchd manages it, and the Decide address.
+- `bin/takk service install|uninstall|start|stop|status` manages the macOS LaunchAgent. On Linux it explains that launchd is macOS-only.
+- `bin/takk demo --reset` removes the demo board and its items.
+
+## Reinstall or upgrade from a checkout
+
+1. Update the checkout, for example with `git pull`.
+2. Run `./quickstart.sh`. It rebuilds `bin/takk` in place and reuses your data, credentials and project registration. Pass `--no-demo --no-browser` if you only want the rebuild and a review link.
+3. Run `./stop.sh` and then `./start.sh` so the server runs the new binary. Quickstart reuses a running server, so it does not restart it for you. A LaunchAgent points at the same `bin/takk` path, so it picks up the new binary on that restart.
+
+To start completely fresh, run `./uninstall.sh --delete-data` and then `./quickstart.sh`.
+
+## Troubleshooting
+
+- **Go is missing:** `quickstart.sh` prints **Go is required.** Install Go from [go.dev/dl](https://go.dev/dl/) and rerun it. `start.sh`, `stop.sh` and `uninstall.sh` do not need Go once `bin/takk` exists.
+- **Port in use:** the detached server exits and the command reports **server exited during startup. Check …/server.log**. The log shows the bind error. Stop the other process, or set `port = 7338` in `config.toml`, or export `TAKK_PORT=7338` for a one-off run. With a LaunchAgent, change `config.toml`, then run `bin/takk service uninstall` and `bin/takk service install` so launchd uses the new settings.
+- **Settings changed while the server runs:** commands report **server is using earlier settings** or **the launchd server is using different settings**. Run `./stop.sh` and then `./start.sh`, or reinstall the LaunchAgent as above.
+- **Stale `bin/.quickstart-cli`:** if `bin/takk` was deleted or renamed, the link points at nothing. `start.sh` then asks you to run quickstart, and `stop.sh` and `uninstall.sh` report **No checkout installation found.** even if a server or LaunchAgent remains. Run `./quickstart.sh` to rebuild the binary and repair the link, then run the script again. To remove only the link, delete `bin/.quickstart-cli`.
+- **Uninstall says to run it through `uninstall.sh`:** `bin/takk uninstall` works only on the checkout binary that quickstart installed. Run `./quickstart.sh` first if you built `bin/takk` with `make build`.
+- **Decide asks for a fresh review link:** run `./quickstart.sh --no-demo --no-browser` from the project and open the printed link within 90 seconds.
+- **Anything else:** read `server.log` in the data directory and run `bin/takk status`.
+
+## Makefile targets
+
+| Target | Command | Purpose |
+| --- | --- | --- |
+| `make` or `make build` | `go build -o bin/takk ./cmd/takk` | Build the CLI into `bin/`. The file name comes from `go run ./cmd/takk --version`. It does not create `bin/.quickstart-cli`. |
+| `make test` | `go test ./...` | Run the unit and integration tests. |
+| `make vet` | `go vet ./...` | Run the Go vet checks. |
+| `make e2e` | `go test -tags=e2e -count=1 -v ./e2e ./cmd/takk` | Run the end-to-end tests. They build the CLI and start real servers on free ports. |
+
+The Chromium tests in `make e2e` are skipped unless `TAKK_E2E_BROWSER=1`. They need Node with the `playwright` package on `NODE_PATH` and a Chromium build Playwright can launch. Set `TAKK_E2E_CHROMIUM` to a browser executable to override Playwright's choice, and `TAKK_E2E_SCREENSHOTS` to a directory to save screenshots.
+
+Before committing, run `openspec validate --all --strict` and `make build test vet`.

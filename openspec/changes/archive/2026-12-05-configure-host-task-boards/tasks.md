@@ -12,6 +12,6 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Remove host-app names from the release guide, project context and Go comments
-- [ ] 3.2 Document the scripts and Makefile targets in `docs/scripts.md` and link them from the README
-- [ ] 3.3 Expand `RELEASE.md` into a step-by-step release guide and note the option in the release notes
+- [x] 3.1 Remove host-app names from the release guide, project context and Go comments
+- [x] 3.2 Document the scripts and Makefile targets in `docs/scripts.md` and link them from the README
+- [x] 3.3 Expand `RELEASE.md` into a step-by-step release guide and note the option in the release notes
