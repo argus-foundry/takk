@@ -39,6 +39,41 @@
 .settings-notice code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 #settings-status:empty { display: none; }
 
+.kinds-group > .subtle { margin: 3px 0 10px; }
+.kind-list { list-style: none; margin: 0; padding: 0; }
+.kind-row { display: grid; gap: 6px; padding: 14px 0; }
+.kind-row + .kind-row { border-top: 1px solid var(--line); }
+.kind-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.kind-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.kind-title h3 { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.kind-key { font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.kind-origin { font-size: 11.5px; color: var(--accent-ink); }
+.kind-tools { display: flex; align-items: center; gap: 6px; }
+.kind-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.kind-switch input { appearance: none; position: relative; width: 34px; height: 20px; margin: 0; border: 1px solid var(--line-strong); border-radius: var(--pill-radius); background: var(--surface); cursor: pointer; transition: background .12s, border-color .12s; }
+.kind-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .12s, background .12s; }
+.kind-switch input:checked { background: var(--accent); border-color: var(--accent); }
+.kind-switch input:checked::after { transform: translateX(14px); background: var(--on-gradient, var(--bg)); }
+.kind-switch input:focus-visible { outline: var(--focus-size) solid var(--focus-color); outline-offset: 2px; }
+.kind-switch input:disabled { opacity: .5; cursor: default; }
+.kind-delete { min-height: 32px; padding: 0 8px; }
+.kind-delete:hover, .kind-danger { color: var(--warn); }
+.kind-danger { border-color: var(--warn); }
+.kind-guidance-label, .kind-field label { font-size: 12.5px; font-weight: 600; }
+.kind-guidance { min-height: 64px; resize: vertical; }
+.kind-guidance[readonly] { background: transparent; color: var(--muted); }
+.kind-note { margin: 0; }
+.kind-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.kind-confirm { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: var(--r-sm); background: var(--warn-bg); }
+.kind-confirm p { margin: 0; }
+.kind-add { margin-top: 10px; }
+.kind-add-form { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); }
+.kind-add-form legend { padding: 0 4px; font-weight: 650; }
+.kind-field { display: grid; gap: 4px; }
+.kind-field p { margin: 0; }
+.kind-notice:empty { display: none; }
+.kind-notice { margin: 8px 0 0; }
+
 @media (max-width: 590px) {
   .settings-main { padding-inline: 14px; }
   .settings-main .lede { padding-top: 26px; }

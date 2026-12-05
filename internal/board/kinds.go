@@ -266,7 +266,7 @@ func presets(key string, version int) (Kind, bool) {
 	k := Kind{Key: key, Version: version, Initial: "open", UnreadOnEdit: true, States: []State{{Key: "open"}, {Key: "resolved", Terminal: true}}, Transitions: []Transition{comment("open")}}
 	switch key {
 	case "decision":
-		k.Label, k.Purpose = "Decision", "Ask for a human choice that determines how work proceeds."
+		k.Label, k.Purpose = "Decision", builtinGuidance["decision"]
 		k.Fields = []Field{{Key: "options", Label: "Options", Type: FieldOptions}}
 		k.Transitions = append(k.Transitions, Transition{Key: "answer", From: "open", To: "resolved", Roles: human, Feedback: FeedbackAnswer, OptionsField: "options"})
 		if version >= 2 {
@@ -274,7 +274,7 @@ func presets(key string, version int) (Kind, bool) {
 				Feedback: FeedbackTransition, SilentRoles: nonHuman, AgentAuthorOrAssigneeOnly: true})
 		}
 	case "fyi":
-		k.Label, k.Purpose = "FYI", "Surface information the human should see."
+		k.Label, k.Purpose = "FYI", builtinGuidance["fyi"]
 		dismiss := Transition{Key: "dismiss", From: "open", To: "resolved", Roles: human, Feedback: FeedbackSilent}
 		if version >= 2 {
 			dismiss.Roles = workers
@@ -288,10 +288,10 @@ func presets(key string, version int) (Kind, bool) {
 		done := Transition{Key: "done", From: "open", To: "resolved", Roles: workers, Feedback: FeedbackTransition, AssigneeOnly: true}
 		k.Transitions = append(k.Transitions, done)
 		if key == "action" {
-			k.Label, k.Purpose = "Action", "Ask the human to take a concrete step."
+			k.Label, k.Purpose = "Action", builtinGuidance["action"]
 			k.Fields = append(k.Fields, Field{Key: "blocking", Label: "Blocking", Type: FieldBoolean, Required: true}, Field{Key: "command", Label: "Command", Type: FieldText, MaxBytes: 16384})
 		} else {
-			k.Label, k.Purpose = "Todo", "Track future work and its readiness or trigger."
+			k.Label, k.Purpose = "Todo", builtinGuidance["todo"]
 			if version >= 2 {
 				k.Fields = append(k.Fields, Field{Key: "command", Label: "Command", Type: FieldText, MaxBytes: 16384})
 			}
@@ -315,8 +315,17 @@ func presets(key string, version int) (Kind, bool) {
 	return k, true
 }
 
+// loadKind returns the stored version, or the latest when version is zero.
+// The latest built-in carries the installation's guidance.
 func (s *Service) loadKind(ctx context.Context, tx *sql.Tx, key string, version int) (Kind, error) {
 	if k, ok := presets(key, version); ok {
+		if version == 0 {
+			guidance, err := s.builtinGuidance(ctx, tx, key)
+			if err != nil {
+				return Kind{}, err
+			}
+			k.Purpose = guidance
+		}
 		return k, nil
 	}
 	var raw string
@@ -337,27 +346,45 @@ func (s *Service) PublishKind(ctx context.Context, cred Credential, k Kind) (Kin
 		if a.boardID != 0 {
 			return Kind{}, ErrForbidden
 		}
-		if err := k.validate(); err != nil {
+		// The owner manages a Settings kind; a host can claim it only after
+		// the owner deletes it.
+		if e, err := s.catalogEntry(ctx, tx, k.Key); err == nil && e.origin == OriginSettings && !e.deleted {
+			return Kind{}, fmt.Errorf("%w: kind %s is managed in Settings", ErrConflict, k.Key)
+		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return Kind{}, err
 		}
-		var next int
-		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(version),0)+1 FROM kinds WHERE namespace=? AND key=?`, s.settings().Namespace, k.Key).Scan(&next); err != nil {
-			return Kind{}, err
-		}
-		if k.Version != 0 && k.Version != next {
-			return Kind{}, ErrConflict
-		}
-		k.Version = next
-		raw, err := json.Marshal(k)
+		k, err := s.publishVersion(ctx, tx, k)
 		if err != nil {
 			return Kind{}, err
 		}
-		if len(raw) > 65536 {
-			return Kind{}, ErrInvalid
-		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO kinds(namespace,key,version,definition) VALUES(?,?,?,?)`, s.settings().Namespace, k.Key, k.Version, string(raw))
+		_, err = tx.ExecContext(ctx, `INSERT INTO kind_settings(namespace,key,origin) VALUES(?,?,'host')
+			ON CONFLICT DO UPDATE SET origin='host', deleted=0, disabled=0, guidance=NULL`, s.settings().Namespace, k.Key)
 		return k, err
 	})
+}
+
+// publishVersion stores k as the next immutable version of its key.
+func (s *Service) publishVersion(ctx context.Context, tx *sql.Tx, k Kind) (Kind, error) {
+	if err := k.validate(); err != nil {
+		return Kind{}, err
+	}
+	var next int
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(version),0)+1 FROM kinds WHERE namespace=? AND key=?`, s.settings().Namespace, k.Key).Scan(&next); err != nil {
+		return Kind{}, err
+	}
+	if k.Version != 0 && k.Version != next {
+		return Kind{}, ErrConflict
+	}
+	k.Version = next
+	raw, err := json.Marshal(k)
+	if err != nil {
+		return Kind{}, err
+	}
+	if len(raw) > 65536 {
+		return Kind{}, ErrInvalid
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO kinds(namespace,key,version,definition) VALUES(?,?,?,?)`, s.settings().Namespace, k.Key, k.Version, string(raw))
+	return k, err
 }
 
 func (s *Service) kindCatalog(ctx context.Context, tx *sql.Tx, keys []string) ([]Kind, error) {
@@ -372,13 +399,23 @@ func (s *Service) kindCatalog(ctx context.Context, tx *sql.Tx, keys []string) ([
 	return kinds, nil
 }
 
-func (s *Service) enabledKeys(b boardRecord) ([]string, error) {
+// configuredKeys returns the board's own list or the default list.
+func (s *Service) configuredKeys(ctx context.Context, tx *sql.Tx, b boardRecord) ([]string, error) {
 	if !b.kinds.Valid {
-		return s.settings().EnabledKinds, nil
+		return s.defaultKeys(ctx, tx)
 	}
 	var keys []string
 	err := json.Unmarshal([]byte(b.kinds.String), &keys)
 	return keys, err
+}
+
+// enabledKeys returns the board's configured kinds that are on and not deleted.
+func (s *Service) enabledKeys(ctx context.Context, tx *sql.Tx, b boardRecord) ([]string, error) {
+	keys, err := s.configuredKeys(ctx, tx, b)
+	if err != nil {
+		return nil, err
+	}
+	return s.effectiveKeys(ctx, tx, keys)
 }
 
 func (s *Service) Kinds(ctx context.Context, cred Credential, boardID int64) ([]Kind, error) {
@@ -387,7 +424,7 @@ func (s *Service) Kinds(ctx context.Context, cred Credential, boardID int64) ([]
 		if err != nil {
 			return nil, err
 		}
-		keys, err := s.enabledKeys(b)
+		keys, err := s.enabledKeys(ctx, tx, b)
 		if err != nil {
 			return nil, err
 		}

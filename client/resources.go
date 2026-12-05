@@ -199,3 +199,26 @@ func (c *Client) GetServerSettings(ctx context.Context) (SettingsView, error) {
 func (c *Client) UpdateServerSettings(ctx context.Context, changes SettingsChanges) (SettingsView, error) {
 	return call[SettingsView](ctx, c, http.MethodPatch, "/settings", nil, changes)
 }
+
+// ListKindSettings lists the installation's kinds for the Settings page using
+// the owner's human session.
+func (c *Client) ListKindSettings(ctx context.Context) (KindSettingList, error) {
+	return call[KindSettingList](ctx, c, http.MethodGet, "/settings/kinds", nil, nil)
+}
+
+// CreateKindSetting adds a kind the owner manages in Settings.
+func (c *Client) CreateKindSetting(ctx context.Context, draft KindDraft) (KindSetting, error) {
+	return call[KindSetting](ctx, c, http.MethodPost, "/settings/kinds", nil, draft)
+}
+
+// UpdateKindSetting changes a kind's guidance, resets a built-in kind's
+// guidance, or turns a kind on or off.
+func (c *Client) UpdateKindSetting(ctx context.Context, key string, change KindChange) (KindSetting, error) {
+	return call[KindSetting](ctx, c, http.MethodPatch, "/settings/kinds/"+key, nil, change)
+}
+
+// DeleteKindSetting deletes a kind created in Settings.
+func (c *Client) DeleteKindSetting(ctx context.Context, key string) error {
+	_, err := call[struct{}](ctx, c, http.MethodDelete, "/settings/kinds/"+key, nil, nil)
+	return err
+}

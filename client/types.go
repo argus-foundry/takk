@@ -44,6 +44,11 @@ type (
 	HumanSession      = board.HumanSession
 	ReturnLink        = board.ReturnLink
 	SettingsView      = api.SettingsView
+	KindSetting       = board.KindSetting
+	KindSettingList   = api.KindSettingList
+	KindDraft         = board.KindDraft
+	KindChange        = api.KindChange
+	KindOrigin        = board.KindOrigin
 	SettingField      = config.SettingField
 	SettingOption     = config.SettingOption
 )

@@ -250,4 +250,26 @@ CREATE INDEX items_recent_terminal
 	ON items(board_id, terminal_key DESC) WHERE terminal=1;
 CREATE INDEX items_recent_terminal_by_kind
 	ON items(board_id, kind, terminal_key DESC) WHERE terminal=1;
+`, `
+-- The installation kind catalog. Built-ins need no row. Custom kinds the
+-- setup path created from the kinds setting carry its fixed purpose.
+CREATE TABLE kind_settings (
+	namespace TEXT NOT NULL,
+	key TEXT NOT NULL,
+	origin TEXT NOT NULL CHECK(origin IN ('builtin','settings','host')),
+	disabled INTEGER NOT NULL DEFAULT 0,
+	deleted INTEGER NOT NULL DEFAULT 0,
+	guidance TEXT,
+	-- A Settings kind with auto_default=1 is always in the default list. Kinds
+	-- the setup path created are in it only while the kinds setting names them.
+	auto_default INTEGER NOT NULL DEFAULT 1,
+	PRIMARY KEY(namespace, key)
+);
+INSERT INTO kind_settings(namespace, key, origin, auto_default)
+SELECT k.namespace, k.key,
+	CASE WHEN json_extract(k.definition, '$.purpose') = 'Share a project update for this custom category.' THEN 'settings' ELSE 'host' END,
+	CASE WHEN json_extract(k.definition, '$.purpose') = 'Share a project update for this custom category.' THEN 0 ELSE 1 END
+FROM kinds k
+WHERE k.version = (SELECT MAX(version) FROM kinds latest WHERE latest.namespace = k.namespace AND latest.key = k.key)
+ORDER BY k.namespace, k.key;
 `}

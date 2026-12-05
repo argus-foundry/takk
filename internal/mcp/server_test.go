@@ -313,7 +313,7 @@ func TestTransportAuthorizationAndProxy(t *testing.T) {
 	go func() {
 		proxyErr <- Proxy(ctx, func(context.Context) (string, string, error) {
 			return server.URL, f.agent.Secret, nil
-		}, handlerTransport)
+		}, nil, handlerTransport)
 	}()
 	t.Cleanup(func() {
 		cancel()

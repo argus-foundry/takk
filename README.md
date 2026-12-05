@@ -33,7 +33,9 @@ command printed by status from the project you want to review. For headless
 setup, service commands and manual provisioning, see the
 [quickstart guide](docs/quickstart.md).
 
-Open the gear in Decide to manage [Settings](docs/settings.md).
+Open the gear in Decide to manage [Settings](docs/settings.md). Under Kinds,
+turn kinds on or off, add your own, and write when and how agents should use
+each one. Every agent receives that guidance when its MCP session starts.
 
 ## Make your own theme
 

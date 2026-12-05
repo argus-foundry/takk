@@ -13,14 +13,16 @@ If a board tool reports a setup error, run `./start.sh` from the service checkou
 
 ## Choose a kind
 
-Call `board_kinds` first. It lists the kinds enabled on this board, with the purpose of each. The defaults:
+The human decides which kinds exist and writes, for each one, when and how to use it. The board server sends that guidance in its instructions when your session starts. Follow it. The list can change during a session, so call `board_kinds` when you are unsure or a post is rejected: it shows the kinds enabled on the board right now, with their current guidance and fields.
+
+Typical kinds, as examples only (the instructions and `board_kinds` are the truth, and the human may have turned some off or added others):
 
 - **decision**: a choice only the human can make, and your work depends on it. Post it, then keep going on whatever the choice does not block.
 - **fyi**: information the human should see but need not act on. A finding, a risk, a completed milestone.
 - **action**: a concrete step only the human can take, such as granting access, running a command on their machine or approving a purchase.
 - **todo**: future work you are tracking, with its trigger or readiness.
 
-If `board_kinds` shows a custom kind, read its purpose and use it only for that.
+Use a custom kind only for what its guidance says. If a post is rejected because a kind is turned off, pick another kind that fits or tell the human.
 
 ## Word a decision
 

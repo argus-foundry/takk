@@ -21,8 +21,9 @@ type toolServer struct {
 	forward sdk.ToolHandler
 }
 
-func newToolServer(service *board.Service, forward sdk.ToolHandler, themes *ThemeTools) *sdk.Server {
+func newToolServer(service *board.Service, forward sdk.ToolHandler, themes *ThemeTools, instructions func(context.Context) string) *sdk.Server {
 	server := toolServer{Server: sdk.NewServer(&sdk.Implementation{Name: brand.Name}, nil), forward: forward}
+	server.AddReceivingMiddleware(withInstructions(instructions))
 	addItemTools(server, service)
 	addBoardTools(server, service)
 	addDeliveryTools(server, service)
@@ -41,7 +42,7 @@ func NewHandlerWithThemes(service *board.Service, themes ThemeTools) http.Handle
 }
 
 func newHandler(service *board.Service, themes *ThemeTools) http.Handler {
-	server := newToolServer(service, nil, themes)
+	server := newToolServer(service, nil, themes, serviceInstructions(service))
 	stream := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{
 		Stateless:                    true,
 		JSONResponse:                 true,

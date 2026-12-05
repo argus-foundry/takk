@@ -99,6 +99,15 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.10.0
+
+- Settings has a Kinds section in place of the comma-separated kinds field, in standalone and embedded Settings. The owner can turn built-in and their own kinds on or off on every board, write when and how agents should use each kind, reset built-in guidance, add kinds and delete their own. Kinds a host publishes through the API are listed read-only. See `docs/settings.md`.
+- The MCP server's initialize result now carries instructions with the core board rules and the guidance of every kind that is on, so agents get it without calling `board_kinds`. The stdio proxy relays them.
+- `GET /api/v1/boards/{board}/settings` returns the board's configured kinds, including kinds the owner turned off, so a read-modify-write keeps them. Discovery and posting skip turned-off and deleted kinds, and a post of a turned-off kind returns 400.
+- `PublishKind` returns 409 for a key the owner created in Settings until the owner deletes it.
+- The typed client adds `ListKindSettings`, `CreateKindSetting`, `UpdateKindSetting` and `DeleteKindSetting`.
+- The built-in kinds' default guidance now uses the board-usage skill's wording.
+
 ### v0.9.0
 
 - Decide no longer has a built-in task kind or task-board key format. Embedding hosts opt in with `embed.Options.TaskBoards`, which takes the host's task kind and board external-key prefix. A board whose external key is the prefix followed by a positive integer joins the Tasks rail group, and items of the task kind appear in the Tasks tab. `embed.New` rejects an empty or invalid kind or prefix with an error wrapping `embed.ErrInvalid`.

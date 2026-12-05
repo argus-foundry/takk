@@ -208,12 +208,15 @@ func checkIntegrationPatch(a access, k Kind, patch map[string]json.RawMessage) e
 }
 
 func (s *Service) enabledKind(ctx context.Context, tx *sql.Tx, b boardRecord, key string) (Kind, error) {
-	keys, err := s.enabledKeys(b)
+	keys, err := s.configuredKeys(ctx, tx, b)
 	if err != nil {
 		return Kind{}, err
 	}
 	if !slices.Contains(keys, key) {
 		return Kind{}, fmt.Errorf("%w: kind is not enabled", ErrInvalid)
+	}
+	if err := s.unavailableKind(ctx, tx, key); err != nil {
+		return Kind{}, err
 	}
 	return s.loadKind(ctx, tx, key, 0)
 }
