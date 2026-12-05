@@ -236,6 +236,8 @@ type Opts = {
   /** How the pane's browser behaves for the tab Decide opens. */
   pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed' | 'stringIds' | 'lateTab' | 'neverListed' | 'renumbered' | 'tabUrlKey'
   existing?: Tab[]
+  /** The sentence the browser ends its tab list with. */
+  note?: string
   printed?: { exitCode: number; stdout: string; stderr?: string }
   printThrows?: boolean
 }
@@ -280,7 +282,7 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
         // The shape Aaron's desktop app answers with: pretty-printed JSON in a text block,
         // letter-only tab ids, and the address under `tabUrl` rather than `url`.
         if (pane === 'tabUrlKey') return reply(JSON.stringify({ activeTabId: null, tabs: tabs.map(t => ({ tabId: t.tabId, tabUrl: t.url, label: t.title })) }, null, 2))
-        return reply({ tabs: tabs.map(t => ({ ...t, url: t.url })) })
+        return reply(opts.note === undefined ? { tabs: tabs.map(t => ({ ...t, url: t.url })) } : `${JSON.stringify({ tabs: tabs.map(t => ({ ...t, url: t.url })) }, null, 2)}\n\n${opts.note}`)
       case 'preview_start':
         if (pane === 'startThrows') throw new Error(`cannot open ${LINK}`)
         if (pane === 'startError') return reply(`failed ${LINK}`, true)
@@ -299,6 +301,10 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
       }
       case 'get_page_text':
         return reply(settled() ? 'Takk Decisions 2 open' : pane === 'blank' ? '' : 'TTakkLoading boards…')
+      case 'read_network_requests':
+        return reply(`GET ${LINK.replace(/#.*/, '').replace('/decide', '/decide/style.css')} 200\nGET ${LINK.replace('/decide', '/decide/app.js')} net::ERR_CERT_AUTHORITY_INVALID`)
+      case 'read_console_messages':
+        return reply(`Refused to load ${LINK}`)
       case 'tabs_close':
         if (pane === 'closeFails') return reply('cannot close', true)
         tabs.splice(0, tabs.length, ...tabs.filter(t => t.tabId !== e.args.tabId))
@@ -365,9 +371,10 @@ test('a tab that never loads is closed and the external browser opens, leaving n
   expect(s.tabs).toEqual([])
   expect(s.runs).toEqual([PRINT, EXTERNAL])
   expect(text).toBe(FELL_BACK("the page didn't load in 10 seconds"))
-  expect(s.logs).toHaveLength(2)
-  expect(s.logs[0]).toContain("pane diagnostics (the page didn't load)")
-  expect(s.logs[1]).toBe("takk: desktop pane fell back to the browser: the page didn't load in 10 seconds")
+  expect(s.logs).toHaveLength(3)
+  expect(s.logs[0]).toContain('pane page report')
+  expect(s.logs[1]).toContain("pane diagnostics (the page didn't load)")
+  expect(s.logs[2]).toBe("takk: desktop pane fell back to the browser: the page didn't load in 10 seconds")
   expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
 })
 
@@ -444,7 +451,7 @@ test('with the Settings option off, a desktop session opens the external browser
   expect(s.connects).toEqual([])
   expect(s.calls).toEqual([])
   expect(text).toBe('Opened Decide in your browser.') // off is the default: nothing to explain
-  expect(s.logs).toEqual([])
+  expect(s.logs.filter(l => !l.includes('pane visibility'))).toEqual([])
 })
 
 test('a failed read of the Settings option means off', async ($, on) => {
@@ -489,7 +496,7 @@ test('a new tab that is listed a moment late is still found', async ($, on) => {
   const s = desktopSession($, on, { pane: 'lateTab' })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(text).toBe(OPENED)
-  expect(s.logs).toEqual([])
+  expect(s.logs.filter(l => !l.includes('pane visibility'))).toEqual([])
 })
 
 test('when the new tab is never found, a masked diagnostic is logged with no link, ticket or title', async ($, on) => {
@@ -508,7 +515,7 @@ test('a pane that renumbers the tab after the ticket redirect is still found and
   const s = desktopSession($, on, { pane: 'renumbered' })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(text).toBe(OPENED)
-  expect(s.logs).toEqual([])
+  expect(s.logs.filter(l => !l.includes('pane visibility'))).toEqual([])
   expect(s.runs).toEqual([PRINT])
 })
 
@@ -538,7 +545,7 @@ test('tabs whose address is under tabUrl and whose ids are letters are read from
   const s = desktopSession($, on, { pane: 'tabUrlKey', existing: [{ tabId: 'abcd', url: 'https://private.example/x?token=abc', title: 'Other' }] })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(text).toBe(OPENED)
-  expect(s.logs).toEqual([])
+  expect(s.logs.filter(l => !l.includes('pane visibility'))).toEqual([])
   expect(s.calls.filter(c => c.tool === 'get_page_text').every(c => c.args.tabId === 'qzxv')).toBe(true)
 })
 
@@ -548,4 +555,40 @@ test('an open Decide tab is reused when the browser names its address tabUrl', a
   expect(text).toBe(OPENED)
   expect(s.calls.some(c => c.tool === 'preview_start')).toBe(false)
   expect(s.calls.find(c => c.tool === 'navigate')?.args.tabId).toBe('abcd')
+})
+
+test('a hidden pane is not reported as success: the pane tab stays, the browser opens too, and the wording is logged', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'loads', note: `Browser pane: hidden. Page at ${LINK}` })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe('Decide is open in the Browser pane, but the pane is hidden; press ⇧⌘B to see it. Opened Decide in your browser.')
+  expect(s.runs).toEqual([PRINT, EXTERNAL])
+  expect(s.logs).toEqual(['takk: pane visibility: hidden; browser said: Browser pane: hidden. Page at url'])
+  expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
+})
+
+test('a pane that is not open is treated like a hidden one', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'loads', note: 'The Browser pane is not open.' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toContain('the pane is not showing')
+  expect(s.runs).toEqual([PRINT, EXTERNAL])
+})
+
+for (const [note, seen] of [['Browser pane: displayed.', 'displayed'], ['Something else entirely.', 'unknown']] as const) {
+  test(`a ${seen} pane keeps the success message and logs the wording`, async ($, on) => {
+    const s = desktopSession($, on, { pane: 'loads', note })
+    const { text } = await $.command.run({ command: 'takk', args: 'open' })
+    expect(text).toBe(OPENED)
+    expect(s.runs).toEqual([PRINT])
+    expect(s.logs[0]).toContain(`pane visibility: ${seen}; browser said: ${note}`)
+  })
+}
+
+test('a stuck page logs which assets failed and what the console said, with no link or ticket', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'stuck' })
+  await $.command.run({ command: 'takk', args: 'open' })
+  const report = s.logs.find(l => l.includes('pane page report'))
+  expect(report).toContain('/decide/style.css GET 200')
+  expect(report).toContain('/decide/app.js GET net::ERR_CERT_AUTHORITY_INVALID')
+  expect(report).toContain('Refused to load /decide')
+  for (const secret of ['ticket', 'takk.localhost', 'SECRET', 'http:']) expect(report).not.toContain(secret)
 })

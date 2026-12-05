@@ -181,3 +181,49 @@ export function shapeOf(result: Result): string {
   }
   return parts.join(' ').slice(0, 900)
 }
+
+export type PaneVisibility = 'displayed' | 'hidden' | 'not-open'
+
+/** The text of a result outside its JSON: the line a tool adds after the data, URLs removed. */
+export function trailingNote(result: Result): string {
+  const text = textOf(result)
+  const start = text.search(/[[{]/)
+  const end = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'))
+  const outside = start >= 0 && end > start ? `${text.slice(0, start)}\n${text.slice(end + 1)}` : text
+  return outside.replace(/https?:\/\/\S+/g, 'url').split('\n').map(line => line.trim()).filter(Boolean).join(' ').slice(0, 200)
+}
+
+/**
+ * Whether the Browser pane is on screen, from the sentence `tabs_context`
+ * ends with. Unknown wording answers undefined, never a guess.
+ */
+export function paneVisibility(result: Result): PaneVisibility | undefined {
+  const note = trailingNote(result)
+  if (/not (?:currently )?(?:open|showing|visible|displayed)|is closed|no browser pane/i.test(note)) return 'not-open'
+  if (/\bhidden\b|\bbehind\b|not in view/i.test(note)) return 'hidden'
+  if (/\b(?:displayed|visible|showing|shown|in view)\b/i.test(note)) return 'displayed'
+  return undefined
+}
+
+/**
+ * What a page's network and console reported, with every link reduced to its
+ * path (no host, query or fragment) and each line cut short, so a log can say
+ * which assets failed without carrying a ticket or a link.
+ */
+export function assetReport(network: Result, consoleResult: Result): string {
+  const lines = (result: Result) => textOf(result).split('\n').map(line => line.trim()).filter(Boolean)
+  const requests = lines(network).flatMap(line => {
+    const link = /https?:\/\/[^\s"'<>)]+/.exec(line)?.[0]
+    if (link === undefined) return []
+    let path = '?'
+    try {
+      path = new URL(link).pathname
+    } catch {
+      // keep the placeholder
+    }
+    const rest = line.replace(/https?:\/\/[^\s"'<>)]+/g, '').replace(/[#?]\S*/g, '').replace(/\s+/g, ' ').trim()
+    return [`${path} ${rest}`.slice(0, 90)]
+  }).slice(0, 14)
+  const messages = lines(consoleResult).map(line => line.replace(/https?:\/\/[^\s"'<>)]+/g, link => { try { return new URL(link).pathname } catch { return 'url' } }).slice(0, 120)).slice(0, 6)
+  return `requests: ${requests.length ? requests.join(' | ') : '(none read)'}; console: ${messages.length ? messages.join(' | ') : '(none read)'}`
+}
