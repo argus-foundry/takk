@@ -111,7 +111,7 @@ posting.
 > option, and explain the tradeoff. Tell me the board ID and item ID after
 > posting.
 
-The band above the prompt should show one open item. Run `/board` to confirm
+The band above the prompt should show one open item. Run `/takk` to confirm
 the decision appears, then close the pane before trying the idle wake.
 Rerun `./quickstart.sh --no-demo` to open the project board as the local
 reviewer. Choose **Gradual rollout**, add a note, and click **Submit**. In
@@ -124,7 +124,7 @@ the answer. A second pull after acknowledgment should show no pending notice.
 ## Manual trial checklist
 
 - **Claude Code band and pane (3.1).** Check open and answered counts,
-  `/board`, `/board deferred`, and `/board history` at regular and narrow
+  `/takk`, `/takk deferred`, and `/takk history` at regular and narrow
   terminal widths. Check that long rows remain readable and the pane exits
   cleanly.
 - **Fresh Claude Code launch (3.2).** Verify tool discovery and the two board
