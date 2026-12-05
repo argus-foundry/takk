@@ -90,3 +90,17 @@ func TestBuiltinStyleContrast(t *testing.T) {
 		})
 	}
 }
+
+// TestCustomStyleKindsContrast runs the same text and control checks over the
+// quiet-harbor custom style used by the browser tests, which keeps muted text
+// close to body ink and is the style most likely to blur the Kinds section.
+func TestCustomStyleKindsContrast(t *testing.T) {
+	overrides := map[string]string{
+		"bg": "#e6ede3", "surface": "#fbf6e9", "ink": "#20372b", "ink-2": "#2f4c3d", "muted": "#435948",
+		"faint": "#445748", "accent": "#285e48", "accent-ink": "#285e48", "accent-soft": "#deebe0",
+		"rail-bg": "#dbe7d8", "chrome": "#e0eade", "rail-current-bg": "#caded0",
+	}
+	if issues := contrast("bookish", overrides, 4.5); len(issues) != 0 {
+		t.Errorf("contrast warnings: %+v", issues)
+	}
+}

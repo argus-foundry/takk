@@ -56,7 +56,7 @@
   --option-bg: rgba(255,255,255,.025);
   --selected-line: rgba(196,181,253,.7);
   --recommended-line: rgba(125,211,252,.4);
-  --control-line: rgba(255,255,255,.3);
+  --control-line: rgba(255,255,255,.4);
   --reason-line: rgba(125,211,252,.22);
   --reason-text: #c7ecff;
   --folded-bg: rgba(255,255,255,.03);

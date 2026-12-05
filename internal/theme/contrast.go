@@ -86,6 +86,33 @@ var controlPairs = []contrastPair{
 	{"Header focus ring", "chrome-focus", "chrome"}, {"Unread marker", "rail-marker", "rail-current-bg"},
 }
 
+// settingsPair covers text and control boundaries on the Settings page, which
+// sits on the page background (or the style's settings window gradient).
+// opacity dims the whole control, as the disabled states do.
+type settingsPair struct {
+	contrastPair
+	opacity, minimum float64
+}
+
+// Kinds section: every text role and control boundary, including the dimmed
+// disabled controls and the read-only guidance panel.
+var kindPairs = []settingsPair{
+	{contrastPair{"Kind names and guidance labels", "ink", "settings-page"}, 1, 4.5},
+	{contrastPair{"Kind keys, helper text, switch labels", "muted", "settings-page"}, 1, 4.5},
+	{contrastPair{"Kind origin tags", "accent-ink", "settings-page"}, 1, 4.5},
+	{contrastPair{"Delete and confirm warnings", "warn", "settings-page"}, 1, 4.5},
+	{contrastPair{"Read-only guidance", "ink-2", "surface-2"}, 1, 4.5},
+	{contrastPair{"Editable guidance", "ink", "input-bg"}, 1, 4.5},
+	{contrastPair{"Disabled Save guidance", "button-text", "button-bg"}, .75, 3},
+	{contrastPair{"Disabled Reset to default", "muted", "settings-page"}, .75, 3},
+	{contrastPair{"Guidance border", "control-line", "input-bg"}, 1, 3},
+	{contrastPair{"Switch off border", "control-line", "settings-page"}, 1, 3},
+	{contrastPair{"Switch off thumb", "muted", "surface"}, 1, 3},
+	{contrastPair{"Switch on track", "accent", "settings-page"}, 1, 3},
+	{contrastPair{"Switch on thumb", "on-accent", "accent"}, 1, 3},
+	{contrastPair{"Read-only guidance rule", "accent", "surface-2"}, 1, 3},
+}
+
 func contrast(base string, overrides map[string]string, minimum float64) []ContrastWarning {
 	values := maps.Clone(palettes[base])
 	maps.Copy(values, overrides)
@@ -130,5 +157,34 @@ func contrast(base string, overrides map[string]string, minimum float64) []Contr
 	}
 	check(textPairs, minimum)
 	check(controlPairs, 3)
+	// The ink theme's stricter minimum applies to text, not to boundaries.
+	for _, pair := range kindPairs {
+		window := page
+		if stops := colorStops.FindAllString(resolved("settings-window"), -1); len(stops) > 0 {
+			window = page.over(parseColor(stops[0]))
+		}
+		bgToken := resolved(pair.background)
+		var bg rgba
+		switch pair.background {
+		case "settings-page":
+			bg = window
+		default:
+			stops := colorStops.FindAllString(bgToken, -1)
+			bg = window.over(parseColor(stops[0]))
+		}
+		fg := parseColor(resolved(pair.text))
+		fg.a *= pair.opacity
+		dimmedBG := window.over(rgba{bg.r, bg.g, bg.b, pair.opacity})
+		bg = dimmedBG
+		a, b := bg.luminance(), bg.over(fg).luminance()
+		ratio := (max(a, b) + .05) / (min(a, b) + .05)
+		need := pair.minimum
+		if need == 4.5 {
+			need = minimum
+		}
+		if ratio < need {
+			warnings = append(warnings, ContrastWarning{pair.label, math.Round(ratio*100) / 100, need})
+		}
+	}
 	return warnings
 }
