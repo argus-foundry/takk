@@ -99,11 +99,11 @@ feedback and `board_acknowledge` after handling a notice.
 The `plugin/` folder is a Claude Code plugin. It bundles the MCP server
 configuration (`takk mcp` over stdio), the `board-usage`, `board-turn-check` and `theme-authoring`
 skills, and a board mod. The mod shows a band above the prompt with open and
-answered counts with a clickable **view board**, offers `/takk`, and wakes an
+answered counts with a clickable **view takk board**, offers `/takk`, and wakes an
 idle session when you answer. `/takk` (and its alias `/takk open`) and
-**view board** open Decide in your browser with a fresh one-use link. In the Claude desktop app you can instead open it in the app's built-in browser pane: turn on **Open the board in the Claude desktop app's browser pane** in Settings (off by default, and offered during first-run setup). In that pane Claude can operate the board as you, including answering your decisions, so leave it off unless you want that. Use
+**view takk board** open Decide in your browser with a fresh one-use link. In the Claude desktop app you can instead open it in the app's built-in browser pane: turn on **Open the board in the Claude desktop app's browser pane** in Settings (off by default, and offered during first-run setup). In that pane Claude can operate the board as you, including answering your decisions, so leave it off unless you want that. Use
 `/takk status`, `/takk deferred` and `/takk history` to open a read-only item
-snapshot. **view board** is hidden while the board is unreachable. Human
+snapshot. **view takk board** is hidden while the board is unreachable. Human
 responses use the scoped Decide review link.
 
 Follow the [local trial quickstart](docs/quickstart.md) to post a decision
@@ -160,7 +160,7 @@ set:
   contact the service.
 
 Any other value, or leaving it unset, keeps the plugin on. The band reads
-`takk board: <n> open • <n> answered • view board` when it is on.
+`takk board: <n> open • <n> answered • view takk board` when it is on.
 
 The hooks and band come from the plugin, and the MCP behavior comes from the
 `takk` binary, so update both: run `claude plugin update takk@takk` and restart

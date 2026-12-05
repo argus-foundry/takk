@@ -64,7 +64,7 @@ The API schema and Settings controls are built from the registry. The default, v
 
 ## Claude desktop browser pane
 
-**Open the board in the Claude desktop app's browser pane** is off by default. When it is on, `/takk`, `/takk open` and **view board** in the Claude desktop app open Decide in the app's built-in browser pane instead of your own browser. It affects only the Claude desktop app, and the plugin falls back to your browser whenever the pane or the setting is unavailable.
+**Open the board in the Claude desktop app's browser pane** is off by default. When it is on, `/takk`, `/takk open` and **view takk board** in the Claude desktop app open Decide in the app's built-in browser pane instead of your own browser. It affects only the Claude desktop app, and the plugin falls back to your browser whenever the pane or the setting is unavailable.
 
 **Risk:** in that pane Claude can read the page and click, so it can operate the board as you, including answering your decisions. Your own browser is out of its reach. Only you can change the setting: it needs your Decide browser session, and no MCP tool or agent token can set it. First-run setup asks about it and recommends leaving it off. An embedding host's Settings page does not show it.
 
