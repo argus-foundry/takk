@@ -99,6 +99,12 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.11.1
+
+- The Claude Code plugin command is now `/takk` instead of `/board` (`/takk`, `/takk deferred`, `/takk history`, `/takk status`, `/takk start`). There is no `/board` alias, so it no longer collides with other plugins.
+- Upgrade: run `claude plugin update takk@takk`, then restart Claude Code. The update replaces any stale `/board` entry.
+- No change for embedding hosts or REST clients.
+
 ### v0.11.0
 
 - Boards can return to the installation default kinds list. A board whose list a host set at creation never picked up kinds the owner adds in Settings > Kinds. `PATCH /api/v1/boards/{board}/settings` with `{"follows_default": true}` removes the board's own list, so the board offers the default list: the `kinds` setting followed by every Settings kind, minus kinds turned off or deleted. Turned-off kinds stay hidden from discovery and posting, and turning one back on restores it.

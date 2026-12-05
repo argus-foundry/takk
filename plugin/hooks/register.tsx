@@ -1,4 +1,4 @@
-// Board mod: a counts band, `/board`, and an idle wake when a human answers.
+// Board mod: a counts band, a command named after PRODUCT, and an idle wake when a human answers.
 //
 // Every hook passes through to `next` and never throws: a stopped service, a
 // missing credential or any bug here must not change how the session behaves.
@@ -113,7 +113,7 @@ async function startService($: Engine, m: Mod): Promise<string> {
         // Drain output; the child lives as long as this loop and the module.
       }
     } catch {
-      // takk is not installed or exited; /board status will say so.
+      // takk is not installed or exited; the status command will say so.
     } finally {
       m.isSpawning = false
     }
@@ -153,7 +153,7 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     if (await safeDisabled($)) return next(e)
-    await safe(() => $.command.register({ name: 'board', description: 'Show open, deferred or history items, status, or start the board service' }))
+    await safe(() => $.command.register({ name: PRODUCT, description: 'Show open, deferred or history items, status, or start the board service' }))
     await safe(() => start($, m))
     return next(e)
   })
@@ -181,7 +181,7 @@ export const register: Register = on => {
     }
   }).catch(($, e, next) => next(e))
 
-  on('command.run', { command: 'board' }, async ($, e) => ({
+  on('command.run', { command: PRODUCT }, async ($, e) => ({
     text: (await safeDisabled($)) ? `The ${PRODUCT} board plugin is disabled in this environment.` : await boardCommand($, m, e.args),
   }))
 

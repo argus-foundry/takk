@@ -77,8 +77,9 @@ function recordSession($: any, on: any, disabled: string | undefined) {
     calls.push(`fetch ${e.url}`)
     return { value: { ok: true, status: 204, text: '{}' } }
   })
-  on('command.register', () => {
+  on('command.register', (_: unknown, e: { name: string }) => {
     calls.push('command.register')
+    calls.push(`command ${e.name}`)
     return { value: undefined }
   })
   on('clock.every', () => {
@@ -106,5 +107,7 @@ test('an enabled session start registers the command and polls', async ($, on) =
   const calls = recordSession($, on, undefined)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(calls).toContain('command.register')
+  expect(calls).toContain('command takk')
+  expect(calls).not.toContain('command board')
   expect(calls).toContain('clock.every')
 })

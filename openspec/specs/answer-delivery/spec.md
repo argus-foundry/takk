@@ -3,9 +3,7 @@
 ## Purpose
 
 Define durable feedback notices, agent inbox acknowledgment, wake claims and cursor-based recovery.
-
 ## Requirements
-
 ### Requirement: Atomic and bounded notices
 
 The service SHALL persist eligible response changes, receipts, events and inbox entries in one transaction. It SHALL produce at most one summary per accepted board batch, distinguish open comments from resolved answers, omit silent actions as feedback and scope content to that board. Summaries SHALL be bounded and include durable pointers for full feedback that does not fit.
@@ -48,7 +46,7 @@ The service SHALL offer bounded event polling and at-least-once replay using opa
 
 ### Requirement: Claude Code idle wake
 
-The Claude Code plugin SHALL bundle MCP configuration, board skills and a mod with a counts band, inline pane and `/board` commands. The mod SHALL use bounded single-flight polling and backoff. It SHALL coalesce wakes, fence stale callbacks after restart or reload, and submit a fixed fetch hint only at an idle, empty composer with no modal or queued human input. Wake attempts MUST NOT acknowledge feedback or include human-authored prompt text.
+The Claude Code plugin SHALL bundle MCP configuration, board skills and a mod with a counts band, inline pane and `/takk` commands. The mod SHALL use bounded single-flight polling and backoff. It SHALL coalesce wakes, fence stale callbacks after restart or reload, and submit a fixed fetch hint only at an idle, empty composer with no modal or queued human input. Wake attempts MUST NOT acknowledge feedback or include human-authored prompt text.
 
 The service SHALL persist wake claims scoped to the notice recipient and board. A claim SHALL survive restarts and remain separate from acknowledgment. A mod that knows its hint did not enter the session SHALL be able to release its own claim. An uncertain attempt SHALL leave its claim in place and its notice pending for the next pull.
 
@@ -85,3 +83,4 @@ The board skill SHALL teach on-demand and turn-end checking and acknowledgment t
 
 - **WHEN** The session is inactive when the human responds
 - **THEN** The next MCP pull returns the answer with its stable notice ID
+

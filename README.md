@@ -92,8 +92,8 @@ feedback and `board_acknowledge` after handling a notice.
 The `plugin/` folder is a Claude Code plugin. It bundles the MCP server
 configuration (`takk mcp` over stdio), the `board-usage`, `board-turn-check` and `theme-authoring`
 skills, and a board mod. The mod shows a band above the prompt with open and
-answered counts, offers `/board`, and wakes an idle session when you answer.
-Use `/board`, `/board deferred`, and `/board history` to open a read-only
+answered counts, offers `/takk`, and wakes an idle session when you answer.
+Use `/takk`, `/takk deferred`, and `/takk history` to open a read-only
 item snapshot. Human responses use the scoped Decide review link.
 
 Follow the [local trial quickstart](docs/quickstart.md) to post a decision
@@ -129,7 +129,7 @@ writes only under the data directory.
 ### Starting the service from the mod
 
 The mod does not start the service by default. Set `TAKK_AUTOSTART=1` in the
-environment you launch Claude from, or run `/board start`, and the mod runs
+environment you launch Claude from, or run `/takk start`, and the mod runs
 `takk serve` as a child of the session if nothing answers on the health
 endpoint. The child ends with the session, so use `./quickstart.sh` when
 boards should outlive it. `TAKK_PORT` moves the port the mod and proxy use,
@@ -143,7 +143,7 @@ sessions' environment so this standalone plugin stays out of them. When it is
 set:
 
 - The band above the prompt renders nothing, including the offline warning.
-- The mod makes no HTTP calls, registers no `/board` command, starts no timer
+- The mod makes no HTTP calls, registers no `/takk` command, starts no timer
   and never starts the service, so nothing wakes the session.
 - `takk mcp` connects cleanly, exposes no tools and tells the agent the board
   plugin is disabled in this environment. It reads no credential and does not
