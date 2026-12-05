@@ -9,6 +9,7 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 import type { Status } from '../types'
 import { PRODUCT, cliPath, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
+import { isDecideTab, pageRendered, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
 import { POLL_MS, Waker, type WakeEnv } from './wake'
 
 type Engine = Parameters<Hook<'session.start'>>[0]
@@ -124,17 +125,63 @@ async function startService($: Engine, m: Mod): Promise<string> {
 /** The desktop app's built-in browser server, by its tool-name and display spellings. */
 const BROWSER_SERVERS = ['Claude_Browser', 'Claude Browser']
 
+const VERIFY_TRIES = 10
+const VERIFY_EVERY_MS = 1000
+
+/** What the person sees when the pane tab loaded; Decide cannot reveal the pane itself. */
+const PANE_OPENED = 'Opened Decide in the Browser pane. Press ⇧⌘B if you do not see it.'
+
+
+/** Calls one browser tool and keeps only what the opener reads; the raw result, which can repeat the link, goes no further. */
+async function browserCall($: Engine, server: string, tool: string, args?: Record<string, unknown>) {
+  const result = await $.mcp.call(server, tool, args)
+  return { isError: result.isError, text: textOf(result), tabs: tabsOf(result), tabId: tabIdOf(result) }
+}
+
+/** Closes a pane tab that may hold an unconsumed ticket, or blanks it when it cannot be closed. */
+async function wipeTab($: Engine, server: string, tab: TabRef): Promise<void> {
+  try {
+    const closed = await browserCall($, server, 'tabs_close', { tabId: tab.raw })
+    if (!closed.isError) return
+  } catch {
+    // Fall through to blanking the tab.
+  }
+  try {
+    await browserCall($, server, 'navigate', { tabId: tab.raw, url: 'about:blank' })
+  } catch {
+    // The ticket expires on its own within 90 seconds.
+  }
+}
+
+/** True once the tab's script consumed the ticket (it left the URL) and the page drew past its loading placeholder. */
+async function tabLoaded($: Engine, server: string, ref: TabRef): Promise<'loaded' | 'waiting' | 'gone'> {
+  const tab = (await browserCall($, server, 'tabs_context')).tabs.find(t => t.id === ref.id)
+  if (!tab) return 'gone'
+  if (!ticketConsumed(tab.url)) return 'waiting'
+  const page = await browserCall($, server, 'get_page_text', { tabId: ref.raw })
+  return !page.isError && pageRendered(page.text) ? 'loaded' : 'waiting'
+}
+
 /**
  * Opens Decide in the desktop app's browser pane, or answers undefined so the
  * caller falls back to the CLI's own open path. The pane is opt-in: the CLI's
  * `open --print --pane` prints a link only when the owner turned the setting on
  * in Decide's Settings, and exits without one otherwise. A failed read of the
  * setting therefore means off, and then the browser server is never touched.
- * The one-use review link lives only in this function's locals and goes only to
- * `preview_start`: it is never returned, toasted or logged, and nothing the
- * browser server answers is echoed, because an error can repeat the URL.
+ *
+ * `preview_start` succeeding proves nothing, so the opener never claims
+ * success on it. It needs the pane's tab tools to verify (without them it
+ * falls back before opening anything), reuses an open Decide tab, and then
+ * waits for the page's own script to consume the one-use ticket and draw. A tab
+ * that does not get there is closed so no live ticket sits in the pane's
+ * address bar, and the caller opens the external browser instead.
+ *
+ * The link lives only in this function's locals and goes only to the browser
+ * server: it is never returned, toasted or logged, and nothing the server
+ * answers is echoed, because a result can repeat the URL.
  */
 async function openInPane($: Engine): Promise<string | undefined> {
+  let opened: { server: string; tab: TabRef } | undefined
   try {
     if (!(await $.session.surfaces()).includes('desktop')) return undefined
     const run = await $.process.run([await cliPath($), 'open', '--print', '--pane'], { timeoutMs: 30_000 })
@@ -149,9 +196,31 @@ async function openInPane($: Engine): Promise<string | undefined> {
       }
     }
     if (server === undefined) return undefined
-    const result = await $.mcp.call(server, 'preview_start', { url })
-    return result.isError ? undefined : 'Opened Decide in the browser pane.'
+    const before = await browserCall($, server, 'tabs_context')
+    if (before.isError) return undefined
+    const existing = before.tabs.find(t => isDecideTab(t.url, url))
+    let tab: TabRef | undefined
+    if (existing) {
+      const moved = await browserCall($, server, 'navigate', { tabId: existing.raw, url })
+      if (!moved.isError) tab = existing
+    } else {
+      const started = await browserCall($, server, 'preview_start', { url })
+      if (started.isError) return undefined
+      const known = new Set(before.tabs.map(t => t.id))
+      tab = started.tabId ?? (await browserCall($, server, 'tabs_context')).tabs.find(candidate => !known.has(candidate.id))
+    }
+    if (tab === undefined) return undefined
+    opened = { server, tab }
+    for (let i = 0; i < VERIFY_TRIES; i++) {
+      const state = await tabLoaded($, server, tab)
+      if (state === 'loaded') return PANE_OPENED
+      if (state === 'gone') return undefined
+      await $.clock.sleep(VERIFY_EVERY_MS)
+    }
+    await wipeTab($, server, tab)
+    return undefined
   } catch {
+    if (opened) await safe(() => wipeTab($, opened!.server, opened!.tab))
     return undefined
   }
 }
@@ -267,7 +336,7 @@ export const register: Register = on => {
           {s.answered} answered
         </Text>
         <Text dimColor> • </Text>
-        {s.isOffline ? <Text color="warning">⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => $.ui.toast(await openDecide($)))}><Text color="suggestion" underline>view board</Text></Button>}
+        {s.isOffline ? <Text color="warning">⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => $.ui.toast(await openDecide($)))}><Text color="suggestion" underline>view takk board</Text></Button>}
       </Box>
     )
   })

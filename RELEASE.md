@@ -99,6 +99,17 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.1
+
+- Claude Code: the band's link is now **view takk board** (it was **view board**), so it is clear which board it opens. It does the same thing.
+- Claude Code: with the desktop browser pane turned on in Settings, opening it no longer trusts the browser server's "started" answer. The plugin lists the pane's tabs first (and uses your external browser if it cannot), reuses an already open Decide tab instead of adding one per click, and waits up to about ten seconds for the tab's one-use link to be consumed and the page to draw. A tab that never gets there is closed (or blanked if it cannot be closed) so no live link stays in the pane's address bar, and Decide opens in your external browser instead. The confirmation says to press ⇧⌘B to show the pane, because the plugin cannot reveal it. This does not fix Decide loading unstyled in the pane, which still needs a live probe; it makes that case fall back safely. The Claude Code plugin manifest version is now 0.3.1. No action for embedding hosts or REST clients.
+
+### v0.14.0
+
+- Settings: new **Open the board in the Claude desktop app's browser pane** option, off by default and shown with a warning that in that pane Claude can operate the board as you, including answering your decisions. Only an owner Decide session can change it: no MCP tool, agent token, administrator token or bare human token can. It is saved as `setup.desktop_pane` under `[setup]` in `config.toml`. Embedding hosts do not get it on their Settings page, so nothing changes for them.
+- First-run setup: a new card after the wake card explains the option and its risk and recommends keeping your own browser.
+- Claude Code: the desktop browser pane that v0.12.3 turned on for everyone now opens only while this setting is on. Otherwise `/takk`, `/takk open` and **view takk board** open your external browser as before, even in the desktop app. The plugin asks the CLI with the new `takk open --print --pane`, which prints a one-use review link only while the setting is on and otherwise fails with no output, so an unreadable setting means off. The link still never appears in the band, toasts, command replies or logs, and Decide consumes it on first page load. The Claude Code plugin manifest version is now 0.3.0. Action for v0.12.3 users who want the pane: turn the setting on in Settings.
+
 ### v0.13.1
 
 - Decide layout polish. The rail's empty-boards control is now a small **Show empty boards** switch at the bottom of the rail and phone drawer (with the count of folded boards), not a row that looks like a board. **Archived boards** sits just above it.
@@ -113,12 +124,6 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 - New `POST /api/v1/boards/{board}/archive` and `POST /api/v1/boards/{board}/unarchive` routes, `client.ArchiveBoard` and `client.UnarchiveBoard`, and the `board_unarchive` MCP tool. Archiving is limited to humans who can respond and administrators; agents and integrations get 403. Every archive and unarchive is recorded in a new `board_events` table.
 - The rail dot now shows only for responses queued on open items or items that need another look. Unsent responses saved in the browser are discarded when the server's item with the same ID was created at a different time, so a fresh install no longer shows zero counts with a dot on every board.
 - Hosts: boards now carry `archived` (and `archived_at` when archived), and `GET /api/v1/boards` and `board_list_boards` include archived boards marked `archived: true`. If you filter or display the board list, decide whether to show archived boards. The human session response adds `archive_host_boards`. Boards you create with an external key cannot be archived unless you set the new, additive `embed.Options.AllowArchiveHostBoards` (default false). The database migrates on start (`boards.archived_at` and `board_events`); no other host change is required.
-
-### v0.14.0
-
-- Settings: new **Open the board in the Claude desktop app's browser pane** option, off by default and shown with a warning that in that pane Claude can operate the board as you, including answering your decisions. Only an owner Decide session can change it: no MCP tool, agent token, administrator token or bare human token can. It is saved as `setup.desktop_pane` under `[setup]` in `config.toml`. Embedding hosts do not get it on their Settings page, so nothing changes for them.
-- First-run setup: a new card after the wake card explains the option and its risk and recommends keeping your own browser.
-- Claude Code: the desktop browser pane that v0.12.3 turned on for everyone now opens only while this setting is on. Otherwise `/takk`, `/takk open` and **view board** open your external browser as before, even in the desktop app. The plugin asks the CLI with the new `takk open --print --pane`, which prints a one-use review link only while the setting is on and otherwise fails with no output, so an unreadable setting means off. The link still never appears in the band, toasts, command replies or logs, and Decide consumes it on first page load. The Claude Code plugin manifest version is now 0.3.0. Action for v0.12.3 users who want the pane: turn the setting on in Settings.
 
 ### v0.12.3
 

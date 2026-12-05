@@ -34,4 +34,4 @@ A dot next to a board means you have a response queued on one of its open items,
 
 ## Opening Decide in the Claude desktop app
 
-By default `/takk` and **view board** open Decide in your own browser. In the Claude desktop app you can turn on **Open the board in the Claude desktop app's browser pane** in Settings (see [Settings](settings.md#claude-desktop-browser-pane)). It is off by default because Claude can operate the board as you in that pane, including answering your decisions.
+By default `/takk` and **view takk board** open Decide in your own browser. In the Claude desktop app you can turn on **Open the board in the Claude desktop app's browser pane** in Settings (see [Settings](settings.md#claude-desktop-browser-pane)). It is off by default because Claude can operate the board as you in that pane, including answering your decisions.
