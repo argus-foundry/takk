@@ -14,6 +14,9 @@ import (
 )
 
 func runMCP(ctx context.Context) error {
+	if mcp.IsDisabled(os.Getenv) {
+		return mcp.ServeDisabled(ctx, &sdk.StdioTransport{})
+	}
 	return mcp.Proxy(ctx, mcpConnection, mcpExistingConnection, &sdk.StdioTransport{})
 }
 

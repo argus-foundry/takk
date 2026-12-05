@@ -9,6 +9,19 @@ type Engine = Parameters<Hook<'session.start'>>[0]
 
 export const HTTP_TIMEOUT_MS = 2_000
 
+/** The product label shown in the band. */
+export const PRODUCT = 'takk'
+
+/**
+ * True when `TAKK_PLUGIN_DISABLED` is "1", "true" or "yes" (any case) in the
+ * session's environment. A host that runs sessions with its own board
+ * integration sets it so this plugin does nothing there.
+ */
+export async function disabled($: Engine): Promise<boolean> {
+  const value = (await $.env.get('TAKK_PLUGIN_DISABLED')) ?? ''
+  return ['1', 'true', 'yes'].includes(value.trim().toLowerCase())
+}
+
 export type Connection = { base: string; token: string; boardId: number; wake: boolean }
 
 export type PaneItem = {

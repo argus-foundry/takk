@@ -77,7 +77,7 @@ func TestPluginNamesFollowBrand(t *testing.T) {
 	}
 	envReads := regexp.MustCompile(`\$\.env\.get\('([A-Z_]+)'\)`)
 	want := map[string]bool{"HOME": true, "XDG_CONFIG_HOME": true}
-	for _, name := range []string{"TOKEN", "TOKEN_FILE", "PORT", "DATA_DIR", "CONFIG", "AUTOSTART"} {
+	for _, name := range []string{"TOKEN", "TOKEN_FILE", "PORT", "DATA_DIR", "CONFIG", "AUTOSTART", "PLUGIN_DISABLED"} {
 		want[prefix+name] = true
 	}
 	for _, source := range [][]byte{connect, register} {
@@ -92,7 +92,8 @@ func TestPluginNamesFollowBrand(t *testing.T) {
 	if len(want) != 0 {
 		t.Errorf("missing environment lookups: %v", want)
 	}
-	if !bytes.Contains(connect, []byte("${root}/"+brand.Name)) ||
+	if !bytes.Contains(connect, []byte("PRODUCT = '"+brand.Name+"'")) ||
+		!bytes.Contains(connect, []byte("${root}/"+brand.Name)) ||
 		!bytes.Contains(register, []byte("['"+brand.Name+"', 'serve']")) {
 		t.Fatal("the plugin's paths or commands do not match the brand")
 	}

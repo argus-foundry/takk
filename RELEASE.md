@@ -11,7 +11,7 @@ Takk is before 1.0, so:
 - **Minor (`v0.9.0`):** new features, and any change that an embedding host or REST client must act on, such as a new required option or a removed default.
 - **Patch (`v0.8.1`):** fixes and additive changes that need no action from consumers.
 
-The Claude Code plugin manifest in `plugin/.claude-plugin/plugin.json` has its own version. Module releases do not change it.
+The Claude Code plugin manifest in `plugin/.claude-plugin/plugin.json` has its own version. Module releases do not change it. Bump it in any release that changes `plugin/`, so installed plugins pick the change up on `claude plugin update`.
 
 ## Release steps
 
@@ -98,6 +98,12 @@ Call `embed.New` with the host's data directory and board settings. Pass the ret
 On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.
 
 ## Release notes
+
+### v0.10.2
+
+- The Claude Code plugin's band now reads `takk board: <n> open <n> answered`, so the label names the product. The plugin manifest version is now 0.1.1.
+- New opt-out: set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in a Claude Code session's environment and the plugin does nothing there. The band renders nothing, the mod makes no HTTP calls and registers nothing, and `takk mcp` exposes no tools and says the board plugin is disabled. An app that launches Claude Code sessions with its own board integration can set it to keep this standalone plugin out of them. See [turning the plugin off for a session](README.md#turning-the-plugin-off-for-a-session).
+- No action for embedding hosts. Plugin users run `claude plugin update takk@takk` and restart Claude Code, and rebuild or reinstall the CLI to get the MCP behavior (checkout users rerun `./quickstart.sh`).
 
 ### v0.10.1
 
