@@ -267,7 +267,7 @@ export const register: Register = on => {
           {s.answered} answered
         </Text>
         <Text dimColor> • </Text>
-        {s.isOffline ? <Text color="warning">⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => $.ui.toast(await openDecide($)))}><Text color="suggestion" underline>view board</Text></Button>}
+        {s.isOffline ? <Text color="warning">⚠ offline</Text> : <Button key="view" plain onPress={() => void safe(async () => $.ui.toast(await openDecide($)))}><Text color="suggestion" underline>view takk board</Text></Button>}
       </Box>
     )
   })

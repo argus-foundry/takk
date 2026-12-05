@@ -165,22 +165,22 @@ test('a disabled plugin does not run /takk open', async ($, on) => {
   expect(runs).toEqual([])
 })
 
-test('the band offers a bracket-free view board link that runs the same open path as /takk', async ($, on) => {
+test('the band offers a bracket-free view takk board link that runs the same open path as /takk', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false }, version: 1 } }))
   const runs = openSession($, on, '/opt/checkout/bin/takk')
   const ui = await $.ui.mount(BAND)
-  expect(await ui.find({ type: 'Button', text: /^view board$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', text: /^view takk board$/ })).toBeTruthy()
   expect(await ui.find({ type: 'Button', text: /[[\]]/ })).toBeFalsy()
   await ui.press({ key: 'view' })
   expect(runs.map(r => r.argv)).toEqual([['/opt/checkout/bin/takk', 'open']])
   await ui.unmount()
 })
 
-test('the band has no view board link while the board is offline', async ($, on) => {
+test('the band has no view takk board link while the board is offline', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: true }, version: 1 } }))
   const ui = await $.ui.mount(BAND)
   expect(await ui.find({ type: 'Text', text: /offline/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Button', text: /view board/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Button', text: /view takk board/ })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -250,7 +250,7 @@ test('in the desktop app /takk opens Decide in the browser pane with the CLI lin
   expect(text).not.toContain('SECRET')
 })
 
-test('the band view board action uses the pane in the desktop app and toasts no link', async ($, on) => {
+test('the band view takk board action uses the pane in the desktop app and toasts no link', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false }, version: 1 } }))
   const s = desktopSession($, on)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
