@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.12.1
+
+- Claude Code: the band's **view board** link is drawn as plain underlined link text, without the extra brackets Claude Code adds around a button (`takk board: 4 open 0 answered view board`). It still runs the same open path, with a fresh one-use link, and is hidden when the board is unreachable or `TAKK_PLUGIN_DISABLED` is set. The Claude Code plugin manifest version is now 0.2.1. No action for embedding hosts or REST clients.
+
 ### v0.12.0
 
 - New `takk open` command and `./open.sh` wrapper: starts the local server if needed (launchd-aware, never a second server), mints a fresh one-use review link for the current project's board and opens it in your browser. On macOS it focuses and navigates an open Decide tab in Safari or a Chromium-family default browser instead of opening a new one, and falls back to `open`; on Linux it uses `xdg-open`. Flags: `--print`, `--board id|name`, `--data-dir`. The first tab reuse prompts for Automation permission on macOS. See [checkout scripts](docs/scripts.md#opensh).
