@@ -192,6 +192,16 @@ func TestHostKindsAreReadOnly(t *testing.T) {
 	if _, err := s.CreateSettingsKind(ctx, board.KindDraft{Key: "host/task", Label: "Mine", Guidance: "x"}); !errors.Is(err, board.ErrInvalid) {
 		t.Fatalf("claim host key: %v", err)
 	}
+	must(s.CreateSettingsKind(ctx, board.KindDraft{Key: "local/mine", Label: "Mine", Guidance: "The owner's kind."}))
+	def.Key = "local/mine"
+	if _, err := s.PublishKind(ctx, admin, def); !errors.Is(err, board.ErrConflict) {
+		t.Fatalf("publish over a Settings kind: %v", err)
+	}
+	must(struct{}{}, s.DeleteSettingsKind(ctx, "local/mine"))
+	must(s.PublishKind(ctx, admin, def))
+	if setting, _ := settingFor(t, s, "local/mine"); setting.Origin != board.OriginHost {
+		t.Fatalf("claimed after delete = %+v", setting)
+	}
 	if _, err := s.SetKindEnabled(ctx, "missing/kind", false); !errors.Is(err, board.ErrNotFound) {
 		t.Fatalf("unknown kind: %v", err)
 	}

@@ -346,13 +346,19 @@ func (s *Service) PublishKind(ctx context.Context, cred Credential, k Kind) (Kin
 		if a.boardID != 0 {
 			return Kind{}, ErrForbidden
 		}
+		// The owner manages a Settings kind; a host can claim it only after
+		// the owner deletes it.
+		if e, err := s.catalogEntry(ctx, tx, k.Key); err == nil && e.origin == OriginSettings && !e.deleted {
+			return Kind{}, fmt.Errorf("%w: kind %s is managed in Settings", ErrConflict, k.Key)
+		} else if err != nil && !errors.Is(err, ErrNotFound) {
+			return Kind{}, err
+		}
 		k, err := s.publishVersion(ctx, tx, k)
 		if err != nil {
 			return Kind{}, err
 		}
-		// A host can claim a deleted key; a Settings kind stays the owner's.
 		_, err = tx.ExecContext(ctx, `INSERT INTO kind_settings(namespace,key,origin) VALUES(?,?,'host')
-			ON CONFLICT DO UPDATE SET origin=CASE WHEN deleted=1 THEN 'host' ELSE origin END, deleted=0`, s.settings().Namespace, k.Key)
+			ON CONFLICT DO UPDATE SET origin='host', deleted=0`, s.settings().Namespace, k.Key)
 		return k, err
 	})
 }

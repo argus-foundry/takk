@@ -44,7 +44,13 @@ func Proxy(ctx context.Context, connection func(context.Context) (origin, secret
 		result := &sdk.CallToolResult{}
 		result.SetError(err)
 		return result, nil
-	}, nil)
+	}, nil, func(ctx context.Context) string {
+		origin, secret, err := connection(ctx)
+		if err != nil {
+			return unreachableInstructions()
+		}
+		return fetchInstructions(ctx, httpTransport, origin, secret)
+	})
 	err := server.Run(ctx, transport)
 	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
 		return nil
@@ -53,6 +59,30 @@ func Proxy(ctx context.Context, connection func(context.Context) (origin, secret
 }
 
 func forwardCall(ctx context.Context, transport http.RoundTripper, origin, secret string, params *sdk.CallToolParamsRaw) (*sdk.CallToolResult, error) {
+	upstream, err := connectUpstream(ctx, transport, origin, secret)
+	if err != nil {
+		return nil, err
+	}
+	defer upstream.Close()
+
+	return upstream.CallTool(ctx, &sdk.CallToolParams{Name: params.Name, Arguments: params.Arguments})
+}
+
+// fetchInstructions returns the daemon's instructions, or the core rules
+// when the daemon cannot be reached.
+func fetchInstructions(ctx context.Context, transport http.RoundTripper, origin, secret string) string {
+	upstream, err := connectUpstream(ctx, transport, origin, secret)
+	if err != nil {
+		return unreachableInstructions()
+	}
+	defer upstream.Close()
+	if instructions := upstream.InitializeResult().Instructions; instructions != "" {
+		return instructions
+	}
+	return unreachableInstructions()
+}
+
+func connectUpstream(ctx context.Context, transport http.RoundTripper, origin, secret string) (*sdk.ClientSession, error) {
 	address, err := url.Parse(origin)
 	if err != nil || address.User != nil || address.Path != "" || address.RawQuery != "" || address.Fragment != "" ||
 		!(address.Hostname() == "127.0.0.1" && address.Port() != "" && (address.Scheme == "http" || address.Scheme == "https") ||
@@ -77,9 +107,7 @@ func forwardCall(ctx context.Context, transport http.RoundTripper, origin, secre
 		}
 		return nil, err
 	}
-	defer upstream.Close()
-
-	return upstream.CallTool(ctx, &sdk.CallToolParams{Name: params.Name, Arguments: params.Arguments})
+	return upstream, nil
 }
 
 type bearerTransport struct {
