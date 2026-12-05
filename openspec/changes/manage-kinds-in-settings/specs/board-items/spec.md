@@ -8,7 +8,7 @@ A board's configured kinds SHALL be its own list or, when it has none, the defau
 
 A post or re-kind to a turned-off kind SHALL be rejected as invalid input with a message that names the Settings Kinds control. A post or re-kind to a deleted kind, or a board list that names one, SHALL be rejected as invalid input.
 
-The owner's usage guidance for a kind SHALL be its purpose. Changing the guidance of a Settings kind SHALL publish its next immutable version, and existing items SHALL keep their stored version. Built-in guidance SHALL be stored for the installation and applied to the latest built-in version; resetting it SHALL restore the default guidance. Built-in kinds SHALL NOT be deletable. Host kinds SHALL NOT be turned off, deleted or edited through Settings.
+The owner's usage guidance for a kind SHALL be its purpose. Changing the guidance of a Settings kind SHALL publish its next immutable version, and existing items SHALL keep their stored version. Built-in guidance SHALL be stored for the installation and applied to the latest built-in version; resetting it SHALL restore the default guidance. Built-in kinds SHALL NOT be deletable. Host kinds SHALL NOT be turned off, deleted or edited through Settings. Publishing a kind through the API SHALL be rejected as a conflict when the owner created that key in Settings and has not deleted it.
 
 Settings kinds SHALL use a namespaced key and the shape of the latest FYI preset. Deleting a Settings kind SHALL remove it from every board's own list and from the `kinds` setting, and a board left without kinds SHALL use the default list. Its versions SHALL be retained so existing items still render and can be answered and closed. Turning off or deleting a kind SHALL be rejected when no kind would remain in the effective default list.
 
@@ -33,6 +33,11 @@ Settings kinds SHALL use a namespaced key and the shape of the latest FYI preset
 
 - **WHEN** the owner tries to delete a built-in kind or change a host kind
 - **THEN** the service refuses and the kind is unchanged
+
+#### Scenario: An API caller publishes over an owner's kind
+
+- **WHEN** an API caller publishes a kind whose key the owner created in Settings
+- **THEN** the service rejects it as a conflict and the owner's kind is unchanged
 
 #### Scenario: The last kind cannot be turned off
 

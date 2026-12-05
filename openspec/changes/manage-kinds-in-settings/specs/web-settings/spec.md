@@ -23,7 +23,7 @@ The Settings page SHALL include a Kinds section, in standalone and embedded Sett
 
 A built-in switch SHALL show on only when the kind is on and in the default list; turning it on SHALL add it to the default list when the `kinds` setting omits it. Changes SHALL apply immediately without the page's Save button. Controls SHALL be labelled, keyboard operable and themed like the rest of Settings.
 
-The page SHALL use owner-only endpoints under `/api/settings/kinds`: GET lists kinds, POST creates a Settings kind, PATCH changes guidance, resets built-in guidance or turns a kind on or off, and DELETE deletes a Settings kind. They SHALL use the same session, origin and CSRF checks as other Settings writes. Invalid input SHALL return 400 with its message, and changes to a protected kind SHALL return 403.
+The page SHALL use owner-only endpoints under `/api/v1/settings/kinds`: GET lists kinds, POST creates a Settings kind, PATCH changes guidance, resets built-in guidance or turns a kind on or off, and DELETE deletes a Settings kind. They SHALL use the same session, origin and CSRF checks as other Settings writes. Invalid input SHALL return 400 with its message, and changes to a protected kind SHALL return 403.
 
 #### Scenario: Owner adds, edits and deletes a kind
 

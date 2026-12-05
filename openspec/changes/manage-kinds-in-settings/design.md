@@ -12,7 +12,7 @@ Non-goals: editing a custom kind's fields, states or transitions in the browser;
 
 ### D1. A catalog table records origin and owner state
 
-Add `kind_settings(namespace, key, origin, disabled, deleted, guidance, created)` keyed by namespace and key. `origin` is `builtin`, `settings` or `host`. Rows are optional for built-ins (no row means on, default guidance). `PublishKind` upserts `origin='host'`, because only API callers with the kind-authoring grant reach it. Creating a kind in Settings, and the existing setup path that creates custom kinds from the `kinds` setting, insert `origin='settings'`.
+Add `kind_settings(namespace, key, origin, disabled, deleted, guidance, created)` keyed by namespace and key. `origin` is `builtin`, `settings` or `host`. Rows are optional for built-ins (no row means on, default guidance). `PublishKind` upserts `origin='host'`, because only API callers with the kind-authoring grant reach it. It returns a conflict for a key the owner created in Settings, so an API caller cannot change the owner's kind; after the owner deletes it, an API caller can publish the key as a host kind. Creating a kind in Settings, and the existing setup path that creates custom kinds from the `kinds` setting, insert `origin='settings'`.
 
 The migration classifies existing custom kinds: a kind whose latest definition has the purpose the setup path writes is `settings`; every other custom kind is `host`.
 
@@ -56,12 +56,12 @@ The SDK can send list-changed notifications for prompts and resources, but the H
 
 ### D9. REST for the Settings page
 
-Owner-only routes under `/api/settings/kinds`, mounted with the Settings page in standalone and embedded modes and protected by the same session, origin and CSRF checks:
+Owner-only routes under `/api/v1/settings/kinds`, mounted with the Settings page in standalone and embedded modes and protected by the same session, origin and CSRF checks:
 
-- `GET /api/settings/kinds` lists every catalog kind except deleted ones.
-- `POST /api/settings/kinds` with `label`, `key`, `guidance` creates a Settings kind (201).
-- `PATCH /api/settings/kinds/{key...}` with `guidance`, `reset_guidance` or `enabled` changes one kind.
-- `DELETE /api/settings/kinds/{key...}` deletes a Settings kind (204).
+- `GET /api/v1/settings/kinds` lists every catalog kind except deleted ones.
+- `POST /api/v1/settings/kinds` with `label`, `key`, `guidance` creates a Settings kind (201).
+- `PATCH /api/v1/settings/kinds/{key...}` with `guidance`, `reset_guidance` or `enabled` changes one kind.
+- `DELETE /api/v1/settings/kinds/{key...}` deletes a Settings kind (204).
 
 Validation errors use the existing invalid-input path (400 with the message). Changing a host kind or deleting a built-in returns 403.
 
