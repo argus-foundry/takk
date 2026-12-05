@@ -5,6 +5,8 @@ export type Status = {
   answered: number
   /** The last poll failed; counts are from the previous one. */
   isOffline: boolean
+  /** No check has answered yet, and not enough have failed to call the board offline; the counts are not known. */
+  isConnecting?: boolean
 }
 
 declare module 'claude-code' {

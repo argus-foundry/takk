@@ -150,16 +150,28 @@ test('an in-flight poll absorbs overlapping ticks', async () => {
   expect(polls).toBe(1)
 })
 
-test('failures publish offline and back off, then recover', async () => {
+test('before the first answer a failure is connecting, and only a failed retry is offline, then it recovers', async () => {
   const { waker, log } = harness({ polls: [new Error('down'), new Error('down'), answered()] })
   await waker.tick()
-  expect(log.published.at(-1)).toMatchObject({ isOffline: true })
+  expect(log.published.at(-1)).toEqual({ open: 0, answered: 0, isOffline: false, isConnecting: true })
   await waker.tick() // inside the backoff window
+  expect(log.published).toHaveLength(1)
   log.clock += backoffMs(1)
   await waker.tick()
+  expect(log.published.at(-1)).toEqual({ open: 0, answered: 0, isOffline: true })
   log.clock += backoffMs(2)
   await waker.tick()
   expect(log.published.at(-1)).toEqual({ open: 3, answered: 0, isOffline: false })
+})
+
+test('a success ends connecting, and a later failure is offline at once with the last counts', async () => {
+  const { waker, log } = harness({ polls: [new Error('down'), answered(), new Error('down')] })
+  await waker.tick()
+  log.clock += backoffMs(1)
+  await waker.tick()
+  expect(log.published.at(-1)).toEqual({ open: 3, answered: 0, isOffline: false })
+  await waker.tick()
+  expect(log.published.at(-1)).toEqual({ open: 3, answered: 0, isOffline: true })
 })
 
 test('backoff doubles to a ceiling', async () => {

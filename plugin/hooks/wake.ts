@@ -7,6 +7,8 @@ export const WAKE_HINT =
 
 export const POLL_MS = 5_000
 export const MAX_BACKOFF_MS = 60_000
+/** Failed checks before the first answer that it takes to call the board offline: one retry, so a slow first start does not flash it. */
+export const CONNECT_ATTEMPTS = 2
 export type Notice = { id: number; claimed?: boolean }
 export type Counts = { open: number }
 export type Poll = { counts: Counts; notices: Notice[]; wake?: boolean }
@@ -22,7 +24,7 @@ export interface WakeEnv {
   isCurrent(): Promise<boolean>
   now(): number
   /** Persist the status for the band. */
-  publish(status: { open: number; answered: number; isOffline: boolean }): Promise<void>
+  publish(status: { open: number; answered: number; isOffline: boolean; isConnecting?: boolean }): Promise<void>
   /** Reserve a wake without acknowledging the notice. */
   claim(ids: number[]): Promise<boolean>
   release(ids: number[]): Promise<void>
@@ -43,6 +45,7 @@ export class Waker {
   private notBefore = 0
   private fenced = false
   private last = { open: 0, answered: 0 }
+  private hasAnswered = false
 
   constructor(private readonly env: WakeEnv) {}
 
@@ -68,11 +71,15 @@ export class Waker {
     } catch {
       this.failures += 1
       this.notBefore = this.env.now() + backoffMs(this.failures)
-      if (await this.current()) await this.env.publish({ ...this.last, isOffline: true })
+      // Before the first answer the board is not known yet, not offline: show
+      // that until a retry has failed too.
+      const isConnecting = !this.hasAnswered && this.failures < CONNECT_ATTEMPTS
+      if (await this.current()) await this.env.publish(isConnecting ? { ...this.last, isOffline: false, isConnecting } : { ...this.last, isOffline: true })
       return
     }
     this.failures = 0
     this.notBefore = 0
+    this.hasAnswered = true
     if (!(await this.current())) return
     this.last = { open: polled.counts.open, answered: polled.notices.length }
     await this.env.publish({ ...this.last, isOffline: false })
