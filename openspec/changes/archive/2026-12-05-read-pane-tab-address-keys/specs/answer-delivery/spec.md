@@ -1,0 +1,75 @@
+## MODIFIED Requirements
+
+### Requirement: Open Decide in the desktop browser pane
+
+When the owner has turned on the desktop browser pane in Settings, the session draws on the Claude desktop app and its built-in browser MCP server is connected, the open action (bare `/takk`, `/takk open` and the band's view-board action) SHALL obtain a one-use review link from the CLI without opening a browser, using `open --print --pane`, which prints a link only while the setting is on and SHALL open it in the browser pane through the server's `preview_start` tool. The mod SHALL hold the link only in memory and SHALL NOT place it in the band, a toast, a command reply, the transcript or a log. The mod SHALL NOT treat a successful `preview_start` as success. It SHALL require the pane's tab-listing tool before opening anything, reuse an already open Decide tab on the same origin instead of opening another, and find the new tab among the listed tabs by any id spelling, allowing for a short delay before it is listed, and wait up to about ten seconds for the tab's one-use ticket to leave its address bar and for the page to render. A tab that does not get there SHALL be closed, or blanked if it cannot be closed, so no live ticket stays in the pane, and the mod SHALL fall back to the CLI's own open path. When the mod falls back after the pane was wanted, the reply SHALL say briefly and in non-secret terms why the pane was not used, and the mod SHALL log that reason without the link; a pane that is simply off SHALL fall back without comment. The mod SHALL read the tab list from pretty-printed or lightly wrapped JSON text, SHALL treat any object that names a tab id as a tab, and SHALL read a tab's address from any field that names a URL (for example `url` or `tabUrl`). The mod SHALL treat the tab as closed only after three consecutive tab listings without it, SHALL follow the tab if the pane renumbers it by finding the one new Decide tab by address, and SHALL ignore a second press of the same open while one is running. When it gives up because the tab was closed or the page did not load, the mod SHALL log the same masked structure plus the masked format of the id it looked for and the ids it saw. When no new tab can be found, the mod SHALL also log the masked structure of the browser's replies (key names, types, lengths and id formats, never a URL, ticket, title or tab content). The reply SHALL claim success only after that check and SHALL tell the person to press Cmd+Shift+B to show the pane. If any step fails, including the setting being off or unreadable (which SHALL mean off and SHALL NOT touch the browser server), a missing desktop surface, an unavailable browser server, a refused or failed call or a CLI failure, the mod SHALL fall back to the CLI's own open path. Terminal-only sessions SHALL use the CLI open path unchanged.
+
+#### Scenario: Open in the desktop app
+
+- **WHEN** the human runs `/takk` in a desktop session whose browser server is connected and the setting is on
+- **THEN** the mod calls `preview_start` with the review link from the CLI and replies that Decide opened in the browser pane, without the link
+
+#### Scenario: The browser pane cannot be used
+
+- **WHEN** the browser server is missing, refuses the call or returns an error
+- **THEN** the mod runs the CLI open path and reports its outcome without the link
+
+#### Scenario: Terminal session
+
+- **WHEN** the session has only the terminal surface
+- **THEN** the mod runs the CLI open path and never calls the browser server
+
+#### Scenario: The setting is off or cannot be read
+
+- **WHEN** the setting is off (the default) or the CLI cannot read it
+- **THEN** the mod opens Decide in the external browser through the CLI open path and never connects to or calls the browser server
+
+#### Scenario: The tab never loads
+
+- **WHEN** the pane tab keeps the ticket in its address bar or never draws past its loading placeholder for the whole wait
+- **THEN** the mod closes the tab, opens Decide in the external browser, and reports only that outcome
+
+#### Scenario: A Decide tab is already open
+
+- **WHEN** the pane already shows a Decide tab on the same origin
+- **THEN** the mod navigates that tab to the fresh link and opens no new tab
+
+#### Scenario: The pane cannot be verified
+
+- **WHEN** the browser server does not offer the tab-listing tool or it fails
+- **THEN** the mod opens no pane tab and uses the external browser
+
+#### Scenario: The pane falls back
+
+- **WHEN** the pane was turned on but the page did not load
+- **THEN** the reply says the desktop pane could not be opened and why, in words with no link or ticket, and the same reason is logged
+
+#### Scenario: Tab ids are not numbers
+
+- **WHEN** the browser server names tabs with non-numeric ids
+- **THEN** the mod still finds, verifies and cleans up the tab
+
+#### Scenario: The new tab is listed late
+
+- **WHEN** the new tab appears in the tab list a moment after `preview_start` returns
+- **THEN** the mod finds it and opens the pane
+
+#### Scenario: The pane renumbers the tab
+
+- **WHEN** the tab's id changes after the ticket redirect
+- **THEN** the mod follows the new id and still verifies and opens the pane
+
+#### Scenario: The tab is really gone
+
+- **WHEN** three consecutive tab listings do not include the tab
+- **THEN** the mod falls back, says the tab was closed, and logs the masked tab-list structure and id formats
+
+#### Scenario: Two presses of the same open
+
+- **WHEN** a second press arrives while the first open is still running
+- **THEN** the second does nothing and only one fallback message appears
+
+#### Scenario: The browser names the address tabUrl
+
+- **WHEN** the tab list is pretty-printed JSON whose tabs carry letter-only ids and a `tabUrl` field
+- **THEN** the mod reads every tab, finds or reuses the Decide tab by address, and opens the pane
