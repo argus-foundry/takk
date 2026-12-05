@@ -50,7 +50,7 @@ Turning off or deleting a kind is rejected when no kind in the effective default
 
 ### D8. MCP instructions
 
-The MCP server sets `instructions` in its initialize (and discover) result through receiving middleware that renders the current effective default list with each kind's label, key and guidance, after the core board-usage rules. The stdio proxy fetches the daemon's instructions when the client initializes; if the daemon is not running it returns the core rules and tells the agent to call `board_kinds`. The text says it was fixed when the session started and to call `board_kinds` if unsure, because the list may have changed. Instructions above 24 KB list the remaining kinds by key only.
+The MCP server sets `instructions` in its initialize (and discover) result through receiving middleware that renders the current effective default list with each kind's label, key and guidance, after the core board-usage rules. The stdio proxy fetches the daemon's instructions when the client initializes, using only an existing credential: registering the project stays on the first tool call, so starting a session has no side effects. Without a credential, or if the daemon is not running, it returns the core rules and tells the agent to call `board_kinds`. The text says it was fixed when the session started and to call `board_kinds` if unsure, because the list may have changed. Instructions above 24 KB list the remaining kinds by key only.
 
 The SDK can send list-changed notifications for prompts and resources, but the HTTP transport is stateless and the proxy disables the standalone stream, so the server cannot push them. The change does not add a prompt or resource; `board_kinds` remains the live source and the limitation is documented.
 

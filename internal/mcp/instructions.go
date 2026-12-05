@@ -51,9 +51,9 @@ func Instructions(kinds []board.Kind) string {
 	return b.String()
 }
 
-// unreachableInstructions is returned when the board service cannot be read.
+// unreachableInstructions is returned when the kinds cannot be read.
 func unreachableInstructions() string {
-	return coreRules + "\n\nThe board service was not reachable when this session started, so the kinds are not listed here. Call board_kinds to see the kinds you can post and when to use each one."
+	return coreRules + "\n\nThe kinds could not be read when this session started, so they are not listed here. Call board_kinds to see the kinds you can post and when to use each one."
 }
 
 func oneLine(s string) string {

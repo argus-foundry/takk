@@ -14,7 +14,32 @@ import (
 )
 
 func runMCP(ctx context.Context) error {
-	return mcp.Proxy(ctx, mcpConnection, &sdk.StdioTransport{})
+	return mcp.Proxy(ctx, mcpConnection, mcpExistingConnection, &sdk.StdioTransport{})
+}
+
+// mcpExistingConnection resolves an existing credential without registering
+// the project, so starting a session has no side effects.
+func mcpExistingConnection(context.Context) (string, string, error) {
+	cfg, err := config.Load()
+	if err != nil {
+		return "", "", err
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", "", err
+	}
+	secret, err := resolveToken(cfg, os.Getenv, cwd)
+	if err != nil {
+		return "", "", err
+	}
+	origin := "http://" + cfg.Address()
+	if cfg.TLSCertFile != "" {
+		origin = "https://" + cfg.Address()
+	}
+	if cfg.UsesDomain() {
+		origin = cfg.ReviewOrigin()
+	}
+	return origin, secret, nil
 }
 
 func mcpConnection(ctx context.Context) (string, string, error) {

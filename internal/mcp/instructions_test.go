@@ -80,12 +80,16 @@ func TestInstructionsLimit(t *testing.T) {
 	}
 }
 
+func failingConnection(context.Context) (string, string, error) {
+	return "", "", errors.New("tool calls are not used here")
+}
+
 func startProxy(t *testing.T, connection func(context.Context) (string, string, error)) *sdk.ClientSession {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	handlerTransport, clientTransport := sdk.NewInMemoryTransports()
 	proxyErr := make(chan error, 1)
-	go func() { proxyErr <- Proxy(ctx, connection, handlerTransport) }()
+	go func() { proxyErr <- Proxy(ctx, failingConnection, connection, handlerTransport) }()
 	t.Cleanup(func() {
 		cancel()
 		must(t, <-proxyErr)
