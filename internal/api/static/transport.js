@@ -36,7 +36,13 @@ globalThis.DecideAPI = (() => {
     };
   }
 
-  const taskKind = 'argus/task';
+  // The embedding host may configure a task kind and a task-board external-key
+  // prefix. Without both, Decide shows no Tasks tab or Tasks group.
+  const pageConfig = globalThis.document?.body?.dataset || {};
+  const taskKeyPrefix = pageConfig.taskKind && pageConfig.taskKeyPrefix || '';
+  const taskKind = taskKeyPrefix && pageConfig.taskKind;
+  const taskOwner = key => !!taskKeyPrefix && typeof key === 'string' && key.startsWith(taskKeyPrefix) &&
+    /^[1-9]\d*$/.test(key.slice(taskKeyPrefix.length));
 
   async function readBoard(api, board, { history = false, kind = '' } = {}) {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -114,8 +120,8 @@ globalThis.DecideAPI = (() => {
         open[tab] = (open[tab] || 0) + count.open;
       }
       const { name, title, parent_board_id, sort_order, mode, external_key } = roster[index];
-      const tasks = counts.by_kind?.[taskKind];
-      const task_owner = /^argus:task:[1-9]\d*$/.test(external_key || '');
+      const tasks = taskKind ? counts.by_kind?.[taskKind] : undefined;
+      const task_owner = taskOwner(external_key);
       rows.push({ board_id: role, name: title || name, parent_board_id: task_owner ? 0 : parent_board_id, sort_order, mode, task_owner, open,
         tasks: (tasks?.open || 0) + (tasks?.deferred || 0), deferred: counts.deferred - (tasks?.deferred || 0),
         closed: counts.closed - (tasks?.closed || 0) });
@@ -128,7 +134,7 @@ globalThis.DecideAPI = (() => {
     };
   }
 
-  const category = kind => kind === taskKind ? 'task' : globalThis.BoardDecisions.TABS.slice(0, 4).includes(kind) ? kind : 'other';
+  const category = kind => taskKind && kind === taskKind ? 'task' : globalThis.BoardDecisions.TABS.slice(0, 4).includes(kind) ? kind : 'other';
   const actionID = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   const closes = (item, action) => {
     const transition = item.transitions?.find(t => t.key === action);
@@ -141,5 +147,5 @@ globalThis.DecideAPI = (() => {
     result?.outcome === 'closed' && result.item?.terminal && result.item.id === sent.item_id &&
     result.item_id === sent.item_id && result.action_id === sent.action_id;
 
-  return { request, item, readBoard, snapshot, category, taskKind, actionID, closes, accepted, alreadyClosed };
+  return { request, item, readBoard, snapshot, category, taskKind, taskOwner, actionID, closes, accepted, alreadyClosed };
 })();

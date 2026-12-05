@@ -31,8 +31,9 @@ async function readableBlocking(page) {
 
 async function tabsFit(page) {
   const strip = page.getByRole("tablist", { name: "Board items" });
-  assert.equal(await strip.getByRole("tab").count(), 5);
-  for (const name of ["Decisions", "FYIs", "Actions", "Todos", "Tasks"]) {
+  assert.equal(await strip.getByRole("tab").count(), 4);
+  assert.equal(await tab(page, "Tasks").count(), 0);
+  for (const name of ["Decisions", "FYIs", "Actions", "Todos"]) {
     await tab(page, name).tap();
     assert.equal(await tab(page, name).getAttribute("aria-selected"), "true");
     assert(await strip.evaluate(node => {
@@ -55,7 +56,9 @@ async function desktop(page) {
   assert.equal(await rail.locator("button.rail-row").count(), 2);
   assert.equal(await tally.textContent(), "0 queued · 2 boards");
   const second = button(rail, /Customer login analytics/);
-  assert.equal(await second.locator(".row-counts .seg").count(), 5);
+  assert.equal(await second.locator(".row-counts .seg").count(), 4);
+  // Without host task boards, a task-like external key stays in the team hierarchy.
+  assert.equal(await rail.locator(".rail-group").count(), 0);
   await second.click();
   await tab(page, "FYIs").click();
   await page.getByRole("heading", { name: "Second board update" }).waitFor();

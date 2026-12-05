@@ -19,6 +19,8 @@
   }
   const initialLaunch=readLaunch(true);
   const $=id=>document.getElementById(id),L=globalThis.BoardDecisions,T=globalThis.DecideAPI;
+  // Show the Tasks tab only when the embedding host configures a task kind.
+  const TABS=T.taskKind?L.TABS:L.TABS.filter(kind=>kind!=='task');
   const {examplePrompt,reviewCommand,localHost,domainHost}=document.body.dataset;
   const storage={read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{if(!finished)$('summary').textContent='Draft storage unavailable. Copy responses before leaving.';}}};
   const principalKey='review.principal',returnKey='review.return-link';
@@ -324,9 +326,9 @@
   const foldable=r=>!r.recovery&&!r.closed&&!r.unavailable&&!r.draft.sent&&!r.changed&&!attention(r)&&ready(r);
   const settles=r=>foldable(r)&&T.closes(r.item,r.item.kind==='decision'&&r.draft.choice?'answer':r.draft.action);
   const baseCount=(row,kind)=>kind==='task'?row.tasks:showDeferred?Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&T.category(r.item.kind)===kind).length:row.open[kind]||0;
-  const tabsFor=row=>L.TABS.filter(kind=>kind!=='other'||row?.open.other||Object.values(records).some(r=>r.role===row?.board_id&&!r.closed&&T.category(r.item.kind)==='other'));
+  const tabsFor=row=>TABS.filter(kind=>kind!=='other'||row?.open.other||Object.values(records).some(r=>r.role===row?.board_id&&!r.closed&&T.category(r.item.kind)==='other'));
   const countOf=(row,kind)=>Math.max(0,baseCount(row,kind)-Object.values(records).filter(r=>r.role===row.board_id&&T.category(r.item.kind)===kind&&(showDeferred||!r.item.deferred_at)&&settles(r)).length);
-  const liveTotal=row=>L.TABS.reduce((n,k)=>n+countOf(row,k),0);
+  const liveTotal=row=>TABS.reduce((n,k)=>n+countOf(row,k),0);
   const hasOpen=kind=>{const row=rowFor(selected);return !!row&&countOf(row,kind)>0;};
   const TAB_LABEL={decision:'Decisions',fyi:'FYIs',action:'Actions',todo:'Todos',task:'Tasks',other:'Other'},KIND_LABEL={decision:'Decision',fyi:'FYI',action:'Action',todo:'Todo',task:'Task',other:'Item'};
   function badge(kind,n){const b=el('span',`count-badge ${kind}${!n?' zero':''}`,String(n));b.setAttribute('aria-hidden','true');return b;}
@@ -339,7 +341,7 @@
     roll(remaining,String(left));roll(queuedCount,String(count));
     label.textContent=left===1?'item left':'items left';
     hero.setAttribute('aria-label',`${left} ${left===1?'item':'items'} left, ${count} queued`);
-    for(const kind of L.TABS){
+    for(const kind of TABS){
       const b=document.querySelector(`[data-tab="${kind}"]`),n=countOf(row,kind);
       if(!b)continue;
       b.querySelector('.count-badge').replaceWith(badge(kind,n));
@@ -350,7 +352,7 @@
     }
   }
   function drawNav(){
-    const boards=selectableRows(),kinds=L.TABS.filter(kind=>kind!=='other'||boards.some(row=>tabsFor(row).includes('other')));
+    const boards=selectableRows(),kinds=TABS.filter(kind=>kind!=='other'||boards.some(row=>tabsFor(row).includes('other')));
     const selectable=new Set(boards.map(row=>row.board_id)),retained=new Set(selectable);
     for(const row of boards){
       for(let parent=rowFor(row.parent_board_id);parent&&!retained.has(parent.board_id);parent=rowFor(parent.parent_board_id)){

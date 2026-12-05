@@ -37,15 +37,20 @@ type Server struct {
 	keepDisplayName bool
 }
 
-func New(ctx context.Context, dataDir string, settings board.Settings, redirectRoot bool, version string, logger *slog.Logger, appearance config.ThemePreference) (*Server, error) {
-	return newServer(ctx, dataDir, settings, redirectRoot, version, logger, appearance, nil)
+func New(ctx context.Context, dataDir string, settings board.Settings, redirectRoot bool, version string, logger *slog.Logger, appearance config.ThemePreference, tasks api.TaskBoards) (*Server, error) {
+	return newServer(ctx, dataDir, settings, redirectRoot, version, logger, appearance, tasks, nil)
 }
 
 func NewLocal(ctx context.Context, cfg config.Config, version string, activate func(context.Context, string) error) (*Server, error) {
-	return newServer(ctx, cfg.DataDir, cfg.Settings(), true, version, nil, config.ThemePreference{Path: cfg.ConfigPath()}, activate)
+	return newServer(ctx, cfg.DataDir, cfg.Settings(), true, version, nil, config.ThemePreference{Path: cfg.ConfigPath()}, api.TaskBoards{}, activate)
 }
 
-func newServer(ctx context.Context, dataDir string, settings board.Settings, redirectRoot bool, version string, logger *slog.Logger, appearance config.ThemePreference, activate func(context.Context, string) error) (*Server, error) {
+func newServer(ctx context.Context, dataDir string, settings board.Settings, redirectRoot bool, version string, logger *slog.Logger, appearance config.ThemePreference, tasks api.TaskBoards, activate func(context.Context, string) error) (*Server, error) {
+	if tasks != (api.TaskBoards{}) {
+		if err := tasks.Validate(); err != nil {
+			return nil, err
+		}
+	}
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -64,7 +69,7 @@ func newServer(ctx context.Context, dataDir string, settings board.Settings, red
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	api.MountWithRootRedirect(mux, service, redirectRoot, appearance)
+	api.MountWithRootRedirect(mux, service, redirectRoot, appearance, tasks)
 	if activate == nil {
 		mux.Handle("/mcp", mcp.NewHandler(service))
 	} else {
@@ -98,7 +103,7 @@ func OpenBoardService(ctx context.Context, dataDir string, settings board.Settin
 }
 
 func Mount(mux *http.ServeMux, service *board.Service, redirectRoot bool) {
-	api.MountWithRootRedirect(mux, service, redirectRoot, config.ThemePreference{})
+	api.MountWithRootRedirect(mux, service, redirectRoot, config.ThemePreference{}, api.TaskBoards{})
 	mux.Handle("/mcp", mcp.NewHandler(service))
 }
 

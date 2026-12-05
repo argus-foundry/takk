@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"embed"
+	"fmt"
 	"html"
 	"net"
 	"net/http"
@@ -28,7 +29,40 @@ var decideAssets embed.FS
 
 type pageAsset struct{ path, file, contentType string }
 
-func mountDecide(mux *http.ServeMux, appearance config.ThemePreference) {
+// TaskBoards lets an embedding host group its task boards in Decide. Kind
+// is the host's task kind. A board belongs to the Tasks group when its
+// external key is ExternalKeyPrefix followed by a positive integer without
+// leading zeros. The zero value disables task boards.
+type TaskBoards struct {
+	Kind              string
+	ExternalKeyPrefix string
+}
+
+// Validate checks a configured value. Both fields are required.
+func (t TaskBoards) Validate() error {
+	if !board.ValidCustomKindKey(t.Kind) {
+		return fmt.Errorf("%w: TaskBoards.Kind %q must be a namespaced custom kind key such as \"host/task\"", board.ErrInvalid, t.Kind)
+	}
+	if !validTaskKeyPrefix(t.ExternalKeyPrefix) {
+		return fmt.Errorf("%w: TaskBoards.ExternalKeyPrefix %q must be 1 to 64 printable non-space ASCII characters and must not end with a digit", board.ErrInvalid, t.ExternalKeyPrefix)
+	}
+	return nil
+}
+
+func validTaskKeyPrefix(prefix string) bool {
+	if prefix == "" || len(prefix) > 64 {
+		return false
+	}
+	for i := 0; i < len(prefix); i++ {
+		if prefix[i] <= ' ' || prefix[i] > '~' {
+			return false
+		}
+	}
+	last := prefix[len(prefix)-1]
+	return last < '0' || last > '9'
+}
+
+func mountDecide(mux *http.ServeMux, appearance config.ThemePreference, tasks TaskBoards) {
 	mux.HandleFunc("GET "+decidePath+"/{$}", redirectToDecide)
 	mux.HandleFunc("GET /decide/themes.css", func(w http.ResponseWriter, r *http.Request) {
 		serveStyles(w, r, theme.Stylesheet())
@@ -36,7 +70,7 @@ func mountDecide(mux *http.ServeMux, appearance config.ThemePreference) {
 	mux.HandleFunc("GET /decide/custom-themes.css", func(w http.ResponseWriter, r *http.Request) {
 		serveStyles(w, r, appearance.Store.CSS())
 	})
-	mountPageAssets(mux, appearance,
+	mountPageAssets(mux, appearance, tasks,
 		pageAsset{decidePath, "static/decide.html", "text/html; charset=utf-8"},
 		pageAsset{"/decide/app.js", "static/app.js", "text/javascript; charset=utf-8"},
 		pageAsset{"/decide/markup.js", "static/markup.js", "text/javascript; charset=utf-8"},
@@ -58,7 +92,7 @@ func serveStyles(w http.ResponseWriter, r *http.Request, css string) {
 	}
 }
 
-func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, assets ...pageAsset) {
+func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, tasks TaskBoards, assets ...pageAsset) {
 	for _, asset := range assets {
 		data, err := decideAssets.ReadFile(asset.file)
 		if err != nil {
@@ -72,6 +106,7 @@ func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, asse
 				"{{examplePrompt}}", html.EscapeString(board.ExamplePostPrompt),
 				"{{reviewCommand}}", html.EscapeString(brand.ReviewCommand),
 				"{{localHost}}", brand.LocalHost(), "{{domainHost}}", brand.DomainHost,
+				"{{taskKind}}", html.EscapeString(tasks.Kind), "{{taskKeyPrefix}}", html.EscapeString(tasks.ExternalKeyPrefix),
 			).Replace(string(data)))
 		}
 		decideWithSettings := data

@@ -99,6 +99,13 @@ type Options struct {
 var kindPart = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,39}$`)
 var optionKey = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 
+// ValidCustomKindKey reports whether key is a namespaced custom kind key,
+// such as "host/task".
+func ValidCustomKindKey(key string) bool {
+	namespace, name, ok := strings.Cut(key, "/")
+	return ok && kindPart.MatchString(namespace) && kindPart.MatchString(name)
+}
+
 func validKindKey(key string) bool {
 	namespace, name, ok := strings.Cut(key, "/")
 	if ok {

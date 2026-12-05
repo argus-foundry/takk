@@ -159,7 +159,7 @@ func TestRecentTerminalPagination(t *testing.T) {
 	board := parityValue(admin.CreateBoard(ctx, client.CreateBoardRequest{Name: "History", ExternalKey: "history"}))
 	other := parityValue(admin.CreateBoard(ctx, client.CreateBoardRequest{Name: "Other", ExternalKey: "other"}))
 	task := parityValue(admin.PublishKind(ctx, client.Kind{
-		Key: "argus/task", Label: "Task", Purpose: "Track work", Initial: "open",
+		Key: "host/task", Label: "Task", Purpose: "Track work", Initial: "open",
 		States: []client.State{{Key: "open"}, {Key: "done", Terminal: true}},
 	}))
 	tie := time.Date(2026, time.December, 4, 8, 0, 0, 100_000_000, time.UTC)
