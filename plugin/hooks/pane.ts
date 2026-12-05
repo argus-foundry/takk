@@ -184,13 +184,19 @@ export function shapeOf(result: Result): string {
 
 export type PaneVisibility = 'displayed' | 'hidden' | 'not-open'
 
+/** Removes links, ticket tokens and fragments from free text before it can be logged. */
+function scrub(text: string): string {
+  return text.replace(/https?:\/\/\S+/g, 'url').replace(/ticket=\S*/gi, '…').replace(/#\S*/g, '')
+}
+
 /** The text of a result outside its JSON: the line a tool adds after the data, URLs removed. */
 export function trailingNote(result: Result): string {
   const text = textOf(result)
   const start = text.search(/[[{]/)
   const end = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'))
   const outside = start >= 0 && end > start ? `${text.slice(0, start)}\n${text.slice(end + 1)}` : text
-  return outside.replace(/https?:\/\/\S+/g, 'url').split('\n').map(line => line.trim()).filter(Boolean).join(' ').slice(0, 200)
+  // Free text from another tool: links, anything quoted (a page title) and any ticket token are removed.
+  return scrub(outside.split('\n').map(line => line.trim()).filter(Boolean).join(' ')).replace(/(["'`]).*?\1/g, '…').slice(0, 160)
 }
 
 /**
@@ -224,6 +230,6 @@ export function assetReport(network: Result, consoleResult: Result): string {
     const rest = line.replace(/https?:\/\/[^\s"'<>)]+/g, '').replace(/[#?]\S*/g, '').replace(/\s+/g, ' ').trim()
     return [`${path} ${rest}`.slice(0, 90)]
   }).slice(0, 14)
-  const messages = lines(consoleResult).map(line => line.replace(/https?:\/\/[^\s"'<>)]+/g, link => { try { return new URL(link).pathname } catch { return 'url' } }).slice(0, 120)).slice(0, 6)
+  const messages = lines(consoleResult).map(line => scrub(line.replace(/https?:\/\/[^\s"'<>)]+/g, link => { try { return new URL(link).pathname } catch { return 'url' } })).slice(0, 120)).slice(0, 6)
   return `requests: ${requests.length ? requests.join(' | ') : '(none read)'}; console: ${messages.length ? messages.join(' | ') : '(none read)'}`
 }

@@ -304,7 +304,7 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
       case 'read_network_requests':
         return reply(`GET ${LINK.replace(/#.*/, '').replace('/decide', '/decide/style.css')} 200\nGET ${LINK.replace('/decide', '/decide/app.js')} net::ERR_CERT_AUTHORITY_INVALID`)
       case 'read_console_messages':
-        return reply(`Refused to load ${LINK}`)
+        return reply(`Refused to load ${LINK} ticket=SECRETTICKET`)
       case 'tabs_close':
         if (pane === 'closeFails') return reply('cannot close', true)
         tabs.splice(0, tabs.length, ...tabs.filter(t => t.tabId !== e.args.tabId))
@@ -558,11 +558,11 @@ test('an open Decide tab is reused when the browser names its address tabUrl', a
 })
 
 test('a hidden pane is not reported as success: the pane tab stays, the browser opens too, and the wording is logged', async ($, on) => {
-  const s = desktopSession($, on, { pane: 'loads', note: `Browser pane: hidden. Page at ${LINK}` })
+  const s = desktopSession($, on, { pane: 'loads', note: `Browser pane: hidden. Page 'My private inbox' at ${LINK} ticket=SECRETTICKET` })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(text).toBe('Decide is open in the Browser pane, but the pane is hidden; press ⇧⌘B to see it. Opened Decide in your browser.')
   expect(s.runs).toEqual([PRINT, EXTERNAL])
-  expect(s.logs).toEqual(['takk: pane visibility: hidden; browser said: Browser pane: hidden. Page at url'])
+  expect(s.logs).toEqual(['takk: pane visibility: hidden; browser said: Browser pane: hidden. Page … at url …'])
   expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
 })
 
