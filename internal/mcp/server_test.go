@@ -113,7 +113,7 @@ func TestBoardTools(t *testing.T) {
 	_, session := startHTTP(t, f)
 	catalog, err := session.ListTools(t.Context(), nil)
 	must(t, err)
-	if len(catalog.Tools) != 11 {
+	if len(catalog.Tools) != 12 {
 		t.Fatalf("tool count = %d", len(catalog.Tools))
 	}
 	for _, tool := range catalog.Tools {
@@ -131,6 +131,15 @@ func TestBoardTools(t *testing.T) {
 	}
 
 	admin := board.Bearer(f.admin.Secret)
+	_, err = f.service.ArchiveBoard(t.Context(), admin, created.ID)
+	must(t, err)
+	boards = output[struct{ Boards []board.Board }](t, call(t, session, "board_list_boards", nil))
+	if len(boards.Boards) != 1 || !boards.Boards[0].Archived {
+		t.Fatalf("archived board missing from discovery: %+v", boards)
+	}
+	if restored := output[board.Board](t, call(t, session, "board_unarchive", args{"board_id": created.ID})); restored.Archived || restored.ID != created.ID {
+		t.Fatalf("board_unarchive = %+v", restored)
+	}
 	_, err = f.service.PublishKind(t.Context(), admin, board.Kind{Key: "test/check", Label: "Check", Purpose: "Confirm a release check.",
 		Initial: "open", States: []board.State{{Key: "open"}, {Key: "resolved", Terminal: true}}})
 	must(t, err)

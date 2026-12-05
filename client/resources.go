@@ -45,6 +45,17 @@ func (c *Client) SelectBoard(ctx context.Context, id int64) error {
 	return err
 }
 
+// ArchiveBoard removes a board from Decide's rail and keeps its items and
+// history. Only humans and administrators may archive.
+func (c *Client) ArchiveBoard(ctx context.Context, id int64) (Board, error) {
+	return call[Board](ctx, c, http.MethodPost, boardPath(id)+"/archive", nil, struct{}{})
+}
+
+// UnarchiveBoard returns an archived board to Decide's rail.
+func (c *Client) UnarchiveBoard(ctx context.Context, id int64) (Board, error) {
+	return call[Board](ctx, c, http.MethodPost, boardPath(id)+"/unarchive", nil, struct{}{})
+}
+
 func (c *Client) GetBoard(ctx context.Context, id int64) (Board, error) {
 	return call[Board](ctx, c, http.MethodGet, boardPath(id), nil, nil)
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 const manualMode OwnershipMode = "manual"
@@ -20,12 +21,20 @@ type boardRecord struct {
 }
 
 const boardColumns = "id,name,mode,owner,ownership_key,kinds,event_head,event_floor," +
-	"COALESCE(external_key,''),COALESCE(parent_board_id,0),sort_order,COALESCE(title,name),hidden"
+	"COALESCE(external_key,''),COALESCE(parent_board_id,0),sort_order,COALESCE(title,name),hidden,COALESCE(archived_at,'')"
 
 func scanBoard(row interface{ Scan(...any) error }) (boardRecord, error) {
 	var b boardRecord
+	var archived string
 	err := row.Scan(&b.ID, &b.Name, &b.Mode, &b.Owner, &b.key, &b.kinds, &b.head, &b.floor,
-		&b.ExternalKey, &b.ParentBoardID, &b.SortOrder, &b.Title, &b.Hidden)
+		&b.ExternalKey, &b.ParentBoardID, &b.SortOrder, &b.Title, &b.Hidden, &archived)
+	if err == nil && archived != "" {
+		at, parseErr := time.Parse(time.RFC3339Nano, archived)
+		if parseErr != nil {
+			return b, parseErr
+		}
+		b.Archived, b.ArchivedAt = true, &at
+	}
 	return b, err
 }
 

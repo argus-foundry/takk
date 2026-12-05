@@ -99,6 +99,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.13.0
+
+- Decide folds boards with nothing open (deferred items count as open) behind a **Show N empty boards** control at the bottom of the rail and the phone drawer. The control expands them in place and is remembered per browser. The selected board, and the parent heading of any visible board, always stay. See [Decide](docs/decide.md).
+- **Remove board** (⋯ next to the board name) archives a board after an inline confirmation. Archived boards leave the rail, keep their items, history and access, and are listed under **Archived boards** with **Restore**. Posting a new item to an archived board unarchives it. The Getting started board archives itself when the human closes its last card after the walkthrough.
+- New `POST /api/v1/boards/{board}/archive` and `POST /api/v1/boards/{board}/unarchive` routes, `client.ArchiveBoard` and `client.UnarchiveBoard`, and the `board_unarchive` MCP tool. Archiving is limited to humans who can respond and administrators; agents and integrations get 403. Every archive and unarchive is recorded in a new `board_events` table.
+- The rail dot now shows only for responses queued on open items or items that need another look. Unsent responses saved in the browser are discarded when the server's item with the same ID was created at a different time, so a fresh install no longer shows zero counts with a dot on every board.
+- Hosts: boards now carry `archived` (and `archived_at` when archived), and `GET /api/v1/boards` and `board_list_boards` include archived boards marked `archived: true`. If you filter or display the board list, decide whether to show archived boards. The human session response adds `archive_host_boards`. Boards you create with an external key cannot be archived unless you set the new, additive `embed.Options.AllowArchiveHostBoards` (default false). The database migrates on start (`boards.archived_at` and `board_events`); no other host change is required.
+
 ### v0.12.3
 
 - Claude Code: in the Claude desktop app, `/takk`, `/takk open` and **view board** now open Decide in the app's built-in browser pane. The mod gets a one-use review link from `takk open --print`, keeps it in memory and passes it only to the browser server's `preview_start` tool. Outside the desktop app, or if the browser server is missing or any step fails, it falls back to the existing external-browser open. Security tradeoff: the link never appears in the band, toasts, command replies or logs, and Decide exchanges it on first page load and then removes it from the address bar, so a consumed link is useless. The session's model can read pane tab URLs, so in the short window before the page loads (or if it never loads) the link is readable; it expires after 90 seconds. The Claude Code plugin manifest version is now 0.2.3. No action for embedding hosts or REST clients.

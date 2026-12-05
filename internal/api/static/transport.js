@@ -96,11 +96,16 @@ globalThis.DecideAPI = (() => {
   }
 
   async function snapshot(api) {
-    const roster = [];
+    const roster = [], archived = [];
     let after = 0;
     do {
       const page = await api('/boards?limit=100&after_id=' + after);
-      roster.push(...(page.boards || []).filter(board => !board.hidden));
+      for (const board of page.boards || []) {
+        // Archived boards leave the rail; Decide lists them for restoring only.
+        if (board.hidden) continue;
+        if (board.archived) archived.push({ board_id: board.id, name: board.title || board.name });
+        else roster.push(board);
+      }
       after = page.next_id;
     } while (after);
     const boards = await Promise.all(roster.map(async board => {
@@ -122,13 +127,14 @@ globalThis.DecideAPI = (() => {
       const { name, title, parent_board_id, sort_order, mode, external_key } = roster[index];
       const tasks = taskKind ? counts.by_kind?.[taskKind] : undefined;
       const task_owner = taskOwner(external_key);
-      rows.push({ board_id: role, name: title || name, parent_board_id: task_owner ? 0 : parent_board_id, sort_order, mode, task_owner, open,
+      rows.push({ board_id: role, name: title || name, parent_board_id: task_owner ? 0 : parent_board_id, sort_order, mode, task_owner, open, external_key,
         tasks: (tasks?.open || 0) + (tasks?.deferred || 0), deferred: counts.deferred - (tasks?.deferred || 0),
         closed: counts.closed - (tasks?.closed || 0) });
       cursors.set(role, cursor);
     }
     return {
       rows: railOrder(rows), cursors,
+      archived: archived.sort((a, b) => a.name.localeCompare(b.name) || a.board_id - b.board_id),
       boards: boards.map(({ role, items }) => ({ role, items })),
       unavailable: boards.filter(board => board.unavailable).map(board => board.role),
     };

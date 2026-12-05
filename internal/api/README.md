@@ -9,10 +9,12 @@ use `Cache-Control: no-store`. Errors are objects with `code` and `message`.
 
 | Method and path | Input and result |
 | --- | --- |
-| `GET /boards` | `after_id`, `limit`. Returns `{boards, next_id?}`. |
+| `GET /boards` | `after_id`, `limit`. Returns `{boards, next_id?}`. Archived boards are included with `archived: true`. |
 | `POST /boards/resolve` | `{}` resolves the caller's default or selected board. `{board_id}` resolves an explicit board. Returns the board. |
 | `POST /boards` | `{name, select_for_session?, external_key?}`. With a key, an administrator or integration creates or retrieves the board in the current namespace. Returns status 201. |
-| `GET /boards/{board}` | Returns identity and ownership plus `external_key`, `parent_board_id`, `title`, `sort_order`, and `hidden`. |
+| `GET /boards/{board}` | Returns identity and ownership plus `external_key`, `parent_board_id`, `title`, `sort_order`, `hidden`, `archived`, and `archived_at` when archived. |
+| `POST /boards/{board}/archive` | Humans with the respond grant (including a Decide session with its CSRF token) and administrators archive the board. Agents and integrations get 403, and so does a board with an external key unless the host set `AllowArchiveHostBoards`. Items, history and access are kept. Returns the board. |
+| `POST /boards/{board}/unarchive` | Any principal that can read the board returns it to the rail. Posting an item to an archived board also unarchives it. Returns the board. |
 | `PATCH /boards/{board}` | Administrators and integrations with board management access can update metadata. An empty external key clears it and a zero parent ID clears the parent. |
 | `POST /boards/counts` | `{board_ids?}`. Returns `{boards}` with a `board_id` and counts per board. Omit the list to count all accessible boards. |
 | `PUT /boards/selection` | `{board_id}` changes the caller's session selection. Zero clears it. Returns 204. |
