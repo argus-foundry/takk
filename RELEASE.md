@@ -99,6 +99,13 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.10.3
+
+- Fix board tool calls failing with "Board credential rejected, run ./start.sh or /takk:quickstart" in every project once the browser domain (`takk.board`) is active. The credential was fine: the stdio proxy sent MCP requests through the domain, and the MCP endpoint refuses any Host header other than loopback with a 403. The proxy now always uses the loopback address for MCP.
+- Refusals are now reported accurately. A 401 says the running server does not accept this project's credential and how to fix it. A 403 includes the server's reason and says the credential was not the problem. Neither tells you to start a server that is already running.
+- After a 401 the proxy re-reads the project's token file once and retries if it changed, and registers the project again once if this proxy process created the refused credential.
+- No action for embedding hosts. Checkout users rebuild the CLI (`./quickstart.sh`) and restart Claude Code sessions, since the proxy runs inside the session.
+
 ### v0.10.2
 
 - The Claude Code plugin's band now reads `takk board: <n> open <n> answered`, so the label names the product. The plugin manifest version is now 0.1.1.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"sync"
 
 	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/config"
@@ -35,14 +36,17 @@ func mcpExistingConnection(context.Context) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	origin := "http://" + cfg.Address()
+	return mcpOrigin(cfg), secret, nil
+}
+
+// mcpOrigin is always the loopback address, even when the board is also
+// reachable through its browser domain: the MCP endpoint refuses any other
+// Host header, and the proxy only ever talks to the local server.
+func mcpOrigin(cfg config.Config) string {
 	if cfg.TLSCertFile != "" {
-		origin = "https://" + cfg.Address()
+		return "https://" + cfg.Address()
 	}
-	if cfg.UsesDomain() {
-		origin = cfg.ReviewOrigin()
-	}
-	return origin, secret, nil
+	return "http://" + cfg.Address()
 }
 
 func mcpConnection(ctx context.Context) (string, string, error) {
@@ -54,24 +58,35 @@ func mcpConnection(ctx context.Context) (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	origin := "http://" + cfg.Address()
-	if cfg.TLSCertFile != "" {
-		origin = "https://" + cfg.Address()
-	}
+	origin := mcpOrigin(cfg)
+	project := mcpProjectName(cwd)
 	secret, err := resolveToken(cfg, os.Getenv, cwd)
-	if errors.Is(err, errProjectCredentialMissing) {
-		secret, err = bootstrapMCPCredential(ctx, cfg, origin, mcpProjectName(cwd))
-	} else if err != nil {
+	switch {
+	case errors.Is(err, errProjectCredentialMissing):
+		secret, err = bootstrapMCPCredential(ctx, cfg, origin, project)
+		if err == nil {
+			bootstrapped.Store(project, secret)
+		}
+	case err != nil:
 		err = mcp.SetupError(err.Error())
+	case mcp.RejectedSecret(ctx) == secret:
+		// The server refused the secret in the file. Register again only when this
+		// process created it; a credential from elsewhere is the user's to fix.
+		if made, _ := bootstrapped.Load(project); made == secret {
+			secret, err = bootstrapMCPCredential(ctx, cfg, origin, project)
+			if err == nil {
+				bootstrapped.Store(project, secret)
+			}
+		}
 	}
 	if err != nil {
 		return "", "", err
 	}
-	if cfg.UsesDomain() {
-		origin = cfg.ReviewOrigin()
-	}
 	return origin, secret, nil
 }
+
+// bootstrapped remembers the credentials this proxy process registered, by project.
+var bootstrapped sync.Map
 
 func bootstrapMCPCredential(ctx context.Context, cfg config.Config, origin, project string) (string, error) {
 	// Only register against the database of a running, managed loopback daemon.

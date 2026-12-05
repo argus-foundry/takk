@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -18,6 +19,37 @@ var ErrServerUnavailable = SetupError(strings.ToUpper(brand.Name[:1]) + brand.Na
 
 func SetupError(reason string) error {
 	return fmt.Errorf("%s, run ./start.sh or /%s:quickstart", reason, brand.Name)
+}
+
+// ErrCredentialRejected means the running server answered 401: it does not
+// know the bearer secret the proxy sent.
+var ErrCredentialRejected = fmt.Errorf("This project's board credential isn't accepted by the running server. "+
+	"Run `%s status` to see which server and data directory are in use; if they are the ones you expect, "+
+	"delete this project's file under the data directory's tokens folder so the next call registers it again", brand.Name)
+
+type rejectedKey struct{}
+
+// WithRejectedSecret marks ctx as a recovery attempt after the server
+// refused secret.
+func WithRejectedSecret(ctx context.Context, secret string) context.Context {
+	return context.WithValue(ctx, rejectedKey{}, secret)
+}
+
+// RejectedSecret reports the secret the server just refused when a connection
+// function is called again to recover, or "" on a first attempt.
+func RejectedSecret(ctx context.Context) string {
+	secret, _ := ctx.Value(rejectedKey{}).(string)
+	return secret
+}
+
+// forbiddenError carries a 403 reason. The server refuses a request for
+// reasons other than the credential, such as an unapproved Host header, so
+// blaming the credential would send the user to the wrong fix.
+type forbiddenError struct{ reason string }
+
+func (e forbiddenError) Error() string {
+	return fmt.Sprintf("The board server refused the request (%s). The credential was not the problem; "+
+		"run `%s status` and check that the server and its address match this project's configuration", e.reason, brand.Name)
 }
 
 // Proxy exposes tool discovery independently of daemon availability. Each
@@ -39,6 +71,14 @@ func Proxy(ctx context.Context, connection, existing func(context.Context) (orig
 		if err == nil {
 			var result *sdk.CallToolResult
 			result, err = forwardCall(ctx, httpTransport, origin, secret, req.Params)
+			if errors.Is(err, ErrCredentialRejected) {
+				// The token file may have changed since this call resolved it, or the
+				// credential may have been registered by this process. Try once more.
+				retryCtx := WithRejectedSecret(ctx, secret)
+				if origin, retrySecret, retryErr := connection(retryCtx); retryErr == nil && retrySecret != secret {
+					result, err = forwardCall(ctx, httpTransport, origin, retrySecret, req.Params)
+				}
+			}
 			if err == nil {
 				return result, nil
 			}
@@ -90,23 +130,27 @@ func fetchInstructions(ctx context.Context, transport http.RoundTripper, origin,
 func connectUpstream(ctx context.Context, transport http.RoundTripper, origin, secret string) (*sdk.ClientSession, error) {
 	address, err := url.Parse(origin)
 	if err != nil || address.User != nil || address.Path != "" || address.RawQuery != "" || address.Fragment != "" ||
-		!(address.Hostname() == "127.0.0.1" && address.Port() != "" && (address.Scheme == "http" || address.Scheme == "https") ||
-			address.Host == brand.DomainHost && address.Scheme == "https") {
+		!(address.Hostname() == "127.0.0.1" && address.Port() != "" && (address.Scheme == "http" || address.Scheme == "https")) {
 		return nil, SetupError("MCP daemon must use an approved local origin")
 	}
 	client := sdk.NewClient(&sdk.Implementation{Name: "stdio-proxy"}, nil)
+	// The SDK flattens transport errors into text, so keep the typed refusal.
+	refusal := new(error)
 	connectCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	upstream, err := client.Connect(connectCtx, &sdk.StreamableClientTransport{
 		Endpoint:             address.JoinPath("/mcp").String(),
 		DisableStandaloneSSE: true,
 		HTTPClient: &http.Client{
-			Transport:     bearerTransport{next: localDaemonTransport{transport}, secret: secret},
+			Transport:     bearerTransport{next: localDaemonTransport{RoundTripper: transport, refusal: refusal}, secret: secret},
 			Timeout:       40 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}, nil)
 	cancel()
 	if err != nil {
+		if *refusal != nil {
+			return nil, *refusal
+		}
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrServerUnavailable) {
 			return nil, ErrServerUnavailable
 		}
@@ -126,7 +170,10 @@ func (t bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.next.RoundTrip(req)
 }
 
-type localDaemonTransport struct{ http.RoundTripper }
+type localDaemonTransport struct {
+	http.RoundTripper
+	refusal *error
+}
 
 func (t localDaemonTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	res, err := t.RoundTripper.RoundTrip(req)
@@ -138,12 +185,23 @@ func (t localDaemonTransport) RoundTrip(req *http.Request) (*http.Response, erro
 		return nil, err
 	}
 	switch res.StatusCode {
-	case http.StatusUnauthorized, http.StatusForbidden:
+	case http.StatusUnauthorized:
 		res.Body.Close()
-		return nil, SetupError("Board credential rejected")
+		return nil, t.refuse(ErrCredentialRejected)
+	case http.StatusForbidden:
+		reason, _ := io.ReadAll(io.LimitReader(res.Body, 200))
+		res.Body.Close()
+		return nil, t.refuse(forbiddenError{reason: strings.TrimSpace(string(reason))})
 	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		res.Body.Close()
 		return nil, ErrServerUnavailable
 	}
 	return res, nil
+}
+
+func (t localDaemonTransport) refuse(err error) error {
+	if t.refusal != nil {
+		*t.refusal = err
+	}
+	return err
 }
