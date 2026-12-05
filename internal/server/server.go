@@ -168,6 +168,9 @@ func (s *Server) Bootstrap(ctx context.Context, input board.BootstrapOptions) (b
 }
 
 // Close releases the database. Shut down HTTP before calling Close.
+// AllowArchiveHostBoards lets humans archive boards that have an external key.
+func (s *Server) AllowArchiveHostBoards(allow bool) { s.service.AllowArchivingHostBoards(allow) }
+
 func (s *Server) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

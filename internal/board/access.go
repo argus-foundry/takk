@@ -20,6 +20,8 @@ var identifier = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 type Service struct {
 	db      *sql.DB
 	current atomic.Pointer[Settings]
+	// archiveHostBoards lets humans archive boards that have an external key.
+	archiveHostBoards atomic.Bool
 }
 
 func New(db *sql.DB, settings Settings) (*Service, error) {

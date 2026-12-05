@@ -272,4 +272,17 @@ SELECT k.namespace, k.key,
 FROM kinds k
 WHERE k.version = (SELECT MAX(version) FROM kinds latest WHERE latest.namespace = k.namespace AND latest.key = k.key)
 ORDER BY k.namespace, k.key;
+`, `
+-- Archived boards leave Decide's rail; every access path still works.
+ALTER TABLE boards ADD COLUMN archived_at TEXT;
+-- Board lifecycle changes. Item events need an item, so boards get their own log.
+CREATE TABLE board_events (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	board_id INTEGER NOT NULL REFERENCES boards(id),
+	operation TEXT NOT NULL CHECK(operation IN ('archived','unarchived')),
+	at TEXT NOT NULL,
+	principal_id TEXT NOT NULL,
+	reason TEXT NOT NULL
+);
+CREATE INDEX board_events_by_board ON board_events(board_id, id);
 `}

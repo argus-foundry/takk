@@ -38,7 +38,7 @@ type kindsOutput struct {
 }
 
 func addBoardTools(server toolServer, service *board.Service) {
-	addTool(server, "board_list_boards", "List boards you can access. Continue with the last board id as after_id.",
+	addTool(server, "board_list_boards", "List boards you can access, including archived boards marked archived. Continue with the last board id as after_id.",
 		func(ctx context.Context, cred board.Credential, in listBoardsInput) (boardsOutput, error) {
 			boards, err := service.ListBoards(ctx, cred, in.AfterID, in.Limit)
 			return boardsOutput{Boards: boards}, err
@@ -51,6 +51,11 @@ func addBoardTools(server toolServer, service *board.Service) {
 		func(ctx context.Context, cred board.Credential, in boardInput) (selectionOutput, error) {
 			err := service.SelectBoard(ctx, cred, in.BoardID)
 			return selectionOutput{Selected: in.BoardID != 0}, err
+		})
+	addTool(server, "board_unarchive", "Return an archived board to the review rail without posting. "+
+		"Boards marked archived in board_list_boards still accept posts, which also unarchive them.",
+		func(ctx context.Context, cred board.Credential, in boardInput) (board.Board, error) {
+			return service.UnarchiveBoard(ctx, cred, in.BoardID)
 		})
 	addTool(server, "board_kinds", "Discover enabled kinds, field schemas, workflows and purpose guidance for the selected or specified board. "+
 		"Check this before choosing a kind or setting kind-specific fields.",

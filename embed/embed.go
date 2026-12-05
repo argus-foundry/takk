@@ -130,6 +130,11 @@ type Options struct {
 	// New returns an error wrapping ErrInvalid if either field is invalid.
 	// Nil shows no Tasks tab or group.
 	TaskBoards *TaskBoards
+	// AllowArchiveHostBoards lets humans archive boards created with an
+	// external key, and makes Decide offer Remove board for them. By default
+	// the host manages those boards and only boards without an external key
+	// can be archived.
+	AllowArchiveHostBoards bool
 }
 
 // New opens the data directory and constructs the HTTP handler. Its context
@@ -154,8 +159,12 @@ func New(ctx context.Context, options Options) (*Server, error) {
 	}
 	theme := config.ThemePreference{Path: filepath.Join(options.DataDir, "config.toml"), Default: options.Theme}
 	instance, err := server.New(ctx, options.DataDir, settings, options.RedirectRoot, Version, options.Logger, theme, tasks)
-	if err != nil || options.SettingsPage == nil {
-		return instance, err
+	if err != nil {
+		return nil, err
+	}
+	instance.AllowArchiveHostBoards(options.AllowArchiveHostBoards)
+	if options.SettingsPage == nil {
+		return instance, nil
 	}
 	if err := server.MountSettings(instance, options.SettingsPage.Owner, settings, options.SettingsPage.Host); err != nil {
 		_ = instance.Close()

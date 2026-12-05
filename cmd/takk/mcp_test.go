@@ -152,8 +152,8 @@ func uninitializedProject(t *testing.T, domain bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 15 {
-		t.Fatalf("offline tool count = %d, want 15", len(tools.Tools))
+	if len(tools.Tools) != 16 {
+		t.Fatalf("offline tool count = %d, want 16", len(tools.Tools))
 	}
 	post := &sdk.CallToolParams{Name: "board_post", Arguments: map[string]any{
 		"kind": "fyi", "subject": "First post", "body": "Sent by an uninitialized project.",

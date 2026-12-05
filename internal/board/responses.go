@@ -60,6 +60,11 @@ func (s *Service) RespondAs(ctx context.Context, cred Credential, boardID int64,
 		if err := writeNotice(ctx, tx, b.ID, feedback, now); err != nil {
 			return nil, err
 		}
+		if a.Role == Human && b.Mode == onboardingMode && !b.Archived {
+			if err := s.archiveFinishedOnboarding(ctx, tx, a, b.ID, now); err != nil {
+				return nil, err
+			}
+		}
 		return results, nil
 	})
 }

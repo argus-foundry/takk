@@ -50,6 +50,8 @@ func MountWithRootRedirect(mux *http.ServeMux, service *board.Service, redirectR
 	route("PUT /boards/selection", "", false, s.selectBoard)
 	route("GET /boards/{board}", "board", true, s.getBoard)
 	route("PATCH /boards/{board}", "board", false, s.updateBoard)
+	route("POST /boards/{board}/archive", "board", true, s.archiveBoard)
+	route("POST /boards/{board}/unarchive", "board", true, s.unarchiveBoard)
 	route("GET /boards/{board}/settings", "board", false, s.boardSettings)
 	route("PATCH /boards/{board}/settings", "board", false, s.setBoardKinds)
 	route("PUT /boards/{board}/members/{principal}", "board", false, s.setMembership)

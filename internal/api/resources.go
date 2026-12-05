@@ -105,6 +105,16 @@ func (s server) selectBoard(r request) {
 	reply(r.ResponseWriter, http.StatusNoContent, nil, s.service.SelectBoard(r.Context(), r.cred, *input.BoardID))
 }
 
+func (s server) archiveBoard(r request) {
+	b, err := s.service.ArchiveBoard(r.Context(), r.cred, r.id)
+	reply(r.ResponseWriter, http.StatusOK, b, err)
+}
+
+func (s server) unarchiveBoard(r request) {
+	b, err := s.service.UnarchiveBoard(r.Context(), r.cred, r.id)
+	reply(r.ResponseWriter, http.StatusOK, b, err)
+}
+
 func (s server) getBoard(r request) {
 	b, err := s.service.GetBoard(r.Context(), r.cred, r.id)
 	reply(r.ResponseWriter, http.StatusOK, b, err)

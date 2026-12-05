@@ -29,13 +29,16 @@ func BrowserSession(secret string) Credential {
 }
 
 type HumanSession struct {
-	PrincipalID string      `json:"principal_id"`
-	DisplayName string      `json:"display_name,omitempty"`
-	CSRF        string      `json:"csrf"`
-	CanRespond  bool        `json:"can_respond"`
-	ExpiresAt   time.Time   `json:"expires_at"`
-	ReturnLink  *ReturnLink `json:"return_link,omitempty"`
-	Origin      string      `json:"-"`
+	PrincipalID string `json:"principal_id"`
+	DisplayName string `json:"display_name,omitempty"`
+	CSRF        string `json:"csrf"`
+	CanRespond  bool   `json:"can_respond"`
+	// ArchiveHostBoards reports whether boards with an external key can be
+	// archived, so Decide offers Remove board only where archiving works.
+	ArchiveHostBoards bool        `json:"archive_host_boards"`
+	ExpiresAt         time.Time   `json:"expires_at"`
+	ReturnLink        *ReturnLink `json:"return_link,omitempty"`
+	Origin            string      `json:"-"`
 }
 
 type ReturnLink struct {
@@ -277,6 +280,7 @@ func (s *Service) ExchangeHumanTicket(ctx context.Context, ticket, origin string
 		if !allowed {
 			return HumanSession{}, ErrForbidden
 		}
+		review.ArchiveHostBoards = s.archiveHostBoards.Load()
 		return review.HumanSession, nil
 	})
 	if err != nil {
@@ -326,6 +330,7 @@ func readHumanSession(ctx context.Context, tx *sql.Tx, cred Credential, grant Gr
 func (s *Service) HumanSession(ctx context.Context, cred Credential) (HumanSession, error) {
 	return transact(ctx, s.db, func(tx *sql.Tx) (HumanSession, error) {
 		session, err := readHumanSession(ctx, tx, cred, GrantRead)
+		session.ArchiveHostBoards = s.archiveHostBoards.Load()
 		return session.HumanSession, err
 	})
 }

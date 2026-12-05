@@ -269,3 +269,19 @@ func (s *Service) addSetupKinds(ctx context.Context, tx *sql.Tx, keys []string) 
 	}
 	return nil
 }
+
+// archiveFinishedOnboarding archives Getting started once the walkthrough is
+// complete and the human has closed its last open card. Pending domain todos
+// are open items, so they keep the board in the rail.
+func (s *Service) archiveFinishedOnboarding(ctx context.Context, tx *sql.Tx, a access, boardID int64, now time.Time) error {
+	var finished bool
+	err := tx.QueryRowContext(ctx, `SELECT o.step=? AND NOT EXISTS(SELECT 1 FROM items i WHERE i.board_id=o.board_id AND i.terminal=0)
+		FROM onboarding o WHERE o.board_id=?`, setupComplete, boardID).Scan(&finished)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !finished {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.setArchived(ctx, tx, a, boardID, true, reasonOnboardingComplete, now)
+}

@@ -150,6 +150,11 @@ func (s *Service) postOnBoard(ctx context.Context, tx *sql.Tx, a access, b board
 	if err := s.saveItem(ctx, tx, a, i, i.Revision, "posted", now); err != nil {
 		return Item{}, err
 	}
+	if b.Archived {
+		if err := s.setArchived(ctx, tx, a, b.ID, false, reasonPost, now); err != nil {
+			return Item{}, err
+		}
+	}
 	return i, nil
 }
 

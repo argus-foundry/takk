@@ -103,6 +103,10 @@ type Board struct {
 	SortOrder     int           `json:"sort_order"`
 	Title         string        `json:"title"`
 	Hidden        bool          `json:"hidden"`
+	// Archived boards leave Decide's rail but stay readable and answerable.
+	// Posting a new item or unarchiving brings them back.
+	Archived   bool       `json:"archived"`
+	ArchivedAt *time.Time `json:"archived_at,omitempty"`
 }
 
 // BoardPatch changes only supplied properties. Zero clears the parent and an
