@@ -8,7 +8,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 import type { Status } from '../types'
-import { PRODUCT, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
+import { PRODUCT, cliPath, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
 import { POLL_MS, Waker, type WakeEnv } from './wake'
 
 type Engine = Parameters<Hook<'session.start'>>[0]
@@ -121,14 +121,24 @@ async function startService($: Engine, m: Mod): Promise<string> {
   return 'Starting the board service for this session.'
 }
 
+/**
+ * Opens Decide through the CLI's own open path. The mod never mints or sees
+ * the one-use review link: the CLI opens it and reports only the outcome.
+ */
+async function openDecide($: Engine): Promise<string> {
+  try {
+    const run = await $.process.run([await cliPath($), 'open'], { timeoutMs: 30_000 })
+    if (run.exitCode !== 0) return `Could not open Decide: ${run.stderr.trim().split('\n')[0] || 'the CLI failed'}`
+    return run.stdout.startsWith('Opened') ? 'Opened Decide in your browser.' : 'Could not open a browser. Run `takk open --print` in your terminal.'
+  } catch {
+    return 'Could not run the takk CLI. Run the quickstart skill, then try again.'
+  }
+}
+
 async function boardCommand($: Engine, m: Mod, args: string): Promise<string> {
   const word = args.trim().split(/\s+/)[0] ?? ''
   if (word === 'start') return startService($, m)
-  if (word === 'status') {
-    const s = await read($, status)
-    if (!s) return 'No board status yet. Ask Claude to use a board tool to connect.'
-    return `${s.open} open, ${s.answered} answered${s.isOffline ? ' (board unreachable, showing the last counts)' : ''}`
-  }
+  if (word === '' || word === 'open') return openDecide($)
   const view = word === 'deferred' ? 'Deferred' : word === 'history' ? 'History' : 'Open'
   try {
     m.pane = { view, snapshot: await paneSnapshot($) }
@@ -153,7 +163,7 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     if (await safeDisabled($)) return next(e)
-    await safe(() => $.command.register({ name: PRODUCT, description: 'Show open, deferred or history items, status, or start the board service' }))
+    await safe(() => $.command.register({ name: PRODUCT, description: 'Open Decide in the browser, or show status, deferred or history items, or start the board service' }))
     await safe(() => start($, m))
     return next(e)
   })
@@ -185,8 +195,9 @@ export const register: Register = on => {
     text: (await safeDisabled($)) ? `The ${PRODUCT} board plugin is disabled in this environment.` : await boardCommand($, m, e.args),
   }))
 
-  on('ui.render', { component: 'Pane', requestId: 'board' }, ($, e, next) => {
+  on('ui.render', { component: 'Pane', requestId: 'board' }, async ($, e, next) => {
     const pane = m.pane
+    const counts = await read($, status)
     if (!pane) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     const entries = pane.snapshot.items.filter(item => itemView(item) === pane.view)
@@ -194,8 +205,9 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         <Text bold>{pane.view}</Text>
+        {counts ? <Text dimColor>{counts.open} open, {counts.answered} answered{counts.isOffline ? ' (board unreachable, showing the last counts)' : ''}</Text> : null}
         <Text>Decide at {pane.snapshot.boardUrl}</Text>
-        <Text dimColor>Fresh review link from this project · takk quickstart --no-demo --no-browser</Text>
+        <Text dimColor>Open Decide in your browser · /{PRODUCT} open</Text>
         {entries.map(item => (
           <Text key={String(item.id)} wrap="truncate-end">#{item.id} {displayText(labels.get(`${item.kind}/${item.kind_version}`) ?? item.kind)} · {displayText(item.subject)}</Text>
         ))}
@@ -208,14 +220,14 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const s = await read($, status)
     if (e.props.hasSurvey || !s || (await safeDisabled($))) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
     return (
       <Box>
         <Text dimColor>{PRODUCT} board: {s.open} open </Text>
         <Text color={s.answered > 0 ? 'warning' : undefined} bold={s.answered > 0}>
-          {s.answered} answered
+          {s.answered} answered{' '}
         </Text>
-        {s.isOffline ? <Text color="warning"> ⚠ offline</Text> : null}
+        {s.isOffline ? <Text color="warning"> ⚠ offline</Text> : <Button key="view" label="[view board]" onPress={() => void safe(async () => $.ui.toast(await openDecide($)))} />}
       </Box>
     )
   })

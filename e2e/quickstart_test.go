@@ -33,7 +33,7 @@ func TestQuickstart(t *testing.T) {
 		check(t, err)
 		check(t, os.WriteFile(filepath.Join(checkout, name), raw, 0700))
 	}
-	for _, name := range []string{"stop.sh", "uninstall.sh"} {
+	for _, name := range []string{"stop.sh", "uninstall.sh", "open.sh"} {
 		target, err := os.Readlink(filepath.Join(source, name))
 		check(t, err)
 		check(t, os.Symlink(target, filepath.Join(checkout, name)))
@@ -282,6 +282,9 @@ esac
 		if output := run("./start.sh", dataFlag); !strings.Contains(output, reviewOrigin) || !strings.Contains(output, recovery) {
 			t.Fatalf("start did not print the local URL and fresh link command: %s", output)
 		}
+	}
+	if output := run("./open.sh", "--print", dataFlag); !strings.HasPrefix(output, reviewOrigin+"/decide") {
+		t.Fatalf("open.sh did not print a review link: %s", output)
 	}
 	for range 2 {
 		run("./stop.sh", dataFlag)

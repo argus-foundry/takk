@@ -1,0 +1,113 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/argus-foundry/takk/internal/brand"
+)
+
+// TestOpenPrintStartsServerAndMintsOneUseLink runs the built CLI with a
+// temporary data directory and port. It never opens a browser (--print).
+func TestOpenPrintStartsServerAndMintsOneUseLink(t *testing.T) {
+	root := t.TempDir()
+	source, err := filepath.Abs("..")
+	check(t, err)
+	binary := filepath.Join(root, brand.Name)
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "./cmd/"+brand.Name)
+	build.Dir = source
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, output)
+	}
+	home, data, project := filepath.Join(root, "home"), filepath.Join(root, "data"), filepath.Join(root, "my-project")
+	check(t, os.Mkdir(home, 0700))
+	check(t, os.Mkdir(project, 0700))
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	check(t, err)
+	port := listener.Addr().(*net.TCPAddr).Port
+	check(t, listener.Close())
+	env := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "XDG_CONFIG_HOME=" + home,
+		brand.EnvPrefix() + "PORT=" + fmt.Sprint(port)}
+	dataFlag := "--data-dir=" + data
+	run := func(arguments ...string) (string, error) {
+		ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, binary, arguments...)
+		cmd.Dir, cmd.Env = project, env
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		err := cmd.Run()
+		if err != nil {
+			err = fmt.Errorf("%w: %s", err, stderr.String())
+		}
+		return strings.TrimSpace(stdout.String()), err
+	}
+	t.Cleanup(func() { _, _ = run("stop", dataFlag) })
+
+	if status, _ := run("status", dataFlag); !strings.Contains(status, "stopped") {
+		t.Fatalf("server should start stopped: %q", status)
+	}
+	link, err := run("open", "--print", dataFlag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(link, "\n") != 0 {
+		t.Fatalf("--print should print only the link: %q", link)
+	}
+	if status, _ := run("status", dataFlag); !strings.Contains(status, "running") {
+		t.Fatalf("open did not start the server: %q", status)
+	}
+	parsed, err := url.Parse(link)
+	check(t, err)
+	fragment, err := url.ParseQuery(parsed.Fragment)
+	check(t, err)
+	if parsed.Path != "/decide" || parsed.Host != net.JoinHostPort(brand.LocalHost(), fmt.Sprint(port)) ||
+		len(fragment.Get("ticket")) != 43 || parsed.Query().Get("board") == "" {
+		t.Fatalf("invalid link %q", link)
+	}
+	exchange := func(ticket string) int {
+		jar, err := cookiejar.New(nil)
+		check(t, err)
+		client := &http.Client{Jar: jar, Timeout: 5 * time.Second}
+		body := strings.NewReader(fmt.Sprintf(`{"ticket":%q}`, ticket))
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/api/v1/human-sessions", port), body)
+		check(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Origin", fmt.Sprintf("http://127.0.0.1:%d", port))
+		res, err := client.Do(req)
+		check(t, err)
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if got := exchange(fragment.Get("ticket")); got != http.StatusCreated {
+		t.Fatalf("first use of the link = %d", got)
+	}
+	if got := exchange(fragment.Get("ticket")); got == http.StatusCreated {
+		t.Fatal("the link worked twice")
+	}
+
+	again, err := run("open", "--print", dataFlag)
+	if err != nil || again == link {
+		t.Fatalf("second open should mint a fresh link: %q %v", again, err)
+	}
+	if _, err := run("open", "--print", "--board", "no-such-board", dataFlag); err == nil {
+		t.Fatal("unknown board accepted")
+	}
+	byID, err := run("open", "--print", "--board", parsed.Query().Get("board"), dataFlag)
+	if err != nil || !strings.Contains(byID, "board="+parsed.Query().Get("board")) {
+		t.Fatalf("--board by id: %q %v", byID, err)
+	}
+}

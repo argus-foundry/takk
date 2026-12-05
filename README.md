@@ -27,7 +27,9 @@ See [checkout scripts and build targets](docs/scripts.md) for every flag, the
 files each script touches, upgrades and troubleshooting. Maintainers can follow
 the [release guide](RELEASE.md).
 
-Run `bin/takk status` to see the review address and whether launchd
+Run `./open.sh` (or `takk open`) from your project to open Decide in your browser with a
+fresh one-use link, reusing an open Decide tab on macOS. Add `--print` to print the link
+instead. Run `bin/takk status` to see the review address and whether launchd
 manages the server. If Decide asks for a fresh review link, run the recovery
 command printed by status from the project you want to review. For headless
 setup, service commands and manual provisioning, see the
@@ -92,9 +94,12 @@ feedback and `board_acknowledge` after handling a notice.
 The `plugin/` folder is a Claude Code plugin. It bundles the MCP server
 configuration (`takk mcp` over stdio), the `board-usage`, `board-turn-check` and `theme-authoring`
 skills, and a board mod. The mod shows a band above the prompt with open and
-answered counts, offers `/takk`, and wakes an idle session when you answer.
-Use `/takk`, `/takk deferred`, and `/takk history` to open a read-only
-item snapshot. Human responses use the scoped Decide review link.
+answered counts with a clickable **[view board]**, offers `/takk`, and wakes an
+idle session when you answer. `/takk` (and its alias `/takk open`) and
+**[view board]** open Decide in your browser with a fresh one-use link. Use
+`/takk status`, `/takk deferred` and `/takk history` to open a read-only item
+snapshot. **[view board]** is hidden while the board is unreachable. Human
+responses use the scoped Decide review link.
 
 Follow the [local trial quickstart](docs/quickstart.md) to post a decision
 from a vanilla Claude Code session, answer in Decide and verify the wake.

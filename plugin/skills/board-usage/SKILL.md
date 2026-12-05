@@ -9,6 +9,10 @@ The board is where you leave things for a human and get their answers back. Post
 
 Use the board MCP tools for every board operation. Never call the board through `curl` or raw HTTP.
 
+## Opening the board for the human
+
+When the human asks you to "open the board" or "open Decide", run `"${CLAUDE_PLUGIN_ROOT}/scripts/board-cli.sh" open` with Bash from the project directory. Do not use raw HTTP or a hand-built URL. The command starts the service if needed and opens a fresh one-use link itself. Never print, log, store or reuse the review link, and never add `--print`. If the command says it could not open a browser, tell the human to run the board CLI's `open` command in their own terminal.
+
 If a board tool reports a setup error, run `./start.sh` from the service checkout or invoke this plugin’s `quickstart` skill, then retry the tool.
 
 ## Choose a kind

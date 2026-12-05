@@ -46,7 +46,7 @@ The service SHALL offer bounded event polling and at-least-once replay using opa
 
 ### Requirement: Claude Code idle wake
 
-The Claude Code plugin SHALL bundle MCP configuration, board skills and a mod with a counts band, inline pane and `/takk` commands. The mod SHALL use bounded single-flight polling and backoff. It SHALL coalesce wakes, fence stale callbacks after restart or reload, and submit a fixed fetch hint only at an idle, empty composer with no modal or queued human input. Wake attempts MUST NOT acknowledge feedback or include human-authored prompt text.
+The Claude Code plugin SHALL bundle MCP configuration, board skills and a mod with a counts band, inline pane and `/takk` commands. Bare `/takk` and `/takk open` SHALL open Decide, `/takk status` SHALL show the item snapshot, and the band SHALL show a clickable view-board action that runs the same open path while the board is reachable and the plugin is enabled. The mod SHALL use bounded single-flight polling and backoff. It SHALL coalesce wakes, fence stale callbacks after restart or reload, and submit a fixed fetch hint only at an idle, empty composer with no modal or queued human input. Wake attempts MUST NOT acknowledge feedback or include human-authored prompt text.
 
 The service SHALL persist wake claims scoped to the notice recipient and board. A claim SHALL survive restarts and remain separate from acknowledgment. A mod that knows its hint did not enter the session SHALL be able to release its own claim. An uncertain attempt SHALL leave its claim in place and its notice pending for the next pull.
 
@@ -74,6 +74,16 @@ The service SHALL persist wake claims scoped to the notice recipient and board. 
 
 - **WHEN** Both instances poll the same pending notice and claim it before submitting a hint
 - **THEN** At most one instance can claim the notice and the original notice remains pending until the recipient acknowledges it
+
+#### Scenario: The human runs the open command
+
+- **WHEN** the human runs `/takk`, `/takk open` or presses the band's view-board action
+- **THEN** the mod runs the CLI's open command, reports only whether Decide opened, and never mints, shows or stores the review link.
+
+#### Scenario: The board is unreachable or the plugin is disabled
+
+- **WHEN** the band renders while the board is unreachable or the plugin is disabled
+- **THEN** it shows no view-board action.
 
 ### Requirement: Host-neutral pull
 

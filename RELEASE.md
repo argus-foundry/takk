@@ -99,6 +99,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.12.0
+
+- New `takk open` command and `./open.sh` wrapper: starts the local server if needed (launchd-aware, never a second server), mints a fresh one-use review link for the current project's board and opens it in your browser. On macOS it focuses and navigates an open Decide tab in Safari or a Chromium-family default browser instead of opening a new one, and falls back to `open`; on Linux it uses `xdg-open`. Flags: `--print`, `--board id|name`, `--data-dir`. The first tab reuse prompts for Automation permission on macOS. See [checkout scripts](docs/scripts.md#opensh).
+- Claude Code: bare `/takk` now opens Decide in your browser, the same as the new `/takk open`. The read-only item snapshot that bare `/takk` showed moved to `/takk status` (`/takk deferred` and `/takk history` are unchanged, and `/takk status` now includes the open and answered counts). The band above the prompt always shows a clickable **[view board]** that runs the same open path, with a fresh one-use link and tab reuse. It is hidden when the board is unreachable and when `TAKK_PLUGIN_DISABLED` is set. The link is never put in the band or the scrollback.
+- The `board-usage` skill tells agents to open the board with the CLI's `open` command and never to print or reuse the link. The plugin manifest is now 0.2.0: run `claude plugin update takk@takk` and restart Claude Code.
+- `start`, `status` and quickstart output now mention `takk open`.
+- No change for embedding hosts or REST clients.
+
 ### v0.11.1
 
 - The Claude Code plugin command is now `/takk` instead of `/board` (`/takk`, `/takk deferred`, `/takk history`, `/takk status`, `/takk start`). There is no `/board` alias, so it no longer collides with other plugins.

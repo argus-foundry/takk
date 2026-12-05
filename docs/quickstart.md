@@ -26,8 +26,8 @@ If you choose **Sexy domain**, follow the setup cards’ puma-dev commands on
 macOS. When the HTTPS address is ready, choose **Open on the new address**
 on the completion FYI to continue your review at
 [https://takk.board](https://takk.board). If you need a fresh link, run
-`takk quickstart --no-demo --no-browser` from your project and open the
-printed link. From a checkout, use `./quickstart.sh --no-demo --no-browser`.
+`takk open` from your project (`/takk` or the band's **[view board]** in Claude Code, `./open.sh` in a
+checkout). Add `--print` to print the one-use link instead of opening it.
 
 Follow the last card’s example prompt to make your first post. If Claude was
 open before the CLI was installed and the tools are missing, use `/reload-plugins`.

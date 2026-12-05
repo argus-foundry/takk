@@ -171,11 +171,13 @@ func recordCLIPath(cfg config.Config, executable string) error {
 }
 
 func reviewLinkHelp(dir string) string {
-	command := brand.ReviewCommand
+	command, open := brand.ReviewCommand, brand.Name+" open"
 	if executable, err := os.Executable(); err == nil {
 		command = shellQuote(executable) + " " + brand.ReviewArgs
+		open = shellQuote(executable) + " open"
 	}
-	return "For a fresh review link, run from your project\n  " + command + " --data-dir " + shellQuote(dir)
+	return "For a fresh review link, run from your project\n  " + command + " --data-dir " + shellQuote(dir) +
+		"\nTo open Decide in your browser, run from your project\n  " + open + " --data-dir " + shellQuote(dir)
 }
 
 type quickstartSetup struct {

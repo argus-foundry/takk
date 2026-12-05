@@ -111,3 +111,92 @@ test('an enabled session start registers the command and polls', async ($, on) =
   expect(calls).not.toContain('command board')
   expect(calls).toContain('clock.every')
 })
+
+const RUN_OK = { exitCode: 0, stdout: 'Opened Decide in your browser.\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
+
+function openSession($: any, on: any, cliPathFile: string | undefined, result = RUN_OK, disabled?: string) {
+  const runs: { argv: readonly string[] }[] = []
+  on('env.get', (_: unknown, e: { name: string }) => ({
+    value: e.name === 'TAKK_DATA_DIR' ? '/data' : e.name === 'TAKK_PLUGIN_DISABLED' ? disabled : undefined,
+  }))
+  on('fs.read', (_: unknown, e: { path: string }) => {
+    if (e.path === '/data/cli-path' && cliPathFile !== undefined) return { value: cliPathFile }
+    throw new Error('ENOENT')
+  })
+  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+    runs.push({ argv: e.argv })
+    return { value: result }
+  })
+  return runs
+}
+
+test('/takk open runs the recorded CLI open path and reports no link', async ($, on) => {
+  const runs = openSession($, on, '/opt/checkout/bin/takk\n')
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(runs.map(r => r.argv)).toEqual([['/opt/checkout/bin/takk', 'open']])
+  expect(text).toBe('Opened Decide in your browser.')
+  expect(text).not.toContain('ticket')
+})
+
+test('/takk open falls back to takk on PATH', async ($, on) => {
+  const runs = openSession($, on, undefined)
+  await $.command.run({ command: 'takk', args: 'open' })
+  expect(runs.map(r => r.argv)).toEqual([['takk', 'open']])
+})
+
+test('/takk open never echoes the CLI output when the browser could not open', async ($, on) => {
+  openSession($, on, undefined, { ...RUN_OK, stdout: 'Could not open a browser. Review link: http://x/decide#ticket=SECRET\n' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).not.toContain('SECRET')
+  expect(text).toContain('takk open --print')
+})
+
+test('/takk open reports a CLI failure', async ($, on) => {
+  openSession($, on, undefined, { ...RUN_OK, exitCode: 1, stdout: '', stderr: 'server did not become healthy\n' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toContain('server did not become healthy')
+})
+
+test('a disabled plugin does not run /takk open', async ($, on) => {
+  const runs = openSession($, on, undefined, RUN_OK, '1')
+  await $.command.run({ command: 'takk', args: 'open' })
+  expect(runs).toEqual([])
+})
+
+test('the band offers [view board] that runs the same open path as /takk', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false }, version: 1 } }))
+  const runs = openSession($, on, '/opt/checkout/bin/takk')
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Button', text: /\[view board\]/ })).toBeTruthy()
+  await ui.press({ key: 'view' })
+  expect(runs.map(r => r.argv)).toEqual([['/opt/checkout/bin/takk', 'open']])
+  await ui.unmount()
+})
+
+test('the band has no [view board] while the board is offline', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: true }, version: 1 } }))
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /offline/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', text: /view board/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('bare /takk opens Decide like /takk open', async ($, on) => {
+  const runs = openSession($, on, undefined)
+  const { text } = await $.command.run({ command: 'takk', args: '' })
+  expect(runs.map(r => r.argv)).toEqual([['takk', 'open']])
+  expect(text).toBe('Opened Decide in your browser.')
+})
+
+test('/takk status shows the board pane and does not open Decide', async ($, on) => {
+  const runs = openSession($, on, undefined)
+  await $.command.run({ command: 'takk', args: 'status' })
+  expect(runs).toEqual([])
+})
+
+test('a disabled plugin leaves bare /takk saying so and runs nothing', async ($, on) => {
+  const runs = openSession($, on, undefined, RUN_OK, 'true')
+  const { text } = await $.command.run({ command: 'takk', args: '' })
+  expect(text).toContain('disabled')
+  expect(runs).toEqual([])
+})
