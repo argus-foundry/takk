@@ -130,7 +130,13 @@ To start completely fresh, run `./uninstall.sh --delete-data` and then `./quicks
 - **Stale `bin/.quickstart-cli`:** if `bin/takk` was deleted or renamed, the link points at nothing. `start.sh` then asks you to run quickstart, and `stop.sh` and `uninstall.sh` report **No checkout installation found.** even if a server or LaunchAgent remains. Run `./quickstart.sh` to rebuild the binary and repair the link, then run the script again. To remove only the link, delete `bin/.quickstart-cli`.
 - **Uninstall says to run it through `uninstall.sh`:** `bin/takk uninstall` works only on the checkout binary that quickstart installed. Run `./quickstart.sh` first if you built `bin/takk` with `make build`.
 - **Decide asks for a fresh review link:** run `./quickstart.sh --no-demo --no-browser` from the project and open the printed link within 90 seconds.
+- **`service install` fails with `Bootstrap failed: 5: Input/output error`:** launchd refused the LaunchAgent and gives no reason. Read its reason with `log show --last 5m --predicate 'eventMessage CONTAINS[c] "io.argus-foundry.takk"'`. If the board was already running, it keeps running detached, and `bin/takk service install` can be retried. Installing stops a detached server for the same data directory, loads the LaunchAgent, and starts the detached server again if the load fails.
+- **launchd blocks the LaunchAgent:** open System Settings > General > Login Items & Extensions and turn the entry on under **Allow in the Background**, then rerun `bin/takk service install`.
 - **Anything else:** read `server.log` in the data directory and run `bin/takk status`.
+
+## launchd integration test
+
+`TAKK_LAUNCHD_TEST=1 go test ./internal/service -run TestLaunchdAcceptsPlist -v` runs only on macOS. It writes the generated LaunchAgent plist under a throwaway `local.takk-test.<random>` label that runs `/usr/bin/true`, bootstraps it into your `gui/<uid>` launchd domain and boots it out afterwards. It never touches `~/Library/LaunchAgents` or the real service label. Without the variable the test is skipped.
 
 ## Makefile targets
 
