@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.5
+
+- Claude Code: the desktop browser pane could not read the browser's tab list, so it never found its new tab or reused an open Decide tab. The browser names each tab's address `tabUrl`, and the reader only looked for `url`. It now reads the address from any URL-like field, keeps tabs it can identify by id even with no readable address, and reads JSON that has a line before or after it. The diagnostics log now keeps the browser's field names and masks only values. The Claude Code plugin manifest version is now 0.3.5. No action for embedding hosts or REST clients.
+
 ### v0.14.4
 
 - Claude Code: the desktop browser pane no longer gives up with "the tab was closed" on a single missed tab listing. The check now follows the tab if the pane renumbers it after the ticket redirect, and calls it closed only after three listings in a row without it. A second press of the same open while one is running is ignored. When it still falls back, the log carries masked diagnostics (the tab-list structure and id formats, never a link, title or page text). The Claude Code plugin manifest version is now 0.3.4. No action for embedding hosts or REST clients.

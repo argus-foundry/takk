@@ -234,7 +234,7 @@ type Tab = { tabId: number | string; url: string; title: string }
 type Opts = {
   surfaces?: string[]
   /** How the pane's browser behaves for the tab Decide opens. */
-  pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed' | 'stringIds' | 'lateTab' | 'neverListed' | 'renumbered'
+  pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed' | 'stringIds' | 'lateTab' | 'neverListed' | 'renumbered' | 'tabUrlKey'
   existing?: Tab[]
   printed?: { exitCode: number; stdout: string; stderr?: string }
   printThrows?: boolean
@@ -249,11 +249,11 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
   const logs: string[] = []
   const connects: string[] = []
   const tabs: Tab[] = [...(opts.existing ?? [])]
-  const ID = pane === 'stringIds' ? 'tab-7a' : 7
+  const ID = pane === 'stringIds' ? 'tab-7a' : pane === 'tabUrlKey' ? 'qzxv' : 7
   let pendingTab = 0
   let started = false
   let listings = 0
-  const settled = () => ['loads', 'noTabId', 'stringIds', 'lateTab', 'renumbered'].includes(pane)
+  const settled = () => ['loads', 'noTabId', 'stringIds', 'lateTab', 'renumbered', 'tabUrlKey'].includes(pane)
   const reply = (value: unknown, isError = false) => ({ value: { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }], isError } })
   on('env.get', (_: unknown, e: { name: string }) => ({ value: e.name === 'TAKK_DATA_DIR' ? '/data' : undefined }))
   on('fs.read', () => {
@@ -277,6 +277,9 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
         if (started && ++listings === 2 && pane === 'renumbered') for (const t of tabs) t.tabId = 8
         if (started && listings >= 2 && pane === 'tabClosed') tabs.length = 0
         if (pendingTab > 0 && --pendingTab === 0) tabs.push({ tabId: ID, url: LINK.replace(/#ticket=\w+/, ''), title: 'Decide' })
+        // The shape Aaron's desktop app answers with: pretty-printed JSON in a text block,
+        // letter-only tab ids, and the address under `tabUrl` rather than `url`.
+        if (pane === 'tabUrlKey') return reply(JSON.stringify({ activeTabId: null, tabs: tabs.map(t => ({ tabId: t.tabId, tabUrl: t.url, label: t.title })) }, null, 2))
         return reply({ tabs: tabs.map(t => ({ ...t, url: t.url })) })
       case 'preview_start':
         if (pane === 'startThrows') throw new Error(`cannot open ${LINK}`)
@@ -529,4 +532,20 @@ test('two presses of the same open run the pane open once and fall back once', a
   expect(s.runs.filter(r => r.includes('--pane')).length).toBe(1)
   expect(s.logs.filter(l => l.includes('fell back to the browser')).length).toBe(1)
   expect([a.text, b.text].filter(t => t.includes("Couldn't open")).length).toBe(1)
+})
+
+test('tabs whose address is under tabUrl and whose ids are letters are read from pretty-printed JSON text', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'tabUrlKey', existing: [{ tabId: 'abcd', url: 'https://private.example/x?token=abc', title: 'Other' }] })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(OPENED)
+  expect(s.logs).toEqual([])
+  expect(s.calls.filter(c => c.tool === 'get_page_text').every(c => c.args.tabId === 'qzxv')).toBe(true)
+})
+
+test('an open Decide tab is reused when the browser names its address tabUrl', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'tabUrlKey', existing: [{ tabId: 'abcd', url: LINK.replace(/#ticket=\w+/, ''), title: 'Decide' }] })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(OPENED)
+  expect(s.calls.some(c => c.tool === 'preview_start')).toBe(false)
+  expect(s.calls.find(c => c.tool === 'navigate')?.args.tabId).toBe('abcd')
 })

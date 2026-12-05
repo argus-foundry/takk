@@ -21,13 +21,38 @@ function jsonValues(result: Result): unknown[] {
   if (result.structuredContent !== undefined) values.push(result.structuredContent)
   for (const block of result.content ?? []) {
     if (block.type !== 'text' || block.text === undefined) continue
-    try {
-      values.push(JSON.parse(block.text))
-    } catch {
-      // Plain text; the line readers below handle it.
-    }
+    const parsed = parseJson(block.text)
+    if (parsed !== undefined) values.push(parsed)
   }
   return values
+}
+
+/** JSON as is, else the first object or array inside the text (a server may add a line before or after it). */
+export function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    const start = text.search(/[[{]/)
+    const end = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'))
+    if (start < 0 || end <= start) return undefined
+    try {
+      return JSON.parse(text.slice(start, end + 1))
+    } catch {
+      return undefined
+    }
+  }
+}
+
+/** The address a tab object carries under any key that names a URL (`url`, `tabUrl`, `pageUrl`…), else any string value that is a link. */
+function urlOf(object: Record<string, unknown>): string | undefined {
+  for (const [key, value] of Object.entries(object)) if (/url|href|link|address/i.test(key) && typeof value === 'string') return value
+  for (const value of Object.values(object)) if (typeof value === 'string' && /^https?:\/\//.test(value)) return value
+  return undefined
+}
+
+const titleOf = (object: Record<string, unknown>): string => {
+  for (const [key, value] of Object.entries(object)) if (/title|name/i.test(key) && typeof value === 'string') return value
+  return ''
 }
 
 function walk(value: unknown, visit: (object: Record<string, unknown>) => void, depth = 0): void {
@@ -62,17 +87,19 @@ export function tabsOf(result: Result): Tab[] {
   const tabs = new Map<string, Tab>()
   for (const value of jsonValues(result)) {
     walk(value, object => {
-      const ref = idOf(object.tabId) ?? idOf(object.tab_id) ?? idOf(object.tabID) ?? idOf(object.id)
-      if (ref !== undefined && typeof object.url === 'string') {
-        tabs.set(ref.id, { ...ref, url: object.url, title: typeof object.title === 'string' ? object.title : '' })
-      }
+      // An object that names a tab id is a tab even with no readable address (its url
+      // is then empty, so it is never taken for Decide); a bare `id` needs an address.
+      const named = idOf(object.tabId) ?? idOf(object.tab_id) ?? idOf(object.tabID)
+      const url = urlOf(object)
+      const ref = named ?? (url === undefined ? undefined : idOf(object.id))
+      if (ref !== undefined) tabs.set(ref.id, { ...ref, url: url ?? '', title: titleOf(object) })
     })
   }
   if (tabs.size > 0) return [...tabs.values()]
-  for (const line of textOf(result).split('\n')) {
-    const id = /(?:tab[_ ]?id|\bid)["']?\s*[:=]?\s*["']?([\w.:-]{1,80})/i.exec(line)?.[1]
-    const url = /https?:\/\/[^\s"'<>)]+/.exec(line)?.[0]
-    if (id !== undefined && url !== undefined) tabs.set(id, { id, raw: /^\d+$/.test(id) ? Number(id) : id, url, title: '' })
+  for (const chunk of textOf(result).split(/(?=tab[_ ]?id["']?\s*[:=])/i)) {
+    const id = /^tab[_ ]?id["']?\s*[:=]?\s*["']?([\w.:-]{1,80})/i.exec(chunk)?.[1]
+    const url = /https?:\/\/[^\s"'<>)]+/.exec(chunk)?.[0]
+    if (id !== undefined) tabs.set(id, { id, raw: /^\d+$/.test(id) ? Number(id) : id, url: url ?? '', title: '' })
   }
   return [...tabs.values()]
 }
@@ -111,22 +138,28 @@ function urlShape(url: string): string {
 function valueShape(value: unknown, key: string, depth = 0): string {
   if (depth > 5) return '…'
   if (typeof value === 'string') {
-    if (key === 'url') return urlShape(value)
+    if (/url|href|link|address/i.test(key) || /^https?:\/\//.test(value)) return urlShape(value)
     return /id$/i.test(key) ? `str:${mask(value).slice(0, 40)}` : `str(${value.length})`
   }
   if (typeof value === 'number') return /id$/i.test(key) ? 'num' : 'num'
   if (typeof value === 'boolean' || value === null) return String(value)
   if (Array.isArray(value)) return `[${value.length}]${value.length > 0 ? ' of ' + valueShape(value[0], key, depth + 1) : ''}`
   if (typeof value === 'object') {
-    return `{${Object.entries(value as Record<string, unknown>).slice(0, 12).map(([k, v]) => `${k}:${valueShape(v, k, depth + 1)}`).join(',')}}`
+    return `{${Object.entries(value as Record<string, unknown>).slice(0, 20).map(([k, v]) => `${k}:${valueShape(v, k, depth + 1)}`).join(',')}}`
   }
   return typeof value
 }
 
 function textShape(text: string): string {
-  const lines = text.split('\n').filter(line => line.trim() !== '').slice(0, 6)
+  const lines = text.split('\n').filter(line => line.trim() !== '').slice(0, 24)
   return lines
-    .map(line => line.replace(/https?:\/\/\S+/g, match => urlShape(match)).split(/(\s+)/).map(word => (KEY_WORDS.has(word.replace(/\W/g, '')) ? word : /^\s+$/.test(word) ? word : mask(word))).join('').slice(0, 100))
+    .map(line => {
+      // Key names of a JSON-looking line are the server's field names, so they stay; values are masked.
+      const keyed = /^(\s*"[\w.-]{1,40}"\s*:\s*)(.*)$/.exec(line)
+      const [key, value] = keyed ? [keyed[1]!.trim(), keyed[2]!] : ['', line]
+      const shaped = value.replace(/https?:\/\/\S+/g, match => urlShape(match))
+      return `${key}${shaped.split(/(\s+)/).map(word => (KEY_WORDS.has(word.replace(/\W/g, '')) || /^\s+$/.test(word) ? word : mask(word))).join('')}`.slice(0, 100)
+    })
     .join(' | ')
 }
 
@@ -143,11 +176,8 @@ export function shapeOf(result: Result): string {
       parts.push(`block:${block.type}`)
       continue
     }
-    try {
-      parts.push(`json=${valueShape(JSON.parse(block.text), '')}`)
-    } catch {
-      parts.push(`text(${block.text.length})=${textShape(block.text)}`)
-    }
+    const parsed = parseJson(block.text)
+    parts.push(parsed === undefined ? `text(${block.text.length})=${textShape(block.text)}` : `json=${valueShape(parsed, '')}`)
   }
-  return parts.join(' ').slice(0, 600)
+  return parts.join(' ').slice(0, 900)
 }
