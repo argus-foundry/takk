@@ -176,6 +176,110 @@ async function verifyThemes(page, fixture, phone, screenshots, saveChanges) {
   }
 }
 
+async function verifyKinds(page, fixture, phone, screenshots) {
+  const kinds = page.getByRole('region', { name: 'Kinds' });
+  await kinds.waitFor();
+  assert.equal(await page.getByLabel('Item kinds').count(), 0, 'the comma-separated kinds field is replaced');
+  const row = key => kinds.locator(`li[data-key="${key}"]`);
+  const status = kinds.getByRole('status');
+  const agent = { Authorization: `Bearer ${fixture.agent}` };
+  const board = await (await page.request.post(fixture.origin + '/api/v1/boards/resolve', { data: {}, headers: agent })).json();
+  const offered = async () => (await (await page.request.get(`${fixture.origin}/api/v1/boards/${board.id}/kinds`, { headers: agent })).json()).kinds.map(kind => kind.key);
+
+  assert.deepEqual(await kinds.locator('li.kind-row').evaluateAll(rows => rows.map(row => row.dataset.key)),
+    ['decision', 'fyi', 'action', 'todo', 'host/task']);
+  for (const label of ['Decision', 'FYI', 'Action', 'Todo']) {
+    assert.equal(await kinds.getByRole('button', { name: 'Delete ' + label }).count(), 0, label + ' is built in');
+    assert.equal(await kinds.getByRole('switch', { name: label, exact: true }).isChecked(), true);
+  }
+  const host = row('host/task');
+  await host.getByText('Added by the host app').waitFor();
+  assert.equal(await host.getByRole('switch').count(), 0);
+  assert.equal(await host.getByRole('button').count(), 0);
+  assert.equal(await host.getByLabel('When and how to use it').getAttribute('readonly'), '');
+
+  // Add a kind; the key is suggested from the label.
+  await kinds.getByRole('button', { name: 'Add kind' }).click();
+  const form = kinds.getByRole('group', { name: 'Add kind' });
+  await form.getByLabel('Label').fill('Release note');
+  assert.equal(await form.getByLabel('Key').inputValue(), 'local/release-note');
+  await form.getByLabel('Key').fill('bad');
+  await form.getByLabel('When and how to use it').fill('Post one per shipped change.');
+  await form.getByRole('button', { name: 'Add kind' }).click();
+  await form.getByRole('alert').getByText(/namespace\/name/).waitFor();
+  await form.getByLabel('Key').fill('local/release-note');
+  await form.getByLabel('Key').press('Enter');
+  await status.getByText('Release note added.', { exact: false }).waitFor();
+  const note = row('local/release-note');
+  await note.waitFor();
+  assert.ok((await offered()).includes('local/release-note'));
+  if (screenshots && !phone) {
+    fs.mkdirSync(screenshots, { recursive: true });
+    await kinds.screenshot({ path: path.join(screenshots, 'settings-kinds.png'), animations: 'disabled' });
+  }
+
+  // Edit guidance.
+  const guidance = note.getByLabel('When and how to use it');
+  const saveGuidance = note.getByRole('button', { name: 'Save guidance' });
+  assert.equal(await saveGuidance.isDisabled(), true);
+  await guidance.fill('Post one per release.\nInclude the version.');
+  await saveGuidance.click();
+  await status.getByText('Guidance for Release note saved.').waitFor();
+  const definitions = await (await page.request.get(`${fixture.origin}/api/v1/boards/${board.id}/kinds`, { headers: agent })).json();
+  const released = definitions.kinds.find(kind => kind.key === 'local/release-note');
+  assert.equal(released.purpose, 'Post one per release.\nInclude the version.');
+  assert.equal(released.version, 2);
+
+  // Turn it off with the keyboard, check posts are refused, then turn it on.
+  const toggle = note.getByRole('switch', { name: 'Release note' });
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await status.getByText('Release note is off.').waitFor();
+  assert.equal(await note.getByRole('switch', { name: 'Release note' }).isChecked(), false);
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'switch');
+  assert.ok(!(await offered()).includes('local/release-note'));
+  const refused = await page.request.post(`${fixture.origin}/api/v1/boards/${board.id}/items`, {
+    data: { kind: 'local/release-note', subject: 'v2 shipped' }, headers: agent });
+  assert.equal(refused.status(), 400);
+  assert.match((await refused.json()).message, /turned off in Settings > Kinds/);
+  await note.getByRole('switch', { name: 'Release note' }).click();
+  await status.getByText('Release note is on.').waitFor();
+  assert.ok((await offered()).includes('local/release-note'));
+
+  // Edit and reset a built-in kind.
+  const decision = row('decision');
+  const decisionGuidance = decision.getByLabel('When and how to use it');
+  const original = await decisionGuidance.inputValue();
+  assert.equal(await decision.getByRole('button', { name: 'Reset to default' }).isDisabled(), true);
+  await decisionGuidance.fill('Ask only about product direction.');
+  await decision.getByRole('button', { name: 'Save guidance' }).click();
+  await status.getByText('Guidance for Decision saved.').waitFor();
+  await page.reload();
+  await kinds.waitFor();
+  assert.equal(await row('decision').getByLabel('When and how to use it').inputValue(), 'Ask only about product direction.');
+  await row('decision').getByRole('button', { name: 'Reset to default' }).click();
+  await status.getByText('Guidance for Decision reset to the default.').waitFor();
+  assert.equal(await row('decision').getByLabel('When and how to use it').inputValue(), original);
+
+  // Delete with an inline confirmation that says what deletion does.
+  const remove = row('local/release-note').getByRole('button', { name: 'Delete Release note' });
+  await remove.click();
+  const confirm = row('local/release-note').getByRole('group', { name: /Delete Release note\?/ });
+  await confirm.getByText(/removed from every board.*can still be answered and closed/).waitFor();
+  await page.keyboard.press('Escape');
+  await confirm.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Delete Release note');
+  await remove.click();
+  await row('local/release-note').getByRole('button', { name: 'Delete kind' }).click();
+  await status.getByText('Release note deleted.').waitFor();
+  await row('local/release-note').waitFor({ state: 'detached' });
+  assert.ok(!(await offered()).includes('local/release-note'));
+  await page.reload();
+  await kinds.waitFor();
+  assert.equal(await row('local/release-note').count(), 0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), phone ? 390 : 1280);
+}
+
 async function verify(browser, fixture, phone, screenshots) {
   const page = await browser.newPage({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 950 },
@@ -197,6 +301,7 @@ async function verify(browser, fixture, phone, screenshots) {
     await page.getByText('Settings saved.', { exact: true }).waitFor();
   };
   await mode.waitFor();
+  await verifyKinds(page, fixture, phone, screenshots);
   await verifyThemes(page, fixture, phone, screenshots, saveChanges);
   assert.equal(await mode.inputValue(), 'project');
   await mode.selectOption('session');

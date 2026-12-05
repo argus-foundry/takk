@@ -14,6 +14,7 @@ let csrf;
 let saving = false;
 let inputs;
 let domainPoll;
+let kindsSection;
 
 const boardID = new URLSearchParams(location.search).get('board');
 if (/^[1-9]\d*$/.test(boardID)) document.querySelector('#settings-back').href = '/decide?board=' + boardID;
@@ -213,6 +214,7 @@ function render() {
       groups.set(setting.group, group);
       fields.append(group);
     }
+    if (setting.key === 'kinds' && kindsSection) continue;
     if (setting.key === 'theme') {
       const picker = themePicker(setting);
       groups.get(setting.group).append(picker);
@@ -233,6 +235,12 @@ function render() {
     row.append(copy, input);
     groups.get(setting.group).append(row);
   }
+  // The same Kinds node is reinserted so unsaved guidance survives a render.
+  if (kindsSection) {
+    const defaults = groups.get('Board defaults');
+    if (defaults) defaults.after(kindsSection);
+    else fields.append(kindsSection);
+  }
   showDomainStatus();
   restart.hidden = !view.restart_command && !view.restart_message;
   document.querySelector('#restart-message').textContent = view.restart_message || '';
@@ -247,7 +255,7 @@ function changes() {
   const updates = {};
   for (const setting of view.fields) {
     const input = inputs.get(setting.key);
-    if (input.disabled) continue;
+    if (!input || input.disabled) continue;
     let value = input.value;
     if (setting.key === 'theme') value = input.querySelector(':checked').value;
     if (setting.type === 'boolean') value = input.checked;
@@ -288,7 +296,10 @@ form.addEventListener('submit', async event => {
     status.textContent = view.service_error || (view.service_transition ? 'Login service change started. Reload after the board reconnects.' : 'Settings saved.');
   } catch (error) {
     status.textContent = error.message;
-    for (const setting of view.fields) inputs.get(setting.key).disabled = !!setting.unavailable;
+    for (const setting of view.fields) {
+      const input = inputs.get(setting.key);
+      if (input) input.disabled = !!setting.unavailable;
+    }
   } finally {
     saving = false;
     setActions();
@@ -300,6 +311,12 @@ async function load() {
     const session = await DecideAPI.request('/human-sessions/current');
     csrf = session.csrf;
     view = await DecideAPI.request('/settings', { csrf });
+    try {
+      await SettingsKinds.load(csrf);
+      kindsSection = SettingsKinds.section();
+    } catch {
+      // Without the kinds endpoints the comma-separated field remains.
+    }
     render();
     await linkDomainSetup();
     status.textContent = view.service_error || '';

@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/brand"
+	"github.com/argus-foundry/takk/internal/store"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -37,6 +39,8 @@ func TestSettingsInChromium(t *testing.T) {
 	phone := launchOnboardingBrowserFixture(t, root, home, filepath.Join(root, "bin"))
 	installBrowserTheme(t, desktop)
 	installBrowserTheme(t, phone)
+	publishBrowserHostKind(t, desktop)
+	publishBrowserHostKind(t, phone)
 	data := map[string]any{
 		"desktop":        desktop,
 		"phone":          phone,
@@ -109,4 +113,23 @@ r-lg = "9px"
 	if out := call("theme_install", map[string]any{"name": "harbor-library", "toml": source, "activate": true}); out["activated"] != true {
 		t.Fatalf("sample theme installation: %+v", out)
 	}
+}
+
+// publishBrowserHostKind publishes a kind as an API caller would, through the
+// running server's database, so Settings lists it as a host kind.
+func publishBrowserHostKind(t *testing.T, fixture onboardingBrowserFixture) {
+	t.Helper()
+	ctx := t.Context()
+	db, err := store.Open(ctx, filepath.Join(filepath.Dir(fixture.Config), "board.sqlite"))
+	browserCheck(t, err)
+	defer db.Close()
+	service, err := board.New(db, board.Settings{})
+	browserCheck(t, err)
+	admin, err := service.CreateToken(ctx, board.Principal{ID: "browser-host", Role: board.Administrator}, time.Time{}, 0)
+	browserCheck(t, err)
+	_, err = service.PublishKind(ctx, board.Bearer(admin.Secret), board.Kind{Key: "host/task", Label: "Host task",
+		Purpose: "Track work the host app assigns.", Initial: "open",
+		States:      []board.State{{Key: "open"}, {Key: "done", Terminal: true}},
+		Transitions: []board.Transition{{Key: "done", From: "open", To: "done", Roles: []board.Role{board.Human}, Feedback: board.FeedbackTransition}}})
+	browserCheck(t, err)
 }
