@@ -1,37 +1,129 @@
-# Release the Go module
+# Release guide
 
-Takk releases use annotated semantic version tags, starting with `v0.1.0`, on commits merged to `main`.
+Takk is released as the Go module `github.com/argus-foundry/takk`. A release is an annotated semantic version tag, such as `v0.9.0`, on a commit merged to `main`. There is no version file. The CLI and `embed.Version` read the version from the module build information, or from the linker flag shown below.
 
-1. On the release commit, run `openspec validate --all --strict` and `make build test vet`. The embedded round-trip test checks schema setup, Decide assets, human review and inbox delivery.
-2. Run the Chromium suite with `TAKK_E2E_BROWSER=1 make e2e` and Playwright and Chromium available. For v0.4.0, this checks that Decide refreshes evidence without invalidating a queued response. The embedded tests cover relayed and direct receipts, atomic task closing and historical field projection after reopening the database. Build the standalone CLI with the release version and verify its output.
+Embedding hosts pin a tag in their `go.mod`. Checkout users run the scripts described in [checkout scripts and build targets](docs/scripts.md).
+
+## Choose the version
+
+Takk is before 1.0, so:
+
+- **Minor (`v0.9.0`):** new features, and any change that an embedding host or REST client must act on, such as a new required option or a removed default.
+- **Patch (`v0.8.1`):** fixes and additive changes that need no action from consumers.
+
+The Claude Code plugin manifest in `plugin/.claude-plugin/plugin.json` has its own version. Module releases do not change it.
+
+## Release steps
+
+Replace `vX.Y.Z` with the release version in every command.
+
+1. **Write the release notes.** In the pull request that finishes the release's work, or in a follow-up pull request, add a `### vX.Y.Z` section at the top of the release notes below. Describe what changed for standalone users and embedding hosts, and say exactly what a host must change. Make sure every OpenSpec change for the release is archived, so `openspec list` shows no active changes.
+2. **Check out the release commit.** After the pull requests merge, update `main` and confirm the working tree is clean.
 
    ```sh
-   go build -ldflags '-X github.com/argus-foundry/takk/embed.Version=v0.4.0' -o bin/takk ./cmd/takk
+   git checkout main
+   git pull --ff-only
+   git status --short
+   ```
+
+3. **Run the checks.** All must pass on the release commit.
+
+   ```sh
+   openspec validate --all --strict
+   make build test vet
+   ```
+
+   The embedded round-trip test checks schema setup, Decide assets, human review and inbox delivery.
+
+4. **Run the end-to-end and browser suites.** With Node, the `playwright` package on `NODE_PATH` and a Chromium build available, run the following. The browser tests are skipped without `TAKK_E2E_BROWSER=1`, so check that the output shows them passing rather than skipped.
+
+   ```sh
+   TAKK_E2E_BROWSER=1 make e2e
+   ```
+
+5. **Build and smoke-test the release binary.**
+
+   ```sh
+   go build -ldflags '-X github.com/argus-foundry/takk/embed.Version=vX.Y.Z' -o bin/takk ./cmd/takk
    bin/takk version
    ```
 
-   The CLI should print `takk v0.4.0`. An HTTP smoke test should return 204 from `GET /healthz` with `X-Board-Version: v0.4.0`.
-3. The release owner publishes the `v0.4.0` tag on the verified `main` commit in the canonical Go module repository, `github.com/argus-foundry/takk`. Verify resolution with `go mod download -json github.com/argus-foundry/takk@v0.4.0`.
-4. In Argus, run `make takk-bump VERSION=v0.4.0` and verify its pinned build loads Decide assets and opens or migrates its board database. Argus should use the released module without a local `replace` directive.
+   The CLI should print `takk vX.Y.Z`. Then, in a second terminal, start a throwaway server and check its health endpoint. Stop the server with Ctrl-C afterwards.
 
-## v0.8.1
+   ```sh
+   TAKK_DATA_DIR="$(mktemp -d)" TAKK_PORT=7399 bin/takk serve
+   curl -si http://127.0.0.1:7399/healthz
+   ```
+
+   The response should be `204 No Content` with `X-Board-Version: vX.Y.Z`.
+
+6. **Tag the release.** The release owner creates an annotated tag on the verified `main` commit and pushes it to the canonical repository, `github.com/argus-foundry/takk`. Use the version and a one-line summary as the message.
+
+   ```sh
+   git tag -a vX.Y.Z -m "vX.Y.Z: one-line summary"
+   git push origin vX.Y.Z
+   ```
+
+7. **Verify module resolution.** The Go proxy can take a few minutes to see a new tag.
+
+   ```sh
+   go mod download -json github.com/argus-foundry/takk@vX.Y.Z
+   ```
+
+   The output should name the tag and show no error.
+
+## What consumers do
+
+### Embedding hosts
+
+1. Read the release notes for any option or API change, and apply it.
+2. Bump the module and tidy.
+
+   ```sh
+   go get github.com/argus-foundry/takk@vX.Y.Z
+   go mod tidy
+   ```
+
+3. Build against the released module. `go.mod` must not contain a local `replace` directive for `github.com/argus-foundry/takk`.
+4. Verify that the host's pinned build loads the Decide assets, such as `/decide` and `/decide/app.js`, and that the board database opens and migrates. Start the host against a copy of an existing data directory, not only a fresh one. `GET /healthz` should report the new version in `X-Board-Version`.
+
+### Checkout users
+
+Update the checkout, rerun `./quickstart.sh`, then run `./stop.sh` and `./start.sh` to restart the server on the new binary. See [reinstall or upgrade from a checkout](docs/scripts.md#reinstall-or-upgrade-from-a-checkout).
+
+### Host the service
+
+Call `embed.New` with the host's data directory and board settings. Pass the returned server as the `http.Server` handler. Stop serving requests before calling its `Close` method.
+
+On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.
+
+## Release notes
+
+### v0.9.0
+
+- Decide no longer has a built-in task kind or task-board key format. Embedding hosts opt in with `embed.Options.TaskBoards`, which takes the host's task kind and board external-key prefix. A board whose external key is the prefix followed by a positive integer joins the Tasks rail group, and items of the task kind appear in the Tasks tab. `embed.New` rejects an empty or invalid kind or prefix with an error wrapping `embed.ErrInvalid`.
+- **Hosts must act:** a host that relied on the previous built-in values must set the option to keep the Tasks tab and group. For example, `TaskBoards: &embed.TaskBoards{Kind: "host/task", ExternalKeyPrefix: "host:task:"}` groups boards with keys such as `host:task:12`.
+- Standalone Decide shows no Tasks tab or Tasks group.
+- New guide for the checkout scripts and Makefile targets in `docs/scripts.md`, and this step-by-step release guide.
+
+### v0.8.1
 
 - The embedded Settings page shows the owner's display name and saves it in the board's `config.toml`. While `embed.Options.SettingsPage` is set, `Server.Bootstrap` keeps a saved name instead of applying `BootstrapOptions.HumanName`, so a host restart no longer overwrites it. Until the owner saves a name, the host's name applies as before.
 
-## v0.8.0
+### v0.8.0
 
 - Embedded hosts can mount the board's own Settings page with `embed.Options.SettingsPage`. The page stores the theme and live board defaults in the host's data directory, hides standalone-only settings and can show host-owned `host.` fields from an `embed.HostSettings` backend. See `docs/settings.md`.
 
-## v0.7.0
+### v0.7.0
 
 - The board, Decide, Settings, and onboarding share eight built-in themes plus System. Prism preserves the existing dark glass design. Ink provides higher contrast and stronger focus indicators.
 - Standalone MCP can validate and install derived TOML themes. Embedded hosts can select built-in or custom themes with `embed.Options.Theme` and `Server.SetTheme`.
 
-## v0.6.0
+### v0.6.0
 
 - All human-role credentials, including browser sessions and bearer tokens, check board visibility on every board request. Hiding a board immediately blocks new reads and responses and removes the board from Decide on refresh. A visible child remains available if it is in scope. Unhiding restores access when the credential is still valid and retains board scope and membership. Administrators and integrations retain their existing access.
 
-## Upcoming API additions
+### API additions in v0.5.0
 
 - Use `GET /api/v1/events/head` or Go `Client.EventsHead` to follow changes from the current event position.
 - Use `order=recent_terminal` with the items endpoint or Go `Client.ListItems` to page through finished items newest first and optionally exclude a kind.
@@ -40,9 +132,3 @@ Consumers that support older servers should probe `GET /api/v1/events/head`
 with their normal event authentication before requesting `order=recent_terminal`.
 Pre-v0.5.0 servers return HTTP 404 for the head endpoint and silently use the
 default item order if sent the new order parameter.
-
-## Host the service
-
-Call `embed.New` with the host's data directory and board settings. Pass the returned server as the `http.Server` handler. Stop serving requests before calling its `Close` method.
-
-On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.

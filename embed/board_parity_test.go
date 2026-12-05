@@ -22,7 +22,7 @@ func TestTaskProjectionThroughClientAndRestart(t *testing.T) {
 	team := parityValue(admin.CreateBoard(ctx, client.CreateBoardRequest{Name: "Team", ExternalKey: "team"}))
 	other := parityValue(admin.CreateBoard(ctx, client.CreateBoardRequest{Name: "Other", ExternalKey: "other"}))
 	kind := parityValue(admin.PublishKind(ctx, client.Kind{
-		Key: "argus/task", Label: "Task", Purpose: "Track authored work", Initial: "open",
+		Key: "host/task", Label: "Task", Purpose: "Track authored work", Initial: "open",
 		Fields: []client.Field{
 			{Key: "state", Type: client.FieldText, Required: true, IntegrationOnly: true},
 			{Key: "blocker", Type: client.FieldText, IntegrationOnly: true},

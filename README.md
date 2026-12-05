@@ -23,6 +23,10 @@ to install a per-user launchd service. The terminal prompt defaults to No.
 - `./stop.sh` stops the service. An installed LaunchAgent stays available for the next start.
 - `./uninstall.sh` removes the checkout installation and keeps board data by default.
 
+See [checkout scripts and build targets](docs/scripts.md) for every flag, the
+files each script touches, upgrades and troubleshooting. Maintainers can follow
+the [release guide](RELEASE.md).
+
 Run `bin/takk status` to see the review address and whether launchd
 manages the server. If Decide asks for a fresh review link, run the recovery
 command printed by status from the project you want to review. For headless

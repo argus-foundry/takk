@@ -31,12 +31,12 @@ import (
 type args = map[string]any
 
 type fixture struct {
-	binary, project, origin string
-	env                     []string
-	client                  *http.Client
-	agent, human, admin     string
-	boardID                 int64
-	boardPath               string
+	binary, project, origin, data string
+	env                           []string
+	client                        *http.Client
+	agent, human, admin           string
+	boardID                       int64
+	boardPath                     string
 }
 
 func setup(t *testing.T, trustedOrigin ...string) (*fixture, func()) {
@@ -59,7 +59,7 @@ func setup(t *testing.T, trustedOrigin ...string) (*fixture, func()) {
 		"HOME=" + root, "XDG_CONFIG_HOME=" + root,
 		prefix + "DATA_DIR=" + data, prefix + "PORT=" + fmt.Sprint(address.Port),
 	}
-	f := &fixture{binary: binary, project: project, origin: "http://" + address.String(),
+	f := &fixture{binary: binary, project: project, data: data, origin: "http://" + address.String(),
 		env: env, client: &http.Client{Timeout: 5 * time.Second}}
 	f.cli(t, "", "init")
 	raw, err := os.ReadFile(filepath.Join(data, "tokens", "trial.token"))

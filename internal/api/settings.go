@@ -29,7 +29,7 @@ type SettingsBackend interface {
 
 func MountSettings(mux *http.ServeMux, service *board.Service, owner string, backend SettingsBackend, appearance config.ThemePreference) {
 	s := server{service}
-	mountPageAssets(mux, appearance,
+	mountPageAssets(mux, appearance, TaskBoards{},
 		pageAsset{"/settings", "static/settings.html", "text/html; charset=utf-8"},
 		pageAsset{"/settings/settings.js", "static/settings.js", "text/javascript; charset=utf-8"},
 		pageAsset{"/settings/settings.css", "static/settings.css", "text/css; charset=utf-8"},

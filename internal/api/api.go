@@ -29,12 +29,13 @@ type request struct {
 }
 
 func Mount(mux *http.ServeMux, service *board.Service) {
-	MountWithRootRedirect(mux, service, true, config.ThemePreference{})
+	MountWithRootRedirect(mux, service, true, config.ThemePreference{}, TaskBoards{})
 }
 
-func MountWithRootRedirect(mux *http.ServeMux, service *board.Service, redirectRoot bool, appearance config.ThemePreference) {
+// MountWithRootRedirect mounts the API and Decide. Validate tasks first.
+func MountWithRootRedirect(mux *http.ServeMux, service *board.Service, redirectRoot bool, appearance config.ThemePreference, tasks TaskBoards) {
 	s := server{service}
-	mountDecide(mux, appearance)
+	mountDecide(mux, appearance, tasks)
 	if redirectRoot {
 		mux.HandleFunc("GET /{$}", redirectToDecide)
 	}

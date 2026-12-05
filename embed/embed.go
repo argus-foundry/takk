@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 
+	"github.com/argus-foundry/takk/internal/api"
 	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/config"
 	"github.com/argus-foundry/takk/internal/server"
@@ -85,6 +86,18 @@ type SettingsPage struct {
 	Host HostSettings
 }
 
+// TaskBoards groups an embedding host's task boards in Decide. Kind is the
+// host's task kind, a namespaced custom kind key such as "host/task". Items
+// of that kind appear read-only in a Tasks tab. A board whose external key is
+// ExternalKeyPrefix followed by a positive integer without leading zeros,
+// such as "host:task:12", appears in a flat Tasks group after the team
+// boards. ExternalKeyPrefix is 1 to 64 printable non-space ASCII characters
+// and must not end with a digit.
+type TaskBoards struct {
+	Kind              string
+	ExternalKeyPrefix string
+}
+
 const (
 	ProjectMode = board.ProjectMode
 	SessionMode = board.SessionMode
@@ -113,6 +126,10 @@ type Options struct {
 	// corresponding Settings values on every start. Nil leaves Settings
 	// unmounted.
 	SettingsPage *SettingsPage
+	// TaskBoards enables the Tasks tab and the Tasks rail group in Decide.
+	// New returns an error wrapping ErrInvalid if either field is invalid.
+	// Nil shows no Tasks tab or group.
+	TaskBoards *TaskBoards
 }
 
 // New opens the data directory and constructs the HTTP handler. Its context
@@ -128,8 +145,15 @@ func New(ctx context.Context, options Options) (*Server, error) {
 	if options.HumanSessionBoardLimit != 0 {
 		settings.HumanSessionBoardLimit = options.HumanSessionBoardLimit
 	}
+	var tasks api.TaskBoards
+	if options.TaskBoards != nil {
+		tasks = api.TaskBoards(*options.TaskBoards)
+		if err := tasks.Validate(); err != nil {
+			return nil, err
+		}
+	}
 	theme := config.ThemePreference{Path: filepath.Join(options.DataDir, "config.toml"), Default: options.Theme}
-	instance, err := server.New(ctx, options.DataDir, settings, options.RedirectRoot, Version, options.Logger, theme)
+	instance, err := server.New(ctx, options.DataDir, settings, options.RedirectRoot, Version, options.Logger, theme, tasks)
 	if err != nil || options.SettingsPage == nil {
 		return instance, err
 	}

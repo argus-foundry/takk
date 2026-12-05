@@ -18,8 +18,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/argus-foundry/takk/embed"
 	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/brand"
+	"github.com/argus-foundry/takk/internal/config"
 )
 
 func TestDecideInChromium(t *testing.T) {
@@ -60,7 +62,9 @@ func TestDecideIntegrationInChromium(t *testing.T) {
 	_, port, err := net.SplitHostPort(proxy.Listener.Addr().String())
 	check(t, err)
 	origin := "https://review.example.test:" + port
-	f, _ := setup(t, origin)
+	f, stop := setup(t, origin)
+	// Task boards are a host option, so serve this board as an embedding host would.
+	f.serveEmbedded(t, stop, &embed.TaskBoards{Kind: "host/task", ExternalKeyPrefix: "host:task:"})
 	target, err := url.Parse(f.origin)
 	check(t, err)
 	proxy.Config.Handler = &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
@@ -75,12 +79,12 @@ func TestDecideIntegrationInChromium(t *testing.T) {
 		}))
 		path := fmt.Sprintf("/api/v1/boards/%d", b.ID)
 		f.rest(t, f.client, "PATCH", path, f.admin, "", 200, args{"title": name + " title", "parent_board_id": parent, "sort_order": order})
-		f.rest(t, f.client, "PATCH", path+"/settings", f.admin, "", 200, args{"kinds": []string{"decision", "action", "todo", "fyi", "argus/task"}})
+		f.rest(t, f.client, "PATCH", path+"/settings", f.admin, "", 200, args{"kinds": []string{"decision", "action", "todo", "fyi", "host/task"}})
 		f.rest(t, f.client, "PUT", path+"/members/reviewer", f.admin, "", 204, args{"allowed": true})
 		return b
 	}
 	kind := board.Kind{
-		Key: "argus/task", Label: "Task", Purpose: "Track integrated work.", Initial: "open",
+		Key: "host/task", Label: "Task", Purpose: "Track integrated work.", Initial: "open",
 		Fields: []board.Field{
 			{Key: "state", Type: board.FieldText, IntegrationOnly: true},
 			{Key: "blocker", Type: board.FieldJSON, IntegrationOnly: true},
@@ -100,7 +104,7 @@ func TestDecideIntegrationInChromium(t *testing.T) {
 	child := create("Child", parent.ID, 0, "")
 	next := create("Sibling", 0, 20, "")
 	hidden := create("Hidden", parent.ID, 5, "")
-	solo := create("Solo", 0, -10, "argus:task:12")
+	solo := create("Solo", 0, -10, "host:task:12")
 	post := func(owner board.Board, input args) board.Item {
 		return decode[board.Item](t, f.rest(t, f.client, "POST", fmt.Sprintf("/api/v1/boards/%d/items", owner.ID), f.admin, "", 201, input))
 	}
@@ -114,17 +118,17 @@ func TestDecideIntegrationInChromium(t *testing.T) {
 		post(next, args{"kind": "fyi", "subject": subject})
 		post(next, args{"kind": "action", "subject": subject, "fields": args{"blocking": false}})
 		post(next, args{"kind": "todo", "subject": subject})
-		post(next, args{"kind": "argus/task", "subject": subject, "fields": args{"state": "pending"}})
+		post(next, args{"kind": "host/task", "subject": subject, "fields": args{"state": "pending"}})
 	}
 	post(hidden, args{"kind": "fyi", "subject": "Hidden update"})
 	post(solo, args{"kind": "fyi", "subject": "Solo update"})
-	active := post(child, args{"kind": "argus/task", "subject": "Await review", "fields": args{
+	active := post(child, args{"kind": "host/task", "subject": "Await review", "fields": args{
 		"state": "blocked", "blocker": args{"kind": "external", "detail": "Waiting on review"},
 		"pr_url": "https://example.test/pull/2", "evidence": args{"pr_available": true, "pr_state": "open", "ci_state": "passing"},
 		"evidence_summary": "Two checks passed",
 	}})
-	post(child, args{"kind": "argus/task", "subject": "Ship the update", "fields": args{"state": "in_progress", "ready_to_release": true}})
-	closed := post(child, args{"kind": "argus/task", "subject": "Previous launch"})
+	post(child, args{"kind": "host/task", "subject": "Ship the update", "fields": args{"state": "in_progress", "ready_to_release": true}})
+	closed := post(child, args{"kind": "host/task", "subject": "Previous launch"})
 	resolved := decode[struct{ Results []board.ResponseResult }](t, f.rest(t, f.client, "POST", fmt.Sprintf("/api/v1/boards/%d/responses", child.ID), f.human, "", 200, args{
 		"actions": []args{{"item_id": closed.ID, "action": "dropped", "action_id": "close-fixture-task", "expected_revision": closed.Revision, "note": "Superseded by the pilot"}},
 	}))
@@ -146,6 +150,23 @@ func TestDecideIntegrationInChromium(t *testing.T) {
 		"origin": origin, "openLaunch": openLaunch, "finishedLaunch": finishedLaunch, "upstream": f.origin, "admin": f.admin,
 		"parent": parent, "child": child, "sibling": next, "solo": solo, "active": active, "closed": closed, "action": action,
 	})
+}
+
+// serveEmbedded stops the standalone server and serves its data directory
+// through the embed package with the saved board settings.
+func (f *fixture) serveEmbedded(t *testing.T, stop func(), tasks *embed.TaskBoards) {
+	t.Helper()
+	stop()
+	cfg, err := config.LoadSaved(f.data, filepath.Join(f.data, "config.toml"))
+	check(t, err)
+	host, err := embed.New(t.Context(), embed.Options{DataDir: f.data, Settings: cfg.Settings(), TaskBoards: tasks})
+	check(t, err)
+	srv := httptest.NewServer(host)
+	t.Cleanup(func() {
+		srv.Close()
+		_ = host.Close()
+	})
+	f.origin = srv.URL
 }
 
 func runBrowser(t *testing.T, f *fixture, file string, fixture args) {
@@ -181,7 +202,7 @@ func TestDecideInteractionsInChromium(t *testing.T) {
 		return decode[board.Item](t, f.rest(t, f.client, "POST", path+"/items", f.admin, "", 201, input))
 	}
 	second := decode[board.Board](t, f.rest(t, f.client, "POST", "/api/v1/boards", f.admin, "", 201,
-		args{"name": "Customer login analytics"}))
+		args{"name": "Customer login analytics", "external_key": "host:task:7"}))
 	secondPath := fmt.Sprintf("/api/v1/boards/%d", second.ID)
 	f.rest(t, f.client, "PUT", secondPath+"/members/reviewer", f.admin, "", 204, args{"allowed": true})
 	post(secondPath, args{"kind": "fyi", "subject": "Second board update", "body": "The rollout dashboard is ready."})

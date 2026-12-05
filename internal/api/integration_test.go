@@ -114,7 +114,7 @@ func TestIntegrationScopesAndRestrictedJSON(t *testing.T) {
 		f.call(t, "POST", "/api/v1/boards", 403, map[string]string{"name": "Forbidden", "external_key": id}, request)
 	}
 
-	kind := board.Kind{Key: "argus/task", Label: "Task", Purpose: "Track authored work", Initial: "open",
+	kind := board.Kind{Key: "host/task", Label: "Task", Purpose: "Track authored work", Initial: "open",
 		States: []board.State{{Key: "open"}},
 		Fields: []board.Field{{Key: "evidence", Type: board.FieldJSON, MaxBytes: 65536, IntegrationOnly: true}}}
 	saved := decode[board.Kind](t, f.call(t, "POST", "/api/v1/kinds", 201, kind, admin).Body)

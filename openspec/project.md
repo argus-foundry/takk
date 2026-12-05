@@ -5,7 +5,7 @@ Takk gives agents a durable human attention board. Agents post items through RES
 ## Stack and deployment
 
 - One long-lived Go binary with SQLite and an Iris-style background process. Local single-user and independently hosted single-user operation are part of v1.
-- REST, MCP and the browser share application operations and authorization rules. Argus integrates over REST as a separate client.
+- REST, MCP and the browser share application operations and authorization rules. Embedding hosts integrate over REST or the embed package.
 - The installer controls ownership, enabled kinds and delivery. Decision, FYI, action and todo are built-in definitions. Callers with the appropriate grants can publish custom kinds and create named boards.
 - Use the module path `github.com/argus-foundry/takk` and distribute the Claude Code plugin from that repository.
 

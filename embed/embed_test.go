@@ -25,7 +25,7 @@ func TestEmbeddedBoardWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer server.Close()
-	credentials := embed.BootstrapOptions{AdministratorID: "argus", HumanID: "aaron", HumanName: "Aaron"}
+	credentials := embed.BootstrapOptions{AdministratorID: "host", HumanID: "aaron", HumanName: "Aaron"}
 	bootstrap, err := server.Bootstrap(ctx, credentials)
 	if err != nil {
 		t.Fatal(err)
@@ -53,10 +53,12 @@ func TestEmbeddedBoardWorkflow(t *testing.T) {
 			t.Fatalf("%s returned %d (version %q)", path, resp.StatusCode, resp.Header.Get(embed.VersionHeader))
 		}
 	}
-	for _, file := range []string{"serve.lock", "argus.token"} {
-		if _, err := os.Stat(filepath.Join(options.DataDir, file)); !errors.Is(err, os.ErrNotExist) {
-			t.Fatalf("unexpected lifecycle or credential file %s: %v", file, err)
-		}
+	if _, err := os.Stat(filepath.Join(options.DataDir, "serve.lock")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("unexpected lifecycle file serve.lock: %v", err)
+	}
+	// The host persists the administrator token. The board writes no credential file.
+	if tokens, err := filepath.Glob(filepath.Join(options.DataDir, "*.token")); err != nil || len(tokens) != 0 {
+		t.Fatalf("unexpected credential files %v: %v", tokens, err)
 	}
 	admin, err := client.New(srv.URL, bootstrap.AdministratorToken, srv.Client())
 	if err != nil {

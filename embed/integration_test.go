@@ -140,7 +140,7 @@ func TestIntegrationBoardMigration(t *testing.T) {
 func testHistoricalOutcomes(t *testing.T, admin *client.Client, boardID int64, at time.Time) {
 	t.Helper()
 	ctx := t.Context()
-	kind, err := admin.PublishKind(ctx, client.Kind{Key: "argus/task", Label: "Task", Purpose: "Track authored work",
+	kind, err := admin.PublishKind(ctx, client.Kind{Key: "host/task", Label: "Task", Purpose: "Track authored work",
 		Initial: "open", States: []client.State{{Key: "open"}, {Key: "done", Terminal: true}, {Key: "dropped", Terminal: true}}})
 	if err != nil {
 		t.Fatal(err)
@@ -237,7 +237,7 @@ func TestHumanReviewBehindTrustedProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := client.ReturnLink{URL: "/app", Label: "Back to Argus"}
+	link := client.ReturnLink{URL: "/app", Label: "Back to host"}
 	input := client.HumanTicketRequest{PrincipalID: auth.HumanID, BoardIDs: ids, ReturnLink: &link}
 	if _, err := admin.CreateHumanTicket(ctx, input); err == nil {
 		t.Fatal("custom board cap was not enforced")
