@@ -184,6 +184,19 @@ async function walk(browser, fixture, phone) {
   assert.equal(item.status(), 201);
   await seen("You're set up");
   assert.equal(await page.getByRole('heading', { name: 'Open Claude and ask it to add something to your board.' }).count(), 0);
+  if (phone) {
+    // Reading the last card finishes the walkthrough, so Getting started is archived.
+    await card("You're set up").getByRole('button', { name: 'Dismiss', exact: true }).click();
+    await page.locator('body:not([data-answering])').waitFor();
+    await page.locator('#submit').click();
+    await page.locator('#drawer-trigger').click();
+    const drawer = page.locator('#phone-nav');
+    await drawer.locator('.rail-archived summary', { hasText: 'Archived boards (1)' }).waitFor();
+    assert.equal(await drawer.getByRole('button', { name: /^Getting started,/ }).count(), 0);
+    await drawer.locator('.rail-archived summary').click();
+    assert.equal(await drawer.locator('.rail-archived li .row-name').textContent(), 'Getting started');
+    await page.locator('#drawer-close').click();
+  }
   await page.close();
 }
 

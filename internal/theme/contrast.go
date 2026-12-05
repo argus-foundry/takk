@@ -79,6 +79,8 @@ var textPairs = []contrastPair{
 	{"Header brand link", "chrome-link", "chrome"}, {"Header counter", "chrome-muted", "tally-bg"},
 	{"Primary buttons", "on-gradient", "grad"}, {"Buttons", "button-text", "button-bg"},
 	{"Links and selected settings", "accent-ink", "accent-soft"},
+	{"Board actions menu", "ink", "dialog-bg"}, {"Empty boards in the board list", "rail-faint", "rail-bg"},
+	{"Board list in the phone drawer", "rail-text", "drawer-bg"},
 }
 
 var controlPairs = []contrastPair{

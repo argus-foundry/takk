@@ -33,6 +33,9 @@
   let focusedTask=0,focusHistory=0;
   const expandedTasks=new Set();
   let panelPinned=false,kbKey='',expandedKey='';
+  // Empty boards fold behind one control; its state is per browser for the whole installation.
+  const showEmptyKey='review.rail.show-empty';
+  let showEmpty=storage.read(showEmptyKey)===true,archivedRows=[],archivedOpen=false,boardMenu=false,confirmArchive=0,boardActionError='';
   let session=null,rows=[],records={},selected=0,tab='decision',screen='browse',busy=false,expired=false,finished=false,generation=0,acceptedSnapshot='';
   const cardOrder=new Map();
   let liveConnection=null,streamUp=false,refreshPending=false,refreshing=false,refreshTimer=0,restoringFocus=false;
@@ -53,7 +56,8 @@
   const boardScroller=()=>phoneLayout.matches?$('board-scroll'):document.scrollingElement;
   const fmt=(tag,cls,text,localPaths)=>{const n=el(tag,cls);L.inline(n,String(text||''),document,localPaths);return n;};
   const pathText=(tag,text)=>{const n=el(tag);if(globalThis.BoardLocalPaths)globalThis.BoardLocalPaths.append(n,text);else n.textContent=text||'';return n;};
-  const queued=()=>Object.values(records).filter(r=>r.draft.sent||!r.closed&&!r.recovery&&(r.draft.choice||r.draft.action));
+  const isQueued=r=>!!r.draft.sent||!r.closed&&!r.recovery&&!!(r.draft.choice||r.draft.action);
+  const queued=()=>Object.values(records).filter(isQueued);
   const deferredCount=()=>Object.values(records).filter(r=>r.role===selected&&!r.closed&&!r.unavailable&&r.item.deferred_at).length;
   const attention=r=>!r.item.deferred_at&&!r.recovery&&!r.closed&&!r.unavailable&&(r.changed||r.attention);
   const ready=r=>!!r.draft.sent||!r.changed&&L.valid(r.item,r.draft);
@@ -224,6 +228,7 @@
   $('sheet-close').onclick=closeSheet;sheet.addEventListener('cancel',e=>{e.preventDefault();closeSheet();});
   sheet.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const nodes=[...sheet.querySelectorAll('a[href],button,textarea,[tabindex="0"]')].filter(n=>!n.disabled),first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')toolbar.hidden=true;});
+  document.addEventListener('pointerdown',e=>{if(boardMenu&&!e.target.closest?.('.board-actions')){boardMenu=false;render();}});
   const storedKey=()=>`review.port.drafts.${principal}`;
   function persist(){
     if(!principal)return;
@@ -299,7 +304,7 @@
   function update(){
     if(finished)return;
     const q=queued(),invalid=q.some(r=>!ready(r));
-    const boards=selectableRows().length,queuedBoards=new Set(q.map(r=>r.role)).size;
+    const boards=railRows().length,queuedBoards=new Set(q.map(r=>r.role)).size;
     $('tally').textContent=`${q.length} queued · ${boards} ${boards===1?'board':'boards'}`;$('tally').dataset.queued=String(!!q.length);
     $('submit').disabled=busy||answering||expired||!session?.can_respond||!q.length||invalid;
     $('review').disabled=busy||answering||!q.length;
@@ -321,7 +326,10 @@
   }
   const total=row=>Object.entries(row.open).reduce((sum,[kind,count])=>sum+(kind==='task'?0:count),0);
   const firstBoard=()=>rows.find(row=>total(row)>0)||rows.find(row=>row.deferred>0)||rows.find(row=>row.tasks>0)||rows.find(row=>row.mode==='onboarding');
-  const selectableRows=()=>rows.filter(row=>row.board_id===selected||total(row)>0||row.deferred>0||row.tasks>0);
+  const hasWork=row=>total(row)>0||row.deferred>0||row.tasks>0;
+  const selectableRows=()=>rows.filter(row=>row.board_id===selected||hasWork(row));
+  const emptyRows=()=>rows.filter(row=>row.board_id!==selected&&!hasWork(row));
+  const railRows=()=>showEmpty?rows:selectableRows();
   // Retry and attention states stay expanded even when they carry a draft.
   const foldable=r=>!r.recovery&&!r.closed&&!r.unavailable&&!r.draft.sent&&!r.changed&&!attention(r)&&ready(r);
   const settles=r=>foldable(r)&&T.closes(r.item,r.item.kind==='decision'&&r.draft.choice?'answer':r.draft.action);
@@ -352,7 +360,7 @@
     }
   }
   function drawNav(){
-    const boards=selectableRows(),kinds=TABS.filter(kind=>kind!=='other'||boards.some(row=>tabsFor(row).includes('other')));
+    const boards=railRows(),kinds=TABS.filter(kind=>kind!=='other'||boards.some(row=>tabsFor(row).includes('other')));
     const selectable=new Set(boards.map(row=>row.board_id)),retained=new Set(selectable);
     for(const row of boards){
       for(let parent=rowFor(row.parent_board_id);parent&&!retained.has(parent.board_id);parent=rowFor(parent.parent_board_id)){
@@ -384,7 +392,8 @@
         const n=counts.some(([,count])=>count>0);
         const b=button('',()=>{visit(row.board_id);if($('drawer').open)closeDrawer();},`rail-row${!n?' empty':''}`);
         const summary=counts.map(([kind,count])=>`${count} ${kind==='fyi'?'FYIs':TAB_LABEL[kind].toLowerCase()}`).join(', ');
-        const flagged=queued().some(r=>r.role===row.board_id)||Object.values(records).some(r=>r.role===row.board_id&&attention(r));
+        // Only open items count: a send left uncertain on an item that has since closed is not news.
+        const flagged=Object.values(records).some(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&(isQueued(r)||attention(r)));
         const flagLabel='Queued response or needs another look';
         b.dataset.role=row.board_id;b.setAttribute('aria-current',String(selected===row.board_id));b.setAttribute('aria-label',`${labelFor(row.board_id)}, ${summary}${flagged?', '+flagLabel:''}`);
         b.style.paddingLeft=`${10+depth*16}px`;
@@ -404,8 +413,90 @@
         b.append(dot,group);
         nav.append(b);
       }
+      railFooter(nav);
     }
     $('drawer-trigger').textContent=`${boardName(rowFor(selected))||'Boards'} ▾`;
+  }
+  function railFooter(nav){
+    const hidden=emptyRows().length;
+    if(hidden){
+      const fold=button(showEmpty?'Hide empty boards':`Show ${hidden} empty ${hidden===1?'board':'boards'}`,()=>{
+        showEmpty=!showEmpty;storage.save(showEmptyKey,showEmpty);render();
+        nav.querySelector('.rail-fold')?.focus();
+      },'rail-fold');
+      fold.setAttribute('aria-expanded',String(showEmpty));
+      fold.dataset.tip=showEmpty?'Fold boards with nothing open':'Boards with nothing open or deferred';
+      nav.append(fold);
+    }
+    if(!archivedRows.length)return;
+    const details=el('details','rail-archived');details.open=archivedOpen;
+    details.addEventListener('toggle',()=>{archivedOpen=details.open;});
+    details.append(el('summary','',`Archived boards (${archivedRows.length})`));
+    const list=el('ul');
+    for(const row of archivedRows){
+      const item=el('li');item.dataset.role=row.board_id;
+      const restore=button('Restore',()=>restoreBoard(row.board_id),'btn ghost rail-restore');
+      restore.setAttribute('aria-label',`Restore ${row.name}`);restore.disabled=busy||!session?.can_respond;
+      item.append(el('span','row-name',row.name),restore);list.append(item);
+    }
+    details.append(list);nav.append(details);
+  }
+  const canArchive=row=>!!row&&!!session?.can_respond&&(!row.external_key||!!session.archive_host_boards);
+  async function setArchived(role,archived){
+    if(busy||expired||!session?.can_respond)return false;
+    busy=true;generation++;boardActionError='';render();
+    try{
+      await api(base(role)+(archived?'/archive':'/unarchive'),'POST');
+      return true;
+    }catch(e){
+      boardActionError=archived?'Could not archive this board. Refresh and try again.':'Could not restore this board. Refresh and try again.';
+      message(boardActionError);
+      return false;
+    }finally{
+      busy=false;
+      try{reconcile(await snapshot());}catch{render();}
+      scheduleRefresh();
+    }
+  }
+  async function archiveBoard(role){
+    boardMenu=false;confirmArchive=0;
+    if(await setArchived(role,true))message(`${archivedName(role)} archived. Restore it from Archived boards.`);
+    $('main').focus({preventScroll:true});
+  }
+  async function restoreBoard(role){
+    const name=archivedName(role);
+    if(await setArchived(role,false)){
+      message(`${name} restored.`);
+      if(rowFor(role))browse(role,tab);
+    }
+  }
+  const archivedName=role=>archivedRows.find(row=>row.board_id===role)?.name||boardName(rowFor(role))||'Board';
+  function boardHeading(lede,row){
+    const head=el('div','board-title');head.append(el('h1','',boardName(row)));
+    if(canArchive(row)){
+      const wrap=el('div','board-actions');
+      const trigger=button('⋯',()=>{boardMenu=!boardMenu;confirmArchive=0;render();if(boardMenu)document.querySelector('.board-menu [role=menuitem]')?.focus();},'btn icon-btn board-actions-trigger');
+      trigger.setAttribute('aria-label','Board actions');trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded',String(boardMenu));trigger.dataset.tip='Board actions';
+      wrap.append(trigger);
+      if(boardMenu){
+        const menu=el('div','board-menu');menu.setAttribute('role','menu');menu.setAttribute('aria-label','Board actions');
+        const remove=button('Remove board',()=>{boardMenu=false;confirmArchive=row.board_id;render();document.querySelector('.archive-confirm .btn.primary')?.focus();},'board-menu-item');
+        remove.setAttribute('role','menuitem');
+        menu.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();boardMenu=false;render();document.querySelector('.board-actions-trigger')?.focus();}});
+        menu.append(remove);wrap.append(menu);
+      }
+      head.append(wrap);
+    }
+    lede.append(head);
+    if(confirmArchive===row.board_id&&canArchive(row)){
+      const confirm=el('div','archive-confirm');confirm.setAttribute('role','group');confirm.setAttribute('aria-label','Remove board');
+      const text=el('p','',`Archive ${boardName(row)}? It leaves the rail. Its items and history are kept, and an agent posting to it brings it back.`);
+      const yes=button('Archive board',()=>archiveBoard(row.board_id),'btn primary');yes.disabled=busy;
+      const no=button('Cancel',()=>{confirmArchive=0;render();document.querySelector('.board-actions-trigger')?.focus();},'btn ghost');
+      confirm.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();no.click();}});
+      const buttons=el('div','archive-confirm-buttons');buttons.append(yes,no);
+      confirm.append(text,buttons);lede.append(confirm);
+    }
   }
   function selectBoard(role){
     if(role!==selected){
@@ -415,7 +506,7 @@
         if(r.recovery||r.draft.sent)delete r.elsewhere;
         else delete records[k];
       }
-      clearNotice();
+      clearNotice();boardMenu=false;confirmArchive=0;
       selected=role;persist();
       const settingsLink=$('settings-link');
       if(settingsLink)settingsLink.href=role?'/settings?board='+role:'/settings';
@@ -851,7 +942,7 @@
         if(queued().length)lede.append(button('Review queued responses',()=>{screen='review';render();}));
       }
       else {
-        lede.append(el('h1','',boardName(row)),el('p','subtle','Pick responses to queue. Anything you leave alone stays open.'));
+        boardHeading(lede,row);lede.append(el('p','subtle','Pick responses to queue. Anything you leave alone stays open.'));
         const stat=previousHero?.dataset.board===String(selected)?previousHero:el('div','hero-stat');
         stat.dataset.board=String(selected);stat.setAttribute('role','status');lede.append(stat);
         const visible=Object.values(records).filter(r=>r.role===selected&&(!r.closed||r.elsewhere)&&!r.unavailable&&(showDeferred||!r.item.deferred_at)&&T.category(r.item.kind)===tab);
@@ -978,6 +1069,7 @@
     const signature=JSON.stringify(next);
     if(live&&acceptedSnapshot===signature&&(!historyRequest||historyRequest.cursor===eventCursors.get(historyRequest.role)))return;
     rows=next.rows.filter(row=>!next.unavailable.includes(row.board_id));acceptedSnapshot=signature;
+    archivedRows=next.archived||[];
     taskBoards.clear();
     for(const board of next.boards)taskBoards.set(board.role,board.items.filter(item=>item.kind===T.taskKind&&!item.terminal));
     const changed=new Set();
@@ -987,6 +1079,11 @@
       if(r.status==='invalid'){r.attention=true;r.status='Could not save this response. Check it and try again.';}
       const unavailable=!rowFor(r.role)||next.unavailable.includes(r.role);
       const current=latest.get(k);
+      // A fresh install reuses board and item IDs. A draft saved for another item with the same ID is stale.
+      if(current&&r.item.created_at&&current.item.created_at&&r.item.created_at!==current.item.created_at){
+        delete records[k];changed.add(k);
+        continue;
+      }
       if(unavailable||!current){
         if(!r.closed||!!r.unavailable!==unavailable)changed.add(k);
         saveClosedComposer(k,r);
