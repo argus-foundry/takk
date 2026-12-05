@@ -1581,7 +1581,7 @@
     if(mod&&e.key==='Enter'){if(e.target.closest?.('.annotation-composer'))return;e.preventDefault();const b=$(e.shiftKey?'submit-close':'submit');if(!b.disabled)b.click();return;}
     if(e.key==='Escape'&&L.editable(e.target)&&e.target.closest('#main')){e.preventDefault();e.target.blur();refold();activeCard()?.focus({preventScroll:true});applyKb();return;}
     if(busy||composer||getSelection()?.toString())return;
-    const nav=L.navigate(e,selectableRows(),selected,tab,hasOpen);
+    const nav=L.navigate(e,railRows(),selected,tab,hasOpen);
     if(nav){
       e.preventDefault();
       browse(nav.role,nav.tab);$('main').focus({preventScroll:true});return;
