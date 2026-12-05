@@ -299,6 +299,7 @@ async function verify(browser, fixture, phone, screenshots) {
   assert.equal(new URL(page.url()).pathname, '/settings');
   const mode = page.getByLabel('Default board mode');
   const wake = page.getByLabel('Wake idle Claude sessions');
+  const pane = page.getByLabel('Open the board in the Claude desktop app\'s browser pane');
   const save = page.getByRole('button', { name: 'Save changes' });
   const saveChanges = async () => {
     const saved = page.waitForResponse(response => response.url().endsWith('/api/v1/settings') && response.request().method() === 'PATCH');
@@ -313,11 +314,25 @@ async function verify(browser, fixture, phone, screenshots) {
   assert.equal(await mode.inputValue(), 'project');
   await mode.selectOption('session');
   await wake.uncheck();
+  assert.equal(await pane.isChecked(), false, 'the desktop pane is off by default');
+  await page.getByText(/operate the board as you/).first().waitFor();
+  await pane.check();
   await saveChanges();
   await page.reload();
   await mode.waitFor();
   assert.equal(await mode.inputValue(), 'session');
   assert.equal(await wake.isChecked(), false);
+  assert.equal(await pane.isChecked(), true);
+  assert.match(fs.readFileSync(fixture.config, 'utf8'), /^ *desktop_pane = true/m);
+  // No agent route may change the setting back or on: an agent token is refused
+  // and the saved value stays.
+  for (const value of [false, true]) {
+    const refused = await page.request.patch(fixture.origin + '/api/v1/settings', {
+      data: { 'setup.desktop_pane': value }, headers: { Authorization: `Bearer ${fixture.agent}`, Origin: fixture.origin },
+    });
+    assert.ok([401, 403].includes(refused.status()), `agent PATCH = ${refused.status()}`);
+  }
+  assert.match(fs.readFileSync(fixture.config, 'utf8'), /^ *desktop_pane = true/m);
   const file = fs.readFileSync(fixture.config, 'utf8');
   assert.match(file, /^ *mode = "session"/m);
   assert.match(file, /^ *wake = false/m);

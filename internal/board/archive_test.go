@@ -172,7 +172,7 @@ func TestGettingStartedArchivesWhenFinished(t *testing.T) {
 			t.Fatalf("%s %s: %+v", action, choice, result)
 		}
 	}
-	for _, choice := range []string{"yes", "localhost", "project", "allow", "keep", "wait"} {
+	for _, choice := range []string{"yes", "localhost", "project", "allow", "keep", "wait", "browser"} {
 		respond(must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "decision"})).Items[0], "answer", choice)
 		must(s.AdvanceOnboarding(ctx, preferences, func(p board.SetupPreferences) error {
 			preferences = p

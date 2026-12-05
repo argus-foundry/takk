@@ -33,6 +33,7 @@ type Setup struct {
 	Address      string `toml:"address"`
 	DomainOrigin string `toml:"domain_origin"`
 	Wake         bool   `toml:"wake"`
+	DesktopPane  bool   `toml:"desktop_pane"`
 }
 
 type Ownership struct {

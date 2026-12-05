@@ -5,7 +5,7 @@
 With the board plugin enabled, run its quickstart skill (`/takk:quickstart`).
 It uses the CLI on PATH, builds it from a local checkout, or installs the
 latest version with Go. It registers the current project and a local reviewer,
-starts the service, and opens Decide.
+starts the service, and opens Decide. During first-run setup, a card asks whether the Claude desktop app should open the board in its built-in browser pane. Claude can operate the board as you there, so the recommended answer is to keep using your own browser.
 
 Quickstart offers a one-time approval for the board MCP tools in Claude
 Code. The same offer appears when a terminal checkout installs the plugin

@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -42,5 +45,29 @@ func TestOpenRejectsPositionalArguments(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "no positional") {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestOpenPaneRefusesBeforeMintingWhenSettingIsOff(t *testing.T) {
+	for name, toml := range map[string]string{"default": "", "explicitly off": "[setup]\ndesktop_pane = false\n"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if toml != "" {
+				if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(toml), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var out bytes.Buffer
+			err := openCommand(context.Background(), []string{"--print", "--pane", "--data-dir", dir}, &out, &bytes.Buffer{}, func(context.Context, string) bool {
+				t.Fatal("opener ran")
+				return false
+			})
+			if !errors.Is(err, errPaneOff) || out.Len() != 0 {
+				t.Fatalf("err = %v, stdout = %q; want errPaneOff and no output", err, out.String())
+			}
+			if entries, _ := os.ReadDir(dir); len(entries) > 1 {
+				t.Fatalf("refusal wrote into the data directory: %v", entries)
+			}
+		})
 	}
 }

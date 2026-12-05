@@ -19,6 +19,7 @@ const (
 	setupOverride                     = "override"
 	setupKinds                        = "kinds"
 	setupWake                         = "wake"
+	setupPane                         = "pane"
 	setupService                      = "service"
 	setupTrial                        = "trial"
 	setupComplete                     = "complete"
@@ -37,6 +38,7 @@ type SetupPreferences struct {
 	AllowOverride bool
 	Kinds         []string
 	Wake          bool
+	DesktopPane   bool
 	OfferService  bool
 	KeepRunning   bool
 	Card          func(string, SetupPreferences) PostInput
@@ -134,6 +136,9 @@ func (s *Service) AdvanceOnboarding(ctx context.Context, preferences SetupPrefer
 			next = setupWake
 		case setupWake:
 			preferences.Wake = item.Choice == "wake"
+			next = setupPane
+		case setupPane:
+			preferences.DesktopPane = item.Choice == "pane"
 			next = setupTrial
 			if preferences.OfferService {
 				next = setupService

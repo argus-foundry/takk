@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/argus-foundry/takk/internal/brand"
+	"github.com/argus-foundry/takk/internal/config"
 )
 
 // TestOpenPrintStartsServerAndMintsOneUseLink runs the built CLI with a
@@ -59,6 +60,14 @@ func TestOpenPrintStartsServerAndMintsOneUseLink(t *testing.T) {
 
 	if status, _ := run("status", dataFlag); !strings.Contains(status, "stopped") {
 		t.Fatalf("server should start stopped: %q", status)
+	}
+	// The desktop pane is off by default: --pane mints no link, prints
+	// nothing and does not even start the server.
+	if out, err := run("open", "--print", "--pane", dataFlag); err == nil || out != "" {
+		t.Fatalf("--pane with the setting off = %q, %v; want failure and no output", out, err)
+	}
+	if status, _ := run("status", dataFlag); !strings.Contains(status, "stopped") {
+		t.Fatalf("a refused --pane started the server: %q", status)
 	}
 	link, err := run("open", "--print", dataFlag)
 	if err != nil {
@@ -105,6 +114,16 @@ func TestOpenPrintStartsServerAndMintsOneUseLink(t *testing.T) {
 	}
 	if _, err := run("open", "--print", "--board", "no-such-board", dataFlag); err == nil {
 		t.Fatal("unknown board accepted")
+	}
+	// Turning the setting on in the data directory's config lets --print --pane
+	// mint a link, and --pane without --print still never opens a browser.
+	check(t, config.SaveSettings(filepath.Join(data, "config.toml"), map[string]any{"setup.desktop_pane": true}))
+	paneLink, err := run("open", "--print", "--pane", dataFlag)
+	if err != nil || !strings.HasPrefix(paneLink, "http") || paneLink == link || strings.Count(paneLink, "\n") != 0 {
+		t.Fatalf("--pane with the setting on = %q, %v", paneLink, err)
+	}
+	if out, err := run("open", "--pane", dataFlag); err == nil || out != "" {
+		t.Fatalf("--pane without --print = %q, %v; want failure and no output", out, err)
 	}
 	byID, err := run("open", "--print", "--board", parsed.Query().Get("board"), dataFlag)
 	if err != nil || !strings.Contains(byID, "board="+parsed.Query().Get("board")) {
