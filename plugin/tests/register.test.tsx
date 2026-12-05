@@ -9,13 +9,15 @@ test('the band shows open and answered counts', async ($, on) => {
   const ui = await $.ui.mount(BAND)
   expect((await ui.find({ type: 'Text', text: /4 open/ }))?.text).toContain('takk board: 4 open')
   expect((await ui.find({ type: 'Text', text: /2 answered/ }))?.text).toContain('2 answered')
+  expect(await ui.findAll({ type: 'Text', text: /^ • $/ })).toHaveLength(2)
   await ui.unmount()
 })
 
 test('the band flags an unreachable board', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: true }, version: 1 } }))
   const ui = await $.ui.mount(BAND)
-  expect(await ui.find({ type: 'Text', text: /offline/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /offline/ }))?.text).toBe('⚠ offline')
+  expect(await ui.findAll({ type: 'Text', text: /^ • $/ })).toHaveLength(2)
   await ui.unmount()
 })
 
