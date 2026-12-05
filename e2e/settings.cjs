@@ -223,6 +223,8 @@ async function verifyKinds(page, fixture, phone, screenshots) {
   const saveGuidance = note.getByRole('button', { name: 'Save guidance' });
   assert.equal(await saveGuidance.isDisabled(), true);
   await guidance.fill('Post one per release.\nInclude the version.');
+  assert.equal(await page.locator('#settings-form').getAttribute('data-dirty'), 'false', 'kind edits do not mark the Settings form dirty');
+  assert.equal(await page.getByRole('button', { name: 'Save changes' }).isDisabled(), true);
   await saveGuidance.click();
   await status.getByText('Guidance for Release note saved.').waitFor();
   const definitions = await (await page.request.get(`${fixture.origin}/api/v1/boards/${board.id}/kinds`, { headers: agent })).json();
