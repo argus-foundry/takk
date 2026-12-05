@@ -1,6 +1,6 @@
 # Settings
 
-Use the gear in Decide to open Settings. The local owner can change the board address, defaults for new boards, the kinds agents post and when to use each one, idle-session wake, the macOS login service, and server configuration. A server setting that needs a restart shows the command after you save it. The local login service setting reflects the launchd installation for the running data directory.
+Use the gear in Decide to open Settings. The local owner can change the board address, defaults for new boards, the kinds agents post and when to use each one, idle-session wake, whether the Claude desktop app opens the board in its browser pane, the macOS login service, and server configuration. A server setting that needs a restart shows the command after you save it. The local login service setting reflects the launchd installation for the running data directory.
 
 Under Appearance, select a theme to preview it, then choose Save changes. The selection applies to the board, Decide, Settings, and onboarding. Prism is the default. System uses Sparse in light mode and Prism in dark mode. Ink offers higher contrast and stronger focus rings.
 
@@ -61,3 +61,11 @@ A host can add its own fields with `embed.HostSettings`. `ReadSettings` returns 
 3. If first-run setup should ask about the setting, attach its question, recommendation, and card-specific options with `withOnboarding`. Register the answer and the next step in the onboarding workflow.
 
 The API schema and Settings controls are built from the registry. The default, validation, and persistence are shared with the server. For settings used after startup, connect the runtime consumer and test its behavior. Run `make build test vet` and `make e2e` after changes.
+
+## Claude desktop browser pane
+
+**Open the board in the Claude desktop app's browser pane** is off by default. When it is on, `/takk`, `/takk open` and **view board** in the Claude desktop app open Decide in the app's built-in browser pane instead of your own browser. It affects only the Claude desktop app, and the plugin falls back to your browser whenever the pane or the setting is unavailable.
+
+**Risk:** in that pane Claude can read the page and click, so it can operate the board as you, including answering your decisions. Your own browser is out of its reach. Only you can change the setting: it needs your Decide browser session, and no MCP tool or agent token can set it. First-run setup asks about it and recommends leaving it off. An embedding host's Settings page does not show it.
+
+The plugin reads the setting through `takk open --print --pane`, which prints a one-use review link only while the setting is on and otherwise exits with an error and no output.

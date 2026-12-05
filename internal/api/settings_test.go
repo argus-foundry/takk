@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -77,5 +78,39 @@ func TestSettingsRequiresOwnerBrowserSession(t *testing.T) {
 	f.call(t, "DELETE", deletePath, 404, nil, headers)
 	if backend.writes != 1 {
 		t.Fatalf("settings writes = %d", backend.writes)
+	}
+}
+
+// An agent, a bare human token or an admin token must never flip the desktop
+// pane setting: only an owner browser session passes the settings routes.
+type recordingSettings struct{ changes []map[string]json.RawMessage }
+
+func (*recordingSettings) Read(context.Context) (SettingsView, error) { return SettingsView{}, nil }
+
+func (s *recordingSettings) Update(_ context.Context, changes map[string]json.RawMessage) (SettingsView, error) {
+	s.changes = append(s.changes, changes)
+	return SettingsView{}, nil
+}
+
+func TestDesktopPaneSettingIsOwnerBrowserOnly(t *testing.T) {
+	f := setup(t)
+	backend := &recordingSettings{}
+	MountSettings(f.mux, f.service, "owner", backend, config.ThemePreference{Store: theme.Store{DataDir: t.TempDir()}})
+	const path = "/api/v1/settings"
+	on := map[string]any{"setup.desktop_pane": true}
+	f.call(t, "PATCH", path, 401, on, nil)
+	for name, secret := range map[string]string{"agent": f.agent, "admin": f.admin, "human": f.human} {
+		req := httptest.NewRequest("PATCH", "http://127.0.0.1:7337"+path, bytes.NewReader(must(json.Marshal(on))))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+secret)
+		req.Header.Set("Origin", "http://127.0.0.1:7337")
+		w := httptest.NewRecorder()
+		f.mux.ServeHTTP(w, req)
+		if w.Code != 401 && w.Code != 403 {
+			t.Errorf("%s token PATCH = %d, want 401 or 403", name, w.Code)
+		}
+	}
+	if len(backend.changes) != 0 {
+		t.Fatalf("a non-owner changed settings: %v", backend.changes)
 	}
 }

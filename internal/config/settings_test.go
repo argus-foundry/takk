@@ -19,7 +19,7 @@ func TestSettingsRegistry(t *testing.T) {
 		seen[field.Key] = true
 	}
 	for _, key := range []string{"setup.address", "board.mode", "board.name", "board.namespace", "board.allow_override",
-		"kinds", "setup.wake", "keep_running", "listen_address", "port", "event_retention", "tls_cert_file", "tls_key_file"} {
+		"kinds", "setup.wake", "setup.desktop_pane", "keep_running", "listen_address", "port", "event_retention", "tls_cert_file", "tls_key_file"} {
 		if !seen[key] {
 			t.Errorf("missing %s", key)
 		}
@@ -113,5 +113,41 @@ func TestThemeSettingsRoundTrip(t *testing.T) {
 	}
 	if _, _, err := ChangeSettings(cfg, map[string]json.RawMessage{"theme": json.RawMessage(`"unknown"`)}); err == nil {
 		t.Fatal("accepted an unknown theme")
+	}
+}
+
+func TestDesktopPaneSettingDefaultsOffAndRidesOnboarding(t *testing.T) {
+	cfg := Defaults(t.TempDir())
+	if cfg.Setup.DesktopPane {
+		t.Fatal("the desktop pane must default off")
+	}
+	for _, field := range SettingFields(cfg, cfg) {
+		if field.Key == "setup.desktop_pane" {
+			if field.Type != "boolean" || field.Default != false || !strings.Contains(field.Description, "operate the board as you") {
+				t.Fatalf("descriptor = %+v", field)
+			}
+		}
+	}
+	if EmbeddedSetting("setup.desktop_pane") {
+		t.Fatal("an embedded host's Settings page must not offer the desktop pane")
+	}
+	card := OnboardingCard("pane", cfg.OnboardingPreferences(false))
+	var options struct {
+		Recommended string                `json:"recommended"`
+		Options     []struct{ ID string } `json:"options"`
+	}
+	if err := json.Unmarshal(card.Fields["options"], &options); err != nil || options.Recommended != "browser" || len(options.Options) != 2 {
+		t.Fatalf("card = %+v, %v", options, err)
+	}
+	if !strings.Contains(card.Body, "operate the board as you") {
+		t.Fatalf("the card must state the risk: %q", card.Body)
+	}
+	preferences := cfg.OnboardingPreferences(false)
+	if changes := OnboardingChanges(cfg, preferences); changes["setup.desktop_pane"] != nil {
+		t.Fatalf("an unchanged default produced a change: %s", changes["setup.desktop_pane"])
+	}
+	preferences.DesktopPane = true
+	if got := string(OnboardingChanges(cfg, preferences)["setup.desktop_pane"]); got != "true" {
+		t.Fatalf("choosing the pane saved %q", got)
 	}
 }

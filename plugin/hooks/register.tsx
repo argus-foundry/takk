@@ -126,14 +126,20 @@ const BROWSER_SERVERS = ['Claude_Browser', 'Claude Browser']
 
 /**
  * Opens Decide in the desktop app's browser pane, or answers undefined so the
- * caller falls back to the CLI's own open path. The one-use review link comes
- * from `open --print`, lives only in this function's locals and goes only to
+ * caller falls back to the CLI's own open path. The pane is opt-in: the CLI's
+ * `open --print --pane` prints a link only when the owner turned the setting on
+ * in Decide's Settings, and exits without one otherwise. A failed read of the
+ * setting therefore means off, and then the browser server is never touched.
+ * The one-use review link lives only in this function's locals and goes only to
  * `preview_start`: it is never returned, toasted or logged, and nothing the
  * browser server answers is echoed, because an error can repeat the URL.
  */
 async function openInPane($: Engine): Promise<string | undefined> {
   try {
     if (!(await $.session.surfaces()).includes('desktop')) return undefined
+    const run = await $.process.run([await cliPath($), 'open', '--print', '--pane'], { timeoutMs: 30_000 })
+    const url = run.stdout.trim()
+    if (run.exitCode !== 0 || !/^https?:\/\/\S+$/.test(url)) return undefined
     let server: string | undefined
     for (const name of BROWSER_SERVERS) {
       const connection = await $.mcp.connect(name)
@@ -143,9 +149,6 @@ async function openInPane($: Engine): Promise<string | undefined> {
       }
     }
     if (server === undefined) return undefined
-    const run = await $.process.run([await cliPath($), 'open', '--print'], { timeoutMs: 30_000 })
-    const url = run.stdout.trim()
-    if (run.exitCode !== 0 || !/^https?:\/\/\S+$/.test(url)) return undefined
     const result = await $.mcp.call(server, 'preview_start', { url })
     return result.isError ? undefined : 'Opened Decide in the browser pane.'
   } catch {

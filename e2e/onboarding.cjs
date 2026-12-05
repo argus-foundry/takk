@@ -165,6 +165,14 @@ async function walk(browser, fixture, phone) {
   await seen('Should an answer wake Claude?');
   await choose('Wait for the next turn');
   await matchesConfig(/^ *wake = false/m);
+  await seen('Open the board inside the Claude desktop app?');
+  const pane = card('Open the board inside the Claude desktop app?');
+  await pane.getByText(/Claude can operate the board as you/).first().waitFor();
+  await page.locator('.opt.recommended').filter({ has: page.getByRole('radio', { name: 'Open in my own browser', exact: true }) })
+    .getByText('Recommended', { exact: true }).waitFor();
+  await shot('desktop-pane', 'Open the board inside the Claude desktop app?');
+  await choose('Open in the app\'s browser pane');
+  await matchesConfig(/^ *desktop_pane = true/m);
   await seen('Open Claude and ask it to add something to your board.');
   await page.getByRole('button', { name: 'Copy example prompt' }).waitFor();
   if (!phone) {

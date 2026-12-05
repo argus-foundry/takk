@@ -23,14 +23,14 @@ func withOnboarding(s setting, card onboardingSetting) setting {
 func (c Config) OnboardingPreferences(offerService bool) board.SetupPreferences {
 	return board.SetupPreferences{
 		Address: c.Setup.Address, DomainActive: c.UsesDomain(), Mode: c.Board.Mode, Name: c.Board.Name,
-		AllowOverride: c.Board.AllowOverride, Kinds: c.Kinds, Wake: c.Setup.Wake,
+		AllowOverride: c.Board.AllowOverride, Kinds: c.Kinds, Wake: c.Setup.Wake, DesktopPane: c.Setup.DesktopPane,
 		LocalURL: c.LocalURL(), DomainURL: "https://" + brand.DomainHost,
 		OfferService: offerService, Card: OnboardingCard,
 	}
 }
 
 func onboardingValues(p board.SetupPreferences) Config {
-	return Config{Setup: Setup{Address: p.Address, Wake: p.Wake},
+	return Config{Setup: Setup{Address: p.Address, Wake: p.Wake, DesktopPane: p.DesktopPane},
 		Board: Ownership{Mode: p.Mode, Name: p.Name, AllowOverride: p.AllowOverride},
 		Kinds: p.Kinds, KeepRunning: p.KeepRunning}
 }

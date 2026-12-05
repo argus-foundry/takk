@@ -13,8 +13,14 @@ import (
 
 	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/brand"
+	"github.com/argus-foundry/takk/internal/config"
 	"github.com/argus-foundry/takk/internal/reviewlaunch"
 )
+
+// errPaneOff is returned by `open --print --pane` before any link is minted
+// when Settings leaves the desktop browser pane off. The plugin treats any
+// failure as "use the external browser", so this prints nothing on stdout.
+var errPaneOff = errors.New("the Claude desktop browser pane is turned off in Settings")
 
 // openCommand opens Decide for the current project's board. It shares the
 // quickstart provisioning path, so it starts or reuses the server for the data
@@ -24,10 +30,11 @@ func openCommand(ctx context.Context, args []string, out, errOut io.Writer, open
 	flags := flag.NewFlagSet(brand.Name+" open", flag.ContinueOnError)
 	flags.SetOutput(errOut)
 	printOnly := flags.Bool("print", false, "print the one-use review link instead of opening it")
+	pane := flags.Bool("pane", false, "with --print, print the link only when Settings turns on the Claude desktop browser pane")
 	boardRef := flags.String("board", "", "board id or name to focus (default: this project's board)")
 	dataDir := flags.String("data-dir", "", "data directory")
 	flags.Usage = func() {
-		fmt.Fprintf(errOut, "Usage: %s open [--print] [--board id|name] [--data-dir dir]\n", brand.Name)
+		fmt.Fprintf(errOut, "Usage: %s open [--print [--pane]] [--board id|name] [--data-dir dir]\n", brand.Name)
 		fmt.Fprintln(errOut, "Starts the local server if needed and opens Decide for this project's board in your browser.")
 		flags.PrintDefaults()
 	}
@@ -47,6 +54,15 @@ func openCommand(ctx context.Context, args []string, out, errOut io.Writer, open
 	dir, err := lifecycleDir(*dataDir, agent)
 	if err != nil {
 		return err
+	}
+	if *pane {
+		cfg, err := config.LoadFor(dir)
+		if err != nil {
+			return err
+		}
+		if !*printOnly || !cfg.Setup.DesktopPane {
+			return errPaneOff
+		}
 	}
 	cwd, err := os.Getwd()
 	if err != nil {

@@ -207,7 +207,7 @@ test('a disabled plugin leaves bare /takk saying so and runs nothing', async ($,
 const LINK = 'http://takk.localhost:7337/decide#ticket=SECRETTICKET'
 
 /** A desktop session: the browser server answers per `browser`, and the CLI prints LINK for --print. */
-function desktopSession($: any, on: any, opts: { surfaces?: string[]; browser?: 'ok' | 'missing' | 'isError' | 'throws'; printed?: { exitCode: number; stdout: string } } = {}) {
+function desktopSession($: any, on: any, opts: { surfaces?: string[]; browser?: 'ok' | 'missing' | 'isError' | 'throws'; printed?: { exitCode: number; stdout: string }; printThrows?: boolean } = {}) {
   const runs: string[][] = []
   const calls: { server: string; tool: string; args: Record<string, unknown> }[] = []
   const toasts: string[] = []
@@ -230,7 +230,8 @@ function desktopSession($: any, on: any, opts: { surfaces?: string[]; browser?: 
   })
   on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
     runs.push([...e.argv])
-    if (e.argv.includes('--print')) return { value: { ...RUN_OK, ...(opts.printed ?? { exitCode: 0, stdout: `${LINK}\n` }) } }
+    if (e.argv.includes('--pane') && opts.printThrows) throw new Error('could not read settings')
+    if (e.argv.includes('--pane')) return { value: { ...RUN_OK, ...(opts.printed ?? { exitCode: 0, stdout: `${LINK}\n` }) } }
     return { value: RUN_OK }
   })
   on('ui.toast', (_: unknown, e: { text: string }) => {
@@ -243,7 +244,7 @@ function desktopSession($: any, on: any, opts: { surfaces?: string[]; browser?: 
 test('in the desktop app /takk opens Decide in the browser pane with the CLI link and never echoes it', async ($, on) => {
   const s = desktopSession($, on)
   const { text } = await $.command.run({ command: 'takk', args: '' })
-  expect(s.runs).toEqual([['takk', 'open', '--print']])
+  expect(s.runs).toEqual([['takk', 'open', '--print', '--pane']])
   expect(s.calls).toEqual([{ server: 'Claude_Browser', tool: 'preview_start', args: { url: LINK } }])
   expect(text).toBe('Opened Decide in the browser pane.')
   expect(text).not.toContain('SECRET')
@@ -263,7 +264,7 @@ test('the band view board action uses the pane in the desktop app and toasts no 
 test('a missing browser server falls back to the CLI open path', async ($, on) => {
   const s = desktopSession($, on, { browser: 'missing' })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
-  expect(s.runs).toEqual([['takk', 'open']])
+  expect(s.runs).toEqual([['takk', 'open', '--print', '--pane'], ['takk', 'open']])
   expect(s.calls).toEqual([])
   expect(text).toBe('Opened Decide in your browser.')
 })
@@ -272,7 +273,7 @@ for (const browser of ['isError', 'throws'] as const) {
   test(`a browser server that ${browser === 'isError' ? 'returns an error' : 'throws'} falls back and leaks no link`, async ($, on) => {
     const s = desktopSession($, on, { browser })
     const { text } = await $.command.run({ command: 'takk', args: 'open' })
-    expect(s.runs).toEqual([['takk', 'open', '--print'], ['takk', 'open']])
+    expect(s.runs).toEqual([['takk', 'open', '--print', '--pane'], ['takk', 'open']])
     expect(text).toBe('Opened Decide in your browser.')
     expect(text).not.toContain('SECRET')
   })
@@ -282,7 +283,7 @@ test('a CLI that prints no link falls back without calling the browser', async (
   const s = desktopSession($, on, { printed: { exitCode: 0, stdout: 'Could not open a browser. Review link: x\n' } })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(s.calls).toEqual([])
-  expect(s.runs).toEqual([['takk', 'open', '--print'], ['takk', 'open']])
+  expect(s.runs).toEqual([['takk', 'open', '--print', '--pane'], ['takk', 'open']])
   expect(text).toBe('Opened Decide in your browser.')
 })
 
@@ -291,6 +292,25 @@ test('a failed --print falls back and never echoes its output', async ($, on) =>
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(s.calls).toEqual([])
   expect(text).not.toContain('SECRET')
+})
+
+test('with the Settings option off, a desktop session opens the external browser and never touches the browser server', async ($, on) => {
+  // `open --print --pane` refuses with a failure and no output while the option is off (the default).
+  const s = desktopSession($, on, { printed: { exitCode: 1, stdout: '' } })
+  const { text } = await $.command.run({ command: 'takk', args: '' })
+  expect(s.runs).toEqual([['takk', 'open', '--print', '--pane'], ['takk', 'open']])
+  expect(s.connects).toEqual([])
+  expect(s.calls).toEqual([])
+  expect(text).toBe('Opened Decide in your browser.')
+})
+
+test('a failed read of the Settings option means off', async ($, on) => {
+  const s = desktopSession($, on, { printThrows: true })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(s.runs).toEqual([['takk', 'open', '--print', '--pane'], ['takk', 'open']])
+  expect(s.connects).toEqual([])
+  expect(s.calls).toEqual([])
+  expect(text).toBe('Opened Decide in your browser.')
 })
 
 test('a terminal session never touches the browser server', async ($, on) => {
