@@ -87,7 +87,8 @@ async function main() {
     assert.equal(resultFor(serverResponses[1], stale).outcome, "conflict");
     const originalReceipt = resultFor(serverResponses[0], accepted).receipt;
     assert.deepEqual(resultFor(serverResponses[1], accepted).receipt, originalReceipt);
-    await button("Show history").click();
+    await page.getByRole("button", { name: "Board actions" }).click();
+    await page.getByRole("menuitem", { name: "Show history" }).click();
     await card(accepted).getByText("Ship slowly.", { exact: true }).waitFor();
     assert.deepEqual(errors, []);
   } finally {

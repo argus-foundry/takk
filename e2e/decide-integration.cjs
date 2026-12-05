@@ -21,7 +21,10 @@ async function checkReview(browser) {
   await card(page, fixture.active).locator("summary[aria-current=true]").waitFor();
   assert.equal(await tab(page, "Tasks").getAttribute("aria-selected"), "true");
   assert.equal(new URL(page.url()).hash, "");
+  // On a phone the return link lives in the header menu.
+  await page.getByRole("button", { name: "Menu" }).tap();
   assert.equal(await page.getByRole("link", { name: "Return to host" }).getAttribute("href"), fixture.origin + "/app");
+  await page.keyboard.press("Escape");
   assert.deepEqual(await page.locator("#desktop-nav [data-role]").evaluateAll(rows => rows.map(row => row.dataset.role)),
     [fixture.parent, fixture.child, fixture.sibling, fixture.solo].map(board => String(board.id)));
   assert.equal(await page.locator("#desktop-nav .rail-context").textContent(), "Parent title");

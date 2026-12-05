@@ -35,8 +35,9 @@ command printed by status from the project you want to review. For headless
 setup, service commands and manual provisioning, see the
 [quickstart guide](docs/quickstart.md).
 
-Decide folds boards with nothing open behind **Show N empty boards**, and
-**⋯ > Remove board** archives a board you no longer need. See
+Decide folds boards with nothing open behind a **Show empty boards** switch at
+the bottom of the rail, and **⋯ > Remove board** archives a board you no longer
+need. See
 [Decide](docs/decide.md) for the rail, archived boards and restoring them.
 
 Open the gear in Decide to manage [Settings](docs/settings.md). Under Kinds,

@@ -4,13 +4,25 @@ Decide is the review page. The rail on the left (the **Boards** drawer on a phon
 
 ## Empty boards
 
-A board with nothing open, counting deferred items as open, is folded away. The bottom of the rail shows **Show N empty boards**. Choose it to show those boards in their usual place, and **Hide empty boards** to fold them again. The choice is remembered in this browser for the whole installation. The board you have open always stays in the rail, and a parent board stays as a heading while any of its child boards is shown. Those headings are not counted in N. A board comes back as soon as something is posted to it.
+A board with nothing open, counting deferred items as open, is folded away. The bottom of the rail has a small **Show empty boards** switch with the number of folded boards beside it. Turn it on to show those boards in their usual place, and off to fold them again. The choice is remembered in this browser for the whole installation. The board you have open always stays in the rail, and a parent board stays as a heading while any of its child boards is shown. Those headings are not counted in N. A board comes back as soon as something is posted to it.
+
+## Board toolbar
+
+The row under a board's counts holds its kind tabs and, at the right end, the **⋯** (Board actions) menu. On a phone the **⋯** sits at the right end of the board name row instead.
+
+- **Show deferred (N)** appears only while the board has a deferred item, or while deferred items are shown so you can hide them again. The `D` shortcut does nothing on a board with none.
+- **Show history** is in the **⋯** menu, and changes to **Hide history** while history is open. It is offered once the board has finished items.
+- Use the arrow keys, Home and End to move through the menu. Escape, Tab or a click elsewhere closes it.
+
+## Narrow screens
+
+At 600 pixels wide and below, the header keeps the product name and the board pager. The queued and board totals, **Back to Argus** (when Decide is embedded in Argus), **Settings** and **Keyboard shortcuts** move into one **☰** Menu button at the right end. Wider windows show them in the header as before.
 
 ## Remove a board
 
-Open the board, choose **⋯** (Board actions) next to its name, then **Remove board**. Decide asks you to confirm. Removing archives the board: it leaves the rail, and its items, history, members and settings are kept. Agents can still read it, answer on it and acknowledge its notices.
+Open the board, choose **⋯** (Board actions) at the right end of the tab row, then **Remove board**. Decide asks you to confirm. Removing archives the board: it leaves the rail, and its items, history, members and settings are kept. Agents can still read it, answer on it and acknowledge its notices.
 
-Archived boards are listed under **Archived boards** at the bottom of the rail. Choose **Restore** to bring one back. Responses you queued on a board are set aside while it is archived and come back when you restore it. A review link to an archived board opens another board and points you at the Archived boards list. An agent brings a board back by posting to it or by calling the `board_unarchive` MCP tool. Agents and host integrations cannot archive boards.
+Archived boards are listed under **Archived boards** at the bottom of the rail, just above the empty-boards switch. Choose **Restore** to bring one back. Responses you queued on a board are set aside while it is archived and come back when you restore it. A review link to an archived board opens another board and points you at the Archived boards list. An agent brings a board back by posting to it or by calling the `board_unarchive` MCP tool. Agents and host integrations cannot archive boards.
 
 The demo board and **Getting started** can be removed like any other board. Getting started archives itself when you finish the walkthrough by closing its last card. Unfinished domain setup todos keep it in the rail.
 
