@@ -63,6 +63,8 @@
 .kind-guidance { min-height: 64px; resize: vertical; }
 .kinds-group .settings-input { border-color: var(--control-line); }
 .kind-actions .btn:disabled { opacity: .75; }
+/* A disabled Save drops its fill and bevel for a dashed outline and muted text, so it never reads as enabled. */
+.kind-actions .btn:not(.ghost):disabled { opacity: 1; background: transparent; border-style: dashed; border-color: var(--control-line); color: var(--muted); box-shadow: none; }
 /* Host-managed guidance reads as a quoted panel, not a form field: tinted fill, accent rule, no border or resize handle, full-contrast text. */
 .kinds-group .kind-guidance[readonly] { border: 0; border-left: 3px solid var(--accent); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--surface-2); color: var(--ink-2); resize: none; cursor: default; }
 .kind-row:has(.kind-guidance[readonly]) .kind-guidance-label::after { content: " \00b7  Read-only"; font-weight: 500; color: var(--muted); }
