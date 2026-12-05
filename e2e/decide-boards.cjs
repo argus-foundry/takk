@@ -83,7 +83,7 @@ async function desktop(browser) {
   assert.equal(await page.locator(`#decision-${fixture.main.id}`).getByRole("radio", { checked: true }).count(), 0);
 
   // Empty boards fold; the parent of a visible child stays as a heading.
-  assert.equal(await fold(nav).textContent(), "Show 2 empty boards");
+  assert.equal(await fold(nav).textContent(), "Show 1 empty board", "the Team heading is shown, so it is not counted");
   assert.equal(await fold(nav).getAttribute("aria-expanded"), "false");
   assert.equal(await row(nav, "Quiet board").count(), 0);
   assert.equal(await nav.locator(".rail-context .row-name").allTextContents().then(n => n.join()), "Team");
@@ -101,7 +101,7 @@ async function desktop(browser) {
   await page.locator(".lede h1", { hasText: "trial" }).waitFor();
   await respondAs(page, fixture.human, fixture.closing.id, fixture.notes, "dismiss");
   await eventually(async () => assert.equal(await row(nav, "Closing board").count(), 0), "closed board did not fold");
-  assert.equal(await fold(nav).textContent(), "Show 3 empty boards");
+  assert.equal(await fold(nav).textContent(), "Show 2 empty boards");
   assert.equal(await dots(nav).count(), 0);
   assert.match(await tally.textContent(), /^0 queued/);
 
@@ -119,7 +119,15 @@ async function desktop(browser) {
   await page.locator("#decision-" + fixture.main.id).waitFor();
   assert.equal(await fold(nav).textContent(), "Hide empty boards");
   await fold(nav).click();
-  assert.equal(await fold(nav).textContent(), "Show 3 empty boards");
+  assert.equal(await fold(nav).textContent(), "Show 2 empty boards");
+
+  // With the board menu open, one click on another board both closes it and switches.
+  await row(nav, "Parked board").click();
+  await page.getByRole("button", { name: "Board actions" }).click();
+  await page.getByRole("menuitem", { name: "Remove board" }).waitFor();
+  await mainRow.click();
+  await page.locator(".lede h1", { hasText: "trial" }).waitFor();
+  assert.equal(await page.getByRole("menuitem", { name: "Remove board" }).count(), 0);
 
   // Remove board asks first; cancel keeps it.
   await row(nav, "Parked board").click();
@@ -133,7 +141,7 @@ async function desktop(browser) {
   await eventually(async () => assert.equal(await row(nav, "Parked board").count(), 0), "archived board stayed in the rail");
   assert.notEqual(await page.locator(".lede h1").textContent(), "Parked board");
   assert.equal(await archived(nav).locator("summary").textContent(), "Archived boards (1)");
-  assert.equal(await fold(nav).textContent(), "Show 3 empty boards", "archived boards are not counted as empty");
+  assert.equal(await fold(nav).textContent(), "Show 2 empty boards", "archived boards are not counted as empty");
   await archived(nav).locator("summary").click();
   assert.equal(await archived(nav).locator("li .row-name").textContent(), "Parked board");
   await shot(page.locator("#rail"), "rail-archived-prism");
@@ -161,10 +169,29 @@ async function desktop(browser) {
     data: { kind: "fyi", subject: "Back on the rail" },
   });
   assert.equal(posted.status(), 201);
+  const back = await posted.json();
   await eventually(async () => {
     assert.equal(await row(nav, "Quiet board").locator(".seg.fyi").textContent(), "1");
     assert.equal(await archived(nav).count(), 0);
   }, "posting did not bring the board back");
+
+  // A response queued on a board is set aside while it is archived and returns with it.
+  await row(nav, "Quiet board").click();
+  await page.getByRole("tab", { name: /^FYIs,/ }).click();
+  await page.locator("#decision-" + back.id).getByRole("button", { name: "Dismiss", exact: true }).click();
+  assert.match(await tally.textContent(), /^1 queued/);
+  await page.locator("body:not([data-answering])").waitFor();
+  confirm = await removeBoard(page, "Quiet board");
+  await confirm.getByRole("button", { name: "Archive board" }).click();
+  await eventually(async () => assert.equal(await row(nav, "Quiet board").count(), 0), "quiet board stayed");
+  assert.match(await tally.textContent(), /^0 queued/);
+  assert.equal(await dots(nav).count(), 0);
+  if (!await archived(nav).evaluate(node => node.open)) await archived(nav).locator("summary").click();
+  await archived(nav).getByRole("button", { name: "Restore Quiet board" }).click();
+  await eventually(async () => assert.match(await tally.textContent(), /^1 queued/), "queued response lost on archive");
+  await page.reload();
+  await page.locator("#decision-" + fixture.main.id).waitFor();
+  assert.match(await tally.textContent(), /^1 queued/, "queued response survives a reload");
   await fold(nav).click();
   await context.close();
 }
@@ -180,7 +207,27 @@ async function selectedEmpty(browser) {
   await page.locator(".lede h1", { hasText: "Closing board" }).waitFor();
   const selected = row(nav, "Closing board");
   assert.equal(await selected.getAttribute("aria-current"), "true");
-  assert.equal(await fold(nav).textContent(), "Show 1 empty board");
+  assert.equal(await fold(nav).count(), 0, "the selected board is not counted as hidden");
+  await context.close();
+}
+
+async function archivedTarget(browser) {
+  // A link to an archived board says so and points at the archived list.
+  const admin = await browser.newContext();
+  const archivedResponse = await admin.request.post(`${fixture.origin}/api/v1/boards/${fixture.parked.id}/archive`, { headers: { Authorization: "Bearer " + fixture.admin } });
+  assert.equal(archivedResponse.status(), 200);
+  await admin.close();
+  const context = await browser.newContext({ viewport: desktopSize, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  page.on("pageerror", error => console.error(error));
+  page.setDefaultTimeout(8000);
+  await page.goto(fixture.archivedLaunch);
+  const nav = page.locator("#desktop-nav");
+  await page.locator("#status", { hasText: "Parked board is archived. Restore it from Archived boards to review it." }).waitFor();
+  assert.ok(await archived(nav).evaluate(node => node.open), "archived list opens");
+  assert.notEqual(await page.locator(".lede h1").textContent(), "Parked board");
+  await archived(nav).getByRole("button", { name: "Restore Parked board" }).click();
+  await eventually(async () => assert.ok(await row(nav, "Parked board").isVisible()), "restored from the link");
   await context.close();
 }
 
@@ -194,7 +241,7 @@ async function phone(browser) {
   const drawer = page.locator("#phone-nav");
   await page.locator("#drawer-trigger").tap();
   await fold(drawer).waitFor();
-  assert.equal(await fold(drawer).textContent(), "Show 2 empty boards");
+  assert.equal(await fold(drawer).textContent(), "Show 1 empty board");
   await fold(drawer).tap();
   assert.equal(await fold(drawer).textContent(), "Hide empty boards");
   assert.ok(await page.locator("#drawer").evaluate(node => node.open), "drawer stays open");
@@ -245,6 +292,7 @@ async function main() {
   try {
     await desktop(browser);
     await selectedEmpty(browser);
+    await archivedTarget(browser);
     await phone(browser);
     await themes(browser);
   } finally {

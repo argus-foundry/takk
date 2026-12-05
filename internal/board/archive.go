@@ -106,10 +106,16 @@ func (s *Service) setArchived(ctx context.Context, tx *sql.Tx, a access, id int6
 	if !archived {
 		at, operation = sql.NullString{}, "unarchived"
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE boards SET archived_at=? WHERE id=?`, at, id); err != nil {
+	// Only a change of state is recorded, so repeated posts to an archived board in one
+	// transaction write one unarchive event.
+	result, err := tx.ExecContext(ctx, `UPDATE boards SET archived_at=? WHERE id=? AND (archived_at IS NULL)=?`, at, id, archived)
+	if err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO board_events(board_id,operation,at,principal_id,reason) VALUES(?,?,?,?,?)`,
+	if changed, err := result.RowsAffected(); err != nil || changed == 0 {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO board_events(board_id,operation,at,principal_id,reason) VALUES(?,?,?,?,?)`,
 		id, operation, now.Format(time.RFC3339Nano), a.ID, reason)
 	return err
 }

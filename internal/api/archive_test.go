@@ -28,6 +28,13 @@ func TestArchiveRoutes(t *testing.T) {
 	browser := map[string]string{"Cookie": login.Result().Cookies()[0].String(), "Origin": origin}
 	f.call(t, "POST", path+"/archive", http.StatusForbidden, nil, browser)
 	browser["X-CSRF-Token"] = session.CSRF
+	// The session's ticket names only b, so another board the human belongs to is out of reach.
+	other := decode[board.Board](t, f.call(t, "POST", "/api/v1/boards", http.StatusCreated, map[string]any{"name": "Other", "external_key": "other"}, admin).Body)
+	f.call(t, "PUT", fmt.Sprintf("/api/v1/boards/%d/members/human", other.ID), 204, map[string]any{"allowed": true}, admin)
+	f.service.AllowArchivingHostBoards(true)
+	must(f.service.ArchiveBoard(ctx, board.Bearer(f.admin), other.ID))
+	f.service.AllowArchivingHostBoards(false)
+	f.call(t, "POST", fmt.Sprintf("/api/v1/boards/%d/unarchive", other.ID), http.StatusForbidden, nil, browser)
 	archived := decode[board.Board](t, f.call(t, "POST", path+"/archive", 200, nil, browser).Body)
 	if !archived.Archived || archived.ArchivedAt == nil {
 		t.Fatalf("archive = %+v", archived)
@@ -35,7 +42,7 @@ func TestArchiveRoutes(t *testing.T) {
 
 	// Discovery still lists it, marked, so an agent can restore it.
 	list := decode[struct{ Boards []board.Board }](t, f.call(t, "GET", "/api/v1/boards", 200, nil, agent).Body)
-	if len(list.Boards) != 1 || !list.Boards[0].Archived {
+	if len(list.Boards) != 1 || list.Boards[0].ID != b.ID || !list.Boards[0].Archived {
 		t.Fatalf("agent list = %+v", list.Boards)
 	}
 	restored := decode[board.Board](t, f.call(t, "POST", path+"/unarchive", 200, nil, agent).Body)

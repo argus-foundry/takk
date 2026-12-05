@@ -89,7 +89,7 @@ The page SHALL show current counts and distinguish open, deferred and historical
 
 The page SHALL present a desktop board rail and one selected board, and expose the same authorized board navigation in a phone drawer. The rail SHALL show aligned, accessible decision, FYI, action and todo counts and board-local attention indicators. Boards with unresolved items, including deferred items, and the selected board SHALL be visible. When supplied, generic parent and sort metadata SHALL preserve the source rail order and nesting, with empty ancestors appearing as headings. The page SHALL honor an authorized board and item focus, default to the first board with non-deferred open items, then fall back to one with deferred items. A focused item SHALL open its tab and receive a visible focus cue. Empty boards SHALL have an empty state. A separate whole-page empty state SHALL be shown when there is no board to select. Preset tabs SHALL remain available at zero counts. When custom items exist, their controls SHALL remain reachable. Switching boards or tabs SHALL preserve drafts and queue state. Decisions SHALL appear in ID order, with blocking actions ahead of other actions.
 
-An empty board is a board that is not archived and has no open items, counting deferred items as open. Empty boards other than the selected board SHALL be hidden by default. When any are hidden, the bottom of the rail and of the phone drawer SHALL show a "Show N empty boards" control that reveals them in place in their normal order and nesting, and then offers to hide them again. The expanded or collapsed state SHALL be remembered for the browser across boards and reloads, and the page SHALL default to collapsed when storage is unavailable. An ancestor heading SHALL stay visible when any descendant is visible. A board SHALL stop counting as empty, and reappear, as soon as it has an open item.
+An empty board is a board that is not archived and has no open items, counting deferred items as open. Empty boards other than the selected board SHALL be hidden by default. When any are hidden, the bottom of the rail and of the phone drawer SHALL show a "Show N empty boards" control that reveals them in place in their normal order and nesting, and then offers to hide them again. The expanded or collapsed state SHALL be remembered for the browser across boards and reloads, and the page SHALL default to collapsed when storage is unavailable. An ancestor heading SHALL stay visible when any descendant is visible, and N SHALL count only boards that are actually hidden, not empty ancestors shown as headings. A board SHALL stop counting as empty, and reappear, as soon as it has an open item.
 
 #### Scenario: Selected board becomes empty
 
@@ -291,7 +291,7 @@ Decide SHALL omit boards that become hidden from the rail and its nested totals 
 
 ### Requirement: Remove and restore boards in Decide
 
-A reviewer who can respond SHALL be able to remove the selected board from a "Board actions" menu beside the board heading. Remove board SHALL ask for inline confirmation that reads "Archive <name>? It leaves the rail. Its items and history are kept, and an agent posting to it brings it back." Confirming SHALL archive the board. Archived boards SHALL leave the rail, SHALL NOT count as empty, and SHALL be listed under an "Archived boards" disclosure at the bottom of the rail and the phone drawer, each with a Restore control that unarchives it. After archiving the selected board, Decide SHALL select another board. Remove board SHALL NOT be offered for a board with an external key unless the human session reports that host boards may be archived.
+A reviewer who can respond SHALL be able to remove the selected board from a "Board actions" menu beside the board heading. Remove board SHALL ask for inline confirmation that reads "Archive <name>? It leaves the rail. Its items and history are kept, and an agent posting to it brings it back." Confirming SHALL archive the board. Archived boards SHALL leave the rail, SHALL NOT count as empty, and SHALL be listed under an "Archived boards" disclosure at the bottom of the rail and the phone drawer, each with a Restore control that unarchives it. After archiving the selected board, Decide SHALL select another board. Remove board SHALL NOT be offered for a board with an external key unless the human session reports that host boards may be archived. Responses queued on an archived board SHALL be set aside, not counted or sent, and SHALL return when the board is restored. A review link that targets an archived board SHALL open another board, open the Archived boards list and say that the board is archived. Any reviewer who can read a board MAY restore it.
 
 #### Scenario: Remove then restore a board
 
@@ -308,6 +308,17 @@ A reviewer who can respond SHALL be able to remove the selected board from a "Bo
 
 - **WHEN** the selected board has an external key and the host did not allow archiving host boards
 - **THEN** Board actions does not offer Remove board
+
+#### Scenario: Queued responses survive archiving
+
+- **WHEN** the reviewer queues a response on a board and then archives it
+- **THEN** the queued count drops and the board shows no dot
+- **AND** restoring the board brings the queued response back
+
+#### Scenario: Link to an archived board
+
+- **WHEN** a review link names an archived board
+- **THEN** Decide opens another board, opens Archived boards and says the board is archived and can be restored there
 
 ### Requirement: Honest rail attention dot
 

@@ -56,7 +56,8 @@
   const boardScroller=()=>phoneLayout.matches?$('board-scroll'):document.scrollingElement;
   const fmt=(tag,cls,text,localPaths)=>{const n=el(tag,cls);L.inline(n,String(text||''),document,localPaths);return n;};
   const pathText=(tag,text)=>{const n=el(tag);if(globalThis.BoardLocalPaths)globalThis.BoardLocalPaths.append(n,text);else n.textContent=text||'';return n;};
-  const isQueued=r=>!!r.draft.sent||!r.closed&&!r.recovery&&!!(r.draft.choice||r.draft.action);
+  // Drafts on an archived board are set aside, not sent, until the board returns.
+  const isQueued=r=>!r.archived&&(!!r.draft.sent||!r.closed&&!r.recovery&&!!(r.draft.choice||r.draft.action));
   const queued=()=>Object.values(records).filter(isQueued);
   const deferredCount=()=>Object.values(records).filter(r=>r.role===selected&&!r.closed&&!r.unavailable&&r.item.deferred_at).length;
   const attention=r=>!r.item.deferred_at&&!r.recovery&&!r.closed&&!r.unavailable&&(r.changed||r.attention);
@@ -228,7 +229,7 @@
   $('sheet-close').onclick=closeSheet;sheet.addEventListener('cancel',e=>{e.preventDefault();closeSheet();});
   sheet.addEventListener('keydown',e=>{if(e.key!=='Tab')return;const nodes=[...sheet.querySelectorAll('a[href],button,textarea,[tabindex="0"]')].filter(n=>!n.disabled),first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape')toolbar.hidden=true;});
-  document.addEventListener('pointerdown',e=>{if(boardMenu&&!e.target.closest?.('.board-actions')){boardMenu=false;render();}});
+  document.addEventListener('click',e=>{if(boardMenu&&!e.target.closest?.('.board-actions')){boardMenu=false;render();}});
   const storedKey=()=>`review.port.drafts.${principal}`;
   function persist(){
     if(!principal)return;
@@ -328,7 +329,15 @@
   const firstBoard=()=>rows.find(row=>total(row)>0)||rows.find(row=>row.deferred>0)||rows.find(row=>row.tasks>0)||rows.find(row=>row.mode==='onboarding');
   const hasWork=row=>total(row)>0||row.deferred>0||row.tasks>0;
   const selectableRows=()=>rows.filter(row=>row.board_id===selected||hasWork(row));
-  const emptyRows=()=>rows.filter(row=>row.board_id!==selected&&!hasWork(row));
+  // Ancestors of shown boards are already in the rail as headings, so they are not hidden.
+  function shownAncestors(){
+    const ancestors=new Set();
+    for(const row of selectableRows()){
+      for(let parent=rowFor(row.parent_board_id);parent&&!ancestors.has(parent.board_id);parent=rowFor(parent.parent_board_id))ancestors.add(parent.board_id);
+    }
+    return ancestors;
+  }
+  const emptyRows=()=>{const ancestors=shownAncestors();return rows.filter(row=>row.board_id!==selected&&!hasWork(row)&&!ancestors.has(row.board_id));};
   const railRows=()=>showEmpty?rows:selectableRows();
   // Retry and attention states stay expanded even when they carry a draft.
   const foldable=r=>!r.recovery&&!r.closed&&!r.unavailable&&!r.draft.sent&&!r.changed&&!attention(r)&&ready(r);
@@ -436,14 +445,14 @@
     for(const row of archivedRows){
       const item=el('li');item.dataset.role=row.board_id;
       const restore=button('Restore',()=>restoreBoard(row.board_id),'btn ghost rail-restore');
-      restore.setAttribute('aria-label',`Restore ${row.name}`);restore.disabled=busy||!session?.can_respond;
+      restore.setAttribute('aria-label',`Restore ${row.name}`);restore.disabled=busy||expired;
       item.append(el('span','row-name',row.name),restore);list.append(item);
     }
     details.append(list);nav.append(details);
   }
   const canArchive=row=>!!row&&!!session?.can_respond&&(!row.external_key||!!session.archive_host_boards);
   async function setArchived(role,archived){
-    if(busy||expired||!session?.can_respond)return false;
+    if(busy||expired||archived&&!session?.can_respond)return false;
     busy=true;generation++;boardActionError='';render();
     try{
       await api(base(role)+(archived?'/archive':'/unarchive'),'POST');
@@ -1072,9 +1081,11 @@
     archivedRows=next.archived||[];
     taskBoards.clear();
     for(const board of next.boards)taskBoards.set(board.role,board.items.filter(item=>item.kind===T.taskKind&&!item.terminal));
-    const changed=new Set();
+    const changed=new Set(),archivedIds=new Set(archivedRows.map(row=>row.board_id));
     const latest=new Map(next.boards.flatMap(b=>L.order(b.items.filter(item=>!item.terminal&&item.kind!==T.taskKind)).map(item=>[key(b.role,item.id),{role:b.role,item}])));
     for(const [k,r] of Object.entries(records)){
+      if(archivedIds.has(r.role)){r.archived=true;continue;}
+      if(r.archived){delete r.archived;changed.add(k);}
       if(r.status?.startsWith('Item changed.')){r.attention=true;r.status='Item changed. Review this version and choose your response again.';}
       if(r.status==='invalid'){r.attention=true;r.status='Could not save this response. Check it and try again.';}
       const unavailable=!rowFor(r.role)||next.unavailable.includes(r.role);
@@ -1653,6 +1664,7 @@
         try{focusItem=await api('/items/'+focus,'GET',undefined,AbortSignal.timeout(8000));}
         catch(e){if(![403,404].includes(e.status))throw e;}
       }
+      const archivedTarget=(next.archived||[]).find(row=>row.board_id===(focusItem?.board_id||requestedBoard));
       if(focusItem&&!next.rows.some(row=>row.board_id===focusItem.board_id))focusItem=null;
       const explicit=focusItem?.board_id||requestedBoard;
       if(next.rows.some(row=>row.board_id===explicit))selectBoard(explicit);
@@ -1670,7 +1682,9 @@
           if(focusItem.deferred_at)showDeferred=true;
           if(!focusItem.terminal)kbKey=key(selected,focus);
         }
+        if(archivedTarget)archivedOpen=true;
         render();
+        if(archivedTarget)message(`${archivedTarget.name} is archived. Restore it from Archived boards to review it.`);
         if(focusItem&&revealFocus(focus))focusHistory=0;
       }else if(wasExpired)render();
       else if(changed)preserveView(()=>render(changed));

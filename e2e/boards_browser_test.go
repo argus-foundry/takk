@@ -53,7 +53,7 @@ func TestDecideBoardRailInChromium(t *testing.T) {
 		return f.origin + "/decide#" + fragment.Encode()
 	}
 	runBrowser(t, f, "decide-boards.cjs", args{
-		"desktopLaunch": launch(0), "selectedLaunch": launch(quiet.ID), "phoneLaunch": launch(0), "themeLaunch": launch(0),
+		"desktopLaunch": launch(0), "selectedLaunch": launch(quiet.ID), "archivedLaunch": launch(parked.ID), "phoneLaunch": launch(0), "themeLaunch": launch(0),
 		"origin": f.origin, "agent": f.agent, "admin": f.admin, "human": f.human, "mainBoard": f.boardID, "main": main,
 		"quiet": quiet, "closing": closing, "notes": notes, "parked": parked, "parent": parent, "child": child, "hosted": hosted,
 	})
