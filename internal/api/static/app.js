@@ -52,6 +52,7 @@
   const button=(text,fn,cls='btn')=>{const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;};
   const phoneLayout=matchMedia('(max-width: 850px)');
   const compactQueue=matchMedia('(max-width: 600px)');
+  const narrowHeader=matchMedia('(max-width: 600px)');
   const queueMore=$('queue-more'),queueSheet=$('queue-sheet'),queueDeferred=$('queue-deferred');
   const boardScroller=()=>phoneLayout.matches?$('board-scroll'):document.scrollingElement;
   const fmt=(tag,cls,text,localPaths)=>{const n=el(tag,cls);L.inline(n,String(text||''),document,localPaths);return n;};
@@ -428,16 +429,23 @@
   }
   function railFooter(nav){
     const hidden=emptyRows().length;
+    const foot=el('div','rail-footer');
+    if(archivedRows.length)foot.append(archivedList());
     if(hidden){
-      const fold=button(showEmpty?'Hide empty boards':`Show ${hidden} empty ${hidden===1?'board':'boards'}`,()=>{
+      const fold=button('',()=>{
         showEmpty=!showEmpty;storage.save(showEmptyKey,showEmpty);render();
         nav.querySelector('.rail-fold')?.focus();
       },'rail-fold');
-      fold.setAttribute('aria-expanded',String(showEmpty));
+      const track=el('span','switch-track');track.setAttribute('aria-hidden','true');track.append(el('span','switch-thumb'));
+      fold.append(el('span','fold-label','Show empty boards'),el('span','fold-count',String(hidden)),track);
+      fold.setAttribute('role','switch');fold.setAttribute('aria-checked',String(showEmpty));
+      fold.setAttribute('aria-label',`Show empty boards, ${hidden}`);
       fold.dataset.tip=showEmpty?'Fold boards with nothing open':'Boards with nothing open or deferred';
-      nav.append(fold);
+      foot.append(fold);
     }
-    if(!archivedRows.length)return;
+    if(foot.children.length)nav.append(foot);
+  }
+  function archivedList(){
     const details=el('details','rail-archived');details.open=archivedOpen;
     details.addEventListener('toggle',()=>{archivedOpen=details.open;});
     details.append(el('summary','',`Archived boards (${archivedRows.length})`));
@@ -448,7 +456,7 @@
       restore.setAttribute('aria-label',`Restore ${row.name}`);restore.disabled=busy||expired;
       item.append(el('span','row-name',row.name),restore);list.append(item);
     }
-    details.append(list);nav.append(details);
+    details.append(list);return details;
   }
   const canArchive=row=>!!row&&!!session?.can_respond&&(!row.external_key||!!session.archive_host_boards);
   async function setArchived(role,archived){
@@ -482,20 +490,6 @@
   const archivedName=role=>archivedRows.find(row=>row.board_id===role)?.name||boardName(rowFor(role))||'Board';
   function boardHeading(lede,row){
     const head=el('div','board-title');head.append(el('h1','',boardName(row)));
-    if(canArchive(row)){
-      const wrap=el('div','board-actions');
-      const trigger=button('⋯',()=>{boardMenu=!boardMenu;confirmArchive=0;render();if(boardMenu)document.querySelector('.board-menu [role=menuitem]')?.focus();},'btn icon-btn board-actions-trigger');
-      trigger.setAttribute('aria-label','Board actions');trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded',String(boardMenu));trigger.dataset.tip='Board actions';
-      wrap.append(trigger);
-      if(boardMenu){
-        const menu=el('div','board-menu');menu.setAttribute('role','menu');menu.setAttribute('aria-label','Board actions');
-        const remove=button('Remove board',()=>{boardMenu=false;confirmArchive=row.board_id;render();document.querySelector('.archive-confirm .btn.primary')?.focus();},'board-menu-item');
-        remove.setAttribute('role','menuitem');
-        menu.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();boardMenu=false;render();document.querySelector('.board-actions-trigger')?.focus();}});
-        menu.append(remove);wrap.append(menu);
-      }
-      head.append(wrap);
-    }
     lede.append(head);
     if(confirmArchive===row.board_id&&canArchive(row)){
       const confirm=el('div','archive-confirm');confirm.setAttribute('role','group');confirm.setAttribute('aria-label','Remove board');
@@ -506,6 +500,40 @@
       const buttons=el('div','archive-confirm-buttons');buttons.append(yes,no);
       confirm.append(text,buttons);lede.append(confirm);
     }
+  }
+  // On a phone the toolbar has no room beside the tabs, so the menu rides at the end of the title row instead.
+  function placeBoardMenu(main,bar,menu){
+    if(!menu)return;
+    const title=narrowHeader.matches&&main.querySelector('.board-title');
+    (title||bar).append(menu);
+  }
+  // The ⋯ menu sits at the end of the toolbar. It holds History and Remove board, and is only drawn when it has an item.
+  function boardMenuControl(row,{history=false}={}){
+    const items=[];
+    if(history)items.push({label:showHistory?'Hide history':'Show history',run(){showHistory=!showHistory;historyRequest=null;}});
+    if(canArchive(row))items.push({label:'Remove board',run(){confirmArchive=row.board_id;}});
+    if(!items.length)return null;
+    const wrap=el('div','board-actions');
+    const close=()=>{boardMenu=false;};
+    const trigger=button('⋯',()=>{boardMenu=!boardMenu;confirmArchive=0;render();if(boardMenu)document.querySelector('.board-menu [role=menuitem]')?.focus();},'btn ghost icon-btn board-actions-trigger');
+    trigger.setAttribute('aria-label','Board actions');trigger.setAttribute('aria-haspopup','menu');trigger.setAttribute('aria-expanded',String(boardMenu));trigger.dataset.tip='Board actions';
+    wrap.append(trigger);
+    if(boardMenu){
+      const menu=el('div','board-menu');menu.setAttribute('role','menu');menu.setAttribute('aria-label','Board actions');
+      for(const item of items){
+        const entry=button(item.label,()=>{close();item.run();render();(confirmArchive?document.querySelector('.archive-confirm .btn.primary'):document.querySelector('.board-actions-trigger'))?.focus();},'board-menu-item');
+        entry.setAttribute('role','menuitem');entry.tabIndex=-1;menu.append(entry);
+      }
+      menu.addEventListener('keydown',e=>{
+        const nodes=[...menu.querySelectorAll('[role=menuitem]')],at=nodes.indexOf(document.activeElement);
+        if(e.key==='Escape'){e.stopPropagation();close();render();document.querySelector('.board-actions-trigger')?.focus();}
+        else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();nodes[(at+(e.key==='ArrowDown'?1:nodes.length-1))%nodes.length].focus();}
+        else if(e.key==='Home'||e.key==='End'){e.preventDefault();nodes[e.key==='Home'?0:nodes.length-1].focus();}
+        else if(e.key==='Tab'){close();render();document.querySelector('.board-actions-trigger')?.focus();}
+      });
+      wrap.append(menu);
+    }
+    return wrap;
   }
   function selectBoard(role){
     if(role!==selected){
@@ -646,6 +674,7 @@
       render();$('show-finished')?.focus({preventScroll:true});
     });
     toggle.id='show-finished';toggle.setAttribute('aria-pressed',String(showFinished));bar.append(toggle);
+    placeBoardMenu(main,bar,boardMenuControl(rowFor(selected)));
     main.append(bar);
     const items=taskBoards.get(selected)||[],list=el('div','task-list');
     renderSubmitNotice(main,items.length>0);
@@ -976,13 +1005,12 @@
     paintArrival(activeCard());
   }
   function renderResponses(main,row,bar,visible){
-    const parked=deferredCount();const visibility=button(`${showDeferred?'Hide':'Show'} deferred (${parked})`,toggleDeferred,'btn ghost');visibility.setAttribute('aria-pressed',String(showDeferred));visibility.dataset.tip='Deferred items are parked, not answered';visibility.dataset.keys='D';visibility.dataset.act='deferred';bar.append(visibility);
+    const parked=deferredCount();
+    // Show deferred appears only when something is parked, or while parked items are shown so they can be hidden again.
+    if(parked||showDeferred){const visibility=button(`${showDeferred?'Hide':'Show'} deferred (${parked})`,toggleDeferred,'btn ghost');visibility.setAttribute('aria-pressed',String(showDeferred));visibility.dataset.tip='Deferred items are parked, not answered';visibility.dataset.keys='D';visibility.dataset.act='deferred';bar.append(visibility);}
     const recommendations=visible.filter(r=>!r.item.setup&&!r.closed&&!r.changed&&!r.draft.choice&&r.item.structured?.recommended&&!r.draft.sent);
     if(tab==='decision'&&session?.can_respond&&recommendations.length){const b=button('Take the recommendations',()=>{clearNotice();for(const r of recommendations){r.draft.choice=r.item.structured.recommended;forgetEdit(r);}persist();render();});b.disabled=busy;b.dataset.tip='Queue the agent’s recommended option on every unanswered decision here';b.dataset.keys='⇧ R';b.dataset.act='take-all';bar.append(b);}
-    if(row.closed||showHistory){
-      const history=button(showHistory?'Hide history':'Show history',()=>{showHistory=!showHistory;historyRequest=null;render();},'btn ghost');
-      history.setAttribute('aria-pressed',String(showHistory));bar.append(history);
-    }
+    placeBoardMenu(main,bar,boardMenuControl(row,{history:!!(row.closed||showHistory)}));
     main.append(bar);
     if(showHistory){
       showBoardHistory(main,false);
@@ -1580,8 +1608,42 @@
   }
   document.addEventListener('click',trackCard);
   document.addEventListener('focusin',trackCard);
+  // Narrow header: the totals, return link, settings and shortcuts fold into one menu button. The board pager stays.
+  const headerBtn=$('header-menu-btn'),headerMenu=$('header-menu'),headerTools=document.querySelector('.bar-tools');
+  function closeHeaderMenu(refocus){
+    if(headerMenu.hidden)return;
+    headerMenu.hidden=true;headerBtn.setAttribute('aria-expanded','false');
+    if(refocus)headerBtn.focus({preventScroll:true});
+  }
+  function layoutHeader(){
+    const narrow=narrowHeader.matches,parts=[$('tally'),$('return-link'),$('settings-link'),$('help-open')].filter(Boolean);
+    headerBtn.hidden=!narrow;
+    if(narrow){headerMenu.append(...parts);}
+    else{
+      closeHeaderMenu(false);
+      document.querySelector('.brand').after($('tally'));
+      headerTools.prepend(...parts.slice(1));
+    }
+  }
+  headerBtn.onclick=()=>{
+    if(!headerMenu.hidden){closeHeaderMenu(true);return;}
+    headerMenu.style.top=`${Math.round(headerBtn.getBoundingClientRect().bottom+6)}px`;
+    headerMenu.hidden=false;headerBtn.setAttribute('aria-expanded','true');
+    (headerMenu.querySelector('a[href],button:not(:disabled)'))?.focus();
+  };
+  headerMenu.addEventListener('click',e=>{if(e.target.closest('a[href],button'))closeHeaderMenu(false);});
+  headerMenu.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.stopPropagation();closeHeaderMenu(true);}
+    else if(e.key==='Tab'){
+      const nodes=[...headerMenu.querySelectorAll('a[href],button:not(:disabled)')].filter(n=>!n.closest('[hidden]')),at=nodes.indexOf(document.activeElement);
+      if(e.shiftKey?at<=0:at===nodes.length-1){e.preventDefault();closeHeaderMenu(true);}
+    }
+  });
+  document.addEventListener('click',e=>{if(!headerMenu.hidden&&!e.target.closest('#header-menu,#header-menu-btn'))closeHeaderMenu(false);});
+  narrowHeader.addEventListener('change',()=>{layoutHeader();boardMenu=false;if(!finished&&!expired)render();});layoutHeader();
   const help=$('shortcuts');
   $('help-open').onclick=()=>help.showModal();$('shortcuts-close').onclick=()=>help.close();
+  help.addEventListener('close',()=>{if(narrowHeader.matches&&!headerBtn.hidden)headerBtn.focus({preventScroll:true});});
   help.addEventListener('click',e=>{if(e.target===help)help.close();});
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||finished)return;

@@ -8,7 +8,9 @@ const desktopSize = { width: 1280, height: 900 };
 const phoneSize = { width: 390, height: 844 };
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const row = (nav, name) => nav.getByRole("button", { name: new RegExp("^" + escape(name) + ",") });
-const fold = nav => nav.locator(".rail-fold");
+const fold = nav => nav.getByRole("switch", { name: /^Show empty boards/ });
+// "off 2" or "on 2": whether empty boards are shown, and how many boards the switch covers.
+const foldState = async nav => (await fold(nav).getAttribute("aria-checked") === "true" ? "on " : "off ") + await fold(nav).locator(".fold-count").textContent();
 const dots = nav => nav.locator(".queued-dot:not(.off)");
 const archived = nav => nav.locator(".rail-archived");
 
@@ -83,8 +85,8 @@ async function desktop(browser) {
   assert.equal(await page.locator(`#decision-${fixture.main.id}`).getByRole("radio", { checked: true }).count(), 0);
 
   // Empty boards fold; the parent of a visible child stays as a heading.
-  assert.equal(await fold(nav).textContent(), "Show 1 empty board", "the Team heading is shown, so it is not counted");
-  assert.equal(await fold(nav).getAttribute("aria-expanded"), "false");
+  assert.equal(await foldState(nav), "off 1", "the Team heading is shown, so it is not counted");
+  assert.equal(await fold(nav).getAttribute("aria-checked"), "false");
   assert.equal(await row(nav, "Quiet board").count(), 0);
   assert.equal(await nav.locator(".rail-context .row-name").allTextContents().then(n => n.join()), "Team");
   assert.ok(await row(nav, "Parked board").isVisible(), "a board with only deferred items counts as open");
@@ -101,14 +103,14 @@ async function desktop(browser) {
   await page.locator(".lede h1", { hasText: "trial" }).waitFor();
   await respondAs(page, fixture.human, fixture.closing.id, fixture.notes, "dismiss");
   await eventually(async () => assert.equal(await row(nav, "Closing board").count(), 0), "closed board did not fold");
-  assert.equal(await fold(nav).textContent(), "Show 2 empty boards");
+  assert.equal(await foldState(nav), "off 2");
   assert.equal(await dots(nav).count(), 0);
   assert.match(await tally.textContent(), /^0 queued/);
 
   // Expanding shows them in place, in order, and survives a reload.
   await fold(nav).click();
-  assert.equal(await fold(nav).textContent(), "Hide empty boards");
-  assert.equal(await fold(nav).getAttribute("aria-expanded"), "true");
+  assert.equal((await foldState(nav)).split(" ")[0], "on");
+  assert.equal(await fold(nav).getAttribute("aria-checked"), "true");
   const names = await railNames(nav);
   for (const [before, after] of [["Quiet board", "Closing board"], ["Closing board", "Parked board"], ["Team", "Team child"], ["Team child", "Hosted"]]) {
     assert.ok(names.indexOf(before) >= 0 && names.indexOf(before) < names.indexOf(after), `${before} before ${after} in ${names}`);
@@ -117,9 +119,9 @@ async function desktop(browser) {
   await shot(page.locator("#rail"), "rail-expanded-prism");
   await page.reload();
   await page.locator("#decision-" + fixture.main.id).waitFor();
-  assert.equal(await fold(nav).textContent(), "Hide empty boards");
+  assert.equal((await foldState(nav)).split(" ")[0], "on");
   await fold(nav).click();
-  assert.equal(await fold(nav).textContent(), "Show 2 empty boards");
+  assert.equal(await foldState(nav), "off 2");
 
   // With the board menu open, one click on another board both closes it and switches.
   await row(nav, "Parked board").click();
@@ -141,7 +143,7 @@ async function desktop(browser) {
   await eventually(async () => assert.equal(await row(nav, "Parked board").count(), 0), "archived board stayed in the rail");
   assert.notEqual(await page.locator(".lede h1").textContent(), "Parked board");
   assert.equal(await archived(nav).locator("summary").textContent(), "Archived boards (1)");
-  assert.equal(await fold(nav).textContent(), "Show 2 empty boards", "archived boards are not counted as empty");
+  assert.equal(await foldState(nav), "off 2", "archived boards are not counted as empty");
   await archived(nav).locator("summary").click();
   assert.equal(await archived(nav).locator("li .row-name").textContent(), "Parked board");
   await shot(page.locator("#rail"), "rail-archived-prism");
@@ -241,9 +243,9 @@ async function phone(browser) {
   const drawer = page.locator("#phone-nav");
   await page.locator("#drawer-trigger").tap();
   await fold(drawer).waitFor();
-  assert.equal(await fold(drawer).textContent(), "Show 1 empty board");
+  assert.equal(await foldState(drawer), "off 1");
   await fold(drawer).tap();
-  assert.equal(await fold(drawer).textContent(), "Hide empty boards");
+  assert.equal((await foldState(drawer)).split(" ")[0], "on");
   assert.ok(await page.locator("#drawer").evaluate(node => node.open), "drawer stays open");
   assert.ok(await row(drawer, "Closing board").isVisible());
   await row(drawer, "Parked board").tap();

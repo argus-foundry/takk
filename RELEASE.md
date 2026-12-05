@@ -99,6 +99,13 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.13.1
+
+- Decide layout polish. The rail's empty-boards control is now a small **Show empty boards** switch at the bottom of the rail and phone drawer (with the count of folded boards), not a row that looks like a board. **Archived boards** sits just above it.
+- The **⋯** board menu moved from beside the board name to the right end of the tab row (on a phone, the right end of the name row) and now also holds **Show history** / **Hide history**. The separate history button is gone. **Show deferred (N)** only appears when the board has a deferred item, or while deferred items are shown.
+- At 600 pixels and narrower, the header collapses the totals, **Back to Argus**, **Settings** and **Keyboard shortcuts** into one **☰** Menu button and keeps the board pager. Wider windows are unchanged. See [Decide](docs/decide.md).
+- No API, storage or host change. The Claude Code plugin is unchanged.
+
 ### v0.13.0
 
 - Decide folds boards with nothing open (deferred items count as open) behind a **Show N empty boards** control at the bottom of the rail and the phone drawer. The control expands them in place and is remembered per browser. The selected board, and the parent heading of any visible board, always stay. See [Decide](docs/decide.md).

@@ -293,6 +293,8 @@ async function verify(browser, fixture, phone, screenshots) {
   page.setDefaultTimeout(8000);
   await page.goto(fixture.launch);
   await page.getByRole('heading', { name: 'Set up your preferences now?' }).waitFor();
+  // On a phone Settings is inside the header menu.
+  if (phone) await page.getByRole('button', { name: 'Menu', exact: true }).tap();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   assert.equal(new URL(page.url()).pathname, '/settings');
   const mode = page.getByLabel('Default board mode');
