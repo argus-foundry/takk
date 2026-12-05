@@ -96,7 +96,7 @@ configuration (`takk mcp` over stdio), the `board-usage`, `board-turn-check` and
 skills, and a board mod. The mod shows a band above the prompt with open and
 answered counts with a clickable **view board**, offers `/takk`, and wakes an
 idle session when you answer. `/takk` (and its alias `/takk open`) and
-**view board** open Decide in your browser with a fresh one-use link. Use
+**view board** open Decide with a fresh one-use link: in the Claude desktop app, in its built-in browser pane; everywhere else, in your browser. Use
 `/takk status`, `/takk deferred` and `/takk history` to open a read-only item
 snapshot. **view board** is hidden while the board is unreachable. Human
 responses use the scoped Decide review link.

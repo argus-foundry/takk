@@ -78,7 +78,7 @@ The service SHALL persist wake claims scoped to the notice recipient and board. 
 #### Scenario: The human runs the open command
 
 - **WHEN** the human runs `/takk`, `/takk open` or presses the band's view-board action
-- **THEN** the mod runs the CLI's open command, reports only whether Decide opened, and never mints, shows or stores the review link.
+- **THEN** the mod opens Decide through the CLI or, in the desktop app, its browser pane, reports only whether Decide opened, and never shows or logs the review link.
 
 #### Scenario: The board is unreachable or the plugin is disabled
 
@@ -93,4 +93,23 @@ The board skill SHALL teach on-demand and turn-end checking and acknowledgment t
 
 - **WHEN** The session is inactive when the human responds
 - **THEN** The next MCP pull returns the answer with its stable notice ID
+
+### Requirement: Open Decide in the desktop browser pane
+
+When the session draws on the Claude desktop app and its built-in browser MCP server is connected, the open action (bare `/takk`, `/takk open` and the band's view-board action) SHALL obtain a one-use review link from the CLI without opening a browser and SHALL open it in the browser pane through the server's `preview_start` tool. The mod SHALL hold the link only in memory and SHALL NOT place it in the band, a toast, a command reply, the transcript or a log. If any step fails, including a missing desktop surface, an unavailable browser server, a refused or failed call or a CLI failure, the mod SHALL fall back to the CLI's own open path. Terminal-only sessions SHALL use the CLI open path unchanged.
+
+#### Scenario: Open in the desktop app
+
+- **WHEN** the human runs `/takk` in a desktop session whose browser server is connected
+- **THEN** the mod calls `preview_start` with the review link from the CLI and replies that Decide opened in the browser pane, without the link
+
+#### Scenario: The browser pane cannot be used
+
+- **WHEN** the browser server is missing, refuses the call or returns an error
+- **THEN** the mod runs the CLI open path and reports its outcome without the link
+
+#### Scenario: Terminal session
+
+- **WHEN** the session has only the terminal surface
+- **THEN** the mod runs the CLI open path and never calls the browser server
 
