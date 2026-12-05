@@ -7,8 +7,14 @@ export const WAKE_HINT =
 
 export const POLL_MS = 5_000
 export const MAX_BACKOFF_MS = 60_000
-/** Failed checks before the first answer that it takes to call the board offline: one retry, so a slow first start does not flash it. */
-export const CONNECT_ATTEMPTS = 2
+/** Until the first answer the board is retried this often, not on the exponential backoff, so a slow start is noticed within a second of the board being ready. */
+export const STARTUP_RETRY_MS = 1_000
+/** Fast startup retries before the exponential backoff takes over. */
+export const STARTUP_ATTEMPTS = 30
+/** How long failed checks before the first answer still read as "connecting" rather than offline. */
+export const CONNECT_GRACE_MS = 10_000
+/** What the first answer cost, for a log line that says where startup time went. */
+export type Connected = { afterMs: number; checks: number; lastFailure: string | undefined }
 export type Notice = { id: number; claimed?: boolean }
 export type Counts = { open: number }
 export type Poll = { counts: Counts; notices: Notice[]; wake?: boolean }
@@ -28,6 +34,8 @@ export interface WakeEnv {
   /** Reserve a wake without acknowledging the notice. */
   claim(ids: number[]): Promise<boolean>
   release(ids: number[]): Promise<void>
+  /** Called once, on the first answer after startup. */
+  connected?(info: Connected): Promise<void>
 }
 
 export function backoffMs(failures: number): number {
@@ -46,11 +54,23 @@ export class Waker {
   private fenced = false
   private last = { open: 0, answered: 0 }
   private hasAnswered = false
+  private firstCheckAt: number | undefined
+  private checks = 0
+  private lastFailure: string | undefined
 
   constructor(private readonly env: WakeEnv) {}
 
   fence(): void {
     this.fenced = true
+  }
+
+  /** True once any check has answered, so a startup retry timer can stop. */
+  get isAnswered(): boolean {
+    return this.hasAnswered
+  }
+
+  get isFenced(): boolean {
+    return this.fenced
   }
 
   /** Single flight: a poll in progress absorbs overlapping ticks. */
@@ -66,21 +86,27 @@ export class Waker {
 
   private async once(): Promise<void> {
     let polled: Poll
+    const firstCheckAt = (this.firstCheckAt ??= this.env.now())
+    this.checks += 1
     try {
       polled = await this.env.poll()
-    } catch {
+    } catch (error) {
       this.failures += 1
-      this.notBefore = this.env.now() + backoffMs(this.failures)
+      this.lastFailure = error instanceof Error ? error.message.slice(0, 80) : 'failed'
+      const startup = !this.hasAnswered && this.failures <= STARTUP_ATTEMPTS
+      this.notBefore = this.env.now() + (startup ? STARTUP_RETRY_MS : backoffMs(this.hasAnswered ? this.failures : this.failures - STARTUP_ATTEMPTS))
       // Before the first answer the board is not known yet, not offline: show
       // that until a retry has failed too.
-      const isConnecting = !this.hasAnswered && this.failures < CONNECT_ATTEMPTS
+      const isConnecting = !this.hasAnswered && this.env.now() - firstCheckAt < CONNECT_GRACE_MS
       if (await this.current()) await this.env.publish(isConnecting ? { ...this.last, isOffline: false, isConnecting } : { ...this.last, isOffline: true })
       return
     }
     this.failures = 0
     this.notBefore = 0
+    const first = !this.hasAnswered
     this.hasAnswered = true
     if (!(await this.current())) return
+    if (first) await this.env.connected?.({ afterMs: this.env.now() - firstCheckAt, checks: this.checks, lastFailure: this.lastFailure }).catch(() => undefined)
     this.last = { open: polled.counts.open, answered: polled.notices.length }
     await this.env.publish({ ...this.last, isOffline: false })
     if (polled.wake === false) return

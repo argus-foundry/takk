@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { backoffMs, projectName, Waker, WAKE_HINT, type Poll, type WakeEnv } from '../hooks/wake'
+import { backoffMs, CONNECT_GRACE_MS, projectName, STARTUP_RETRY_MS, Waker, WAKE_HINT, type Poll, type WakeEnv } from '../hooks/wake'
 
 function harness(over: Partial<WakeEnv> & { polls?: Array<Poll | Error> } = {}) {
   const log = { submits: [] as string[], published: [] as unknown[], woken: [] as number[], clock: 1_000 }
@@ -150,24 +150,71 @@ test('an in-flight poll absorbs overlapping ticks', async () => {
   expect(polls).toBe(1)
 })
 
-test('before the first answer a failure is connecting, and only a failed retry is offline, then it recovers', async () => {
+test('before the first answer failures are connecting for the grace period, then offline, then it recovers', async () => {
   const { waker, log } = harness({ polls: [new Error('down'), new Error('down'), answered()] })
   await waker.tick()
   expect(log.published.at(-1)).toEqual({ open: 0, answered: 0, isOffline: false, isConnecting: true })
-  await waker.tick() // inside the backoff window
+  await waker.tick() // inside the one-second startup retry window
   expect(log.published).toHaveLength(1)
-  log.clock += backoffMs(1)
+  log.clock += CONNECT_GRACE_MS
   await waker.tick()
   expect(log.published.at(-1)).toEqual({ open: 0, answered: 0, isOffline: true })
-  log.clock += backoffMs(2)
+  log.clock += STARTUP_RETRY_MS
   await waker.tick()
   expect(log.published.at(-1)).toEqual({ open: 3, answered: 0, isOffline: false })
+})
+
+/** Ticks once a second, as the mod's startup timer does, until the board answers; returns when. */
+async function connectedAt(readyAtMs: number) {
+  const log = { published: [] as { isOffline: boolean; isConnecting?: boolean }[], clock: 0, connected: undefined as { afterMs: number; checks: number; lastFailure: string | undefined } | undefined }
+  const env: WakeEnv = {
+    poll: async () => {
+      if (log.clock < readyAtMs) throw new Error('board unreachable (503)')
+      return answered()
+    },
+    isIdle: async () => true,
+    isCurrent: async () => true,
+    submit: async () => true,
+    now: () => log.clock,
+    publish: async s => {
+      log.published.push(s)
+    },
+    claim: async () => true,
+    release: async () => {},
+    connected: async info => {
+      log.connected = info
+    },
+  }
+  const waker = new Waker(env)
+  while (!waker.isAnswered && log.clock < 120_000) {
+    await waker.tick()
+    log.clock += 100
+  }
+  return { at: log.clock - 100, log }
+}
+
+test('startup connects within a second of the board being ready, not on the exponential backoff', async () => {
+  for (const readyAt of [0, 1_000, 3_000, 8_000, 16_000, 25_000]) {
+    const { at } = await connectedAt(readyAt)
+    expect(at).toBeGreaterThanOrEqual(readyAt)
+    expect(at).toBeLessThanOrEqual(readyAt + STARTUP_RETRY_MS)
+  }
+})
+
+test('a slow start says where the time went, with the last failure and no more', async () => {
+  const { log } = await connectedAt(12_000)
+  expect(log.connected).toMatchObject({ lastFailure: 'board unreachable (503)' })
+  expect(log.connected?.afterMs).toBeGreaterThanOrEqual(12_000)
+  expect(log.connected?.checks).toBeGreaterThan(10)
+  // Offline showed only once the grace period ran out, and the board then recovered.
+  expect(log.published.some(s => s.isConnecting)).toBe(true)
+  expect(log.published.some(s => s.isOffline)).toBe(true)
 })
 
 test('a success ends connecting, and a later failure is offline at once with the last counts', async () => {
   const { waker, log } = harness({ polls: [new Error('down'), answered(), new Error('down')] })
   await waker.tick()
-  log.clock += backoffMs(1)
+  log.clock += STARTUP_RETRY_MS
   await waker.tick()
   expect(log.published.at(-1)).toEqual({ open: 3, answered: 0, isOffline: false })
   await waker.tick()

@@ -230,11 +230,11 @@ test('a disabled plugin leaves bare /takk saying so and runs nothing', async ($,
 const LINK = 'http://takk.localhost:7337/decide#ticket=SECRETTICKET'
 const OPENED = 'Opened Decide in the Browser pane. Press ⇧⌘B if you do not see it.'
 
-type Tab = { tabId: number; url: string; title: string }
+type Tab = { tabId: number | string; url: string; title: string }
 type Opts = {
   surfaces?: string[]
   /** How the pane's browser behaves for the tab Decide opens. */
-  pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed'
+  pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed' | 'stringIds' | 'lateTab' | 'neverListed'
   existing?: Tab[]
   printed?: { exitCode: number; stdout: string; stderr?: string }
   printThrows?: boolean
@@ -249,7 +249,9 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
   const logs: string[] = []
   const connects: string[] = []
   const tabs: Tab[] = [...(opts.existing ?? [])]
-  const settled = () => pane === 'loads' || pane === 'noTabId'
+  const ID = pane === 'stringIds' ? 'tab-7a' : 7
+  let pendingTab = 0
+  const settled = () => ['loads', 'noTabId', 'stringIds', 'lateTab'].includes(pane)
   const reply = (value: unknown, isError = false) => ({ value: { content: [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value) }], isError } })
   on('env.get', (_: unknown, e: { name: string }) => ({ value: e.name === 'TAKK_DATA_DIR' ? '/data' : undefined }))
   on('fs.read', () => {
@@ -270,12 +272,18 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
         if (pane === 'noTabTools') return reply(`no such tool, was ${LINK}`, true)
         // Once the page's script runs the ticket leaves the URL; `stuck` never does.
         if (settled()) for (const t of tabs) t.url = t.url.replace(/#ticket=\w+/, '')
+        if (pendingTab > 0 && --pendingTab === 0) tabs.push({ tabId: ID, url: LINK.replace(/#ticket=\w+/, ''), title: 'Decide' })
         return reply({ tabs: tabs.map(t => ({ ...t, url: t.url })) })
       case 'preview_start':
         if (pane === 'startThrows') throw new Error(`cannot open ${LINK}`)
         if (pane === 'startError') return reply(`failed ${LINK}`, true)
-        tabs.push({ tabId: 7, url: LINK, title: 'Decide' })
-        return pane === 'noTabId' ? reply('started') : reply({ tabId: 7 })
+        if (pane === 'neverListed') return reply({ ok: true, note: `opened ${LINK}` })
+        if (pane === 'lateTab') {
+          pendingTab = 2 // the tab shows up on the second listing after the start
+          return reply('started')
+        }
+        tabs.push({ tabId: ID, url: LINK, title: 'Decide' })
+        return pane === 'noTabId' ? reply('started') : reply({ tabId: ID })
       case 'navigate': {
         const tab = tabs.find(t => t.tabId === e.args.tabId)
         if (tab) tab.url = String(e.args.url)
@@ -458,4 +466,30 @@ test('a fresh session starts in the connecting state, not offline', async ($, on
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   const first = written.find(w => w.key === 'status')
   expect(first?.value).toEqual({ open: 0, answered: 0, isOffline: false, isConnecting: true })
+})
+
+test('tab ids that are not numbers still work', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'stringIds' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(OPENED)
+  expect(s.calls.filter(c => c.tool === 'get_page_text').every(c => c.args.tabId === 'tab-7a')).toBe(true)
+})
+
+test('a new tab that is listed a moment late is still found', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'lateTab' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(OPENED)
+  expect(s.logs).toEqual([])
+})
+
+test('when the new tab is never found, a masked diagnostic is logged with no link, ticket or title', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'neverListed', existing: [{ tabId: 3, url: 'https://private.example/inbox?token=abc', title: 'My private inbox' }] })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(FELL_BACK('the new tab could not be found'))
+  const diag = s.logs.find(l => l.includes('pane diagnostics'))
+  expect(diag).toContain('preview_start=')
+  expect(diag).toContain('tabs_context=')
+  expect(diag).toContain('parsed 1 tabs, 1 known before')
+  const everything = `${text}${s.logs.join('\n')}`
+  for (const secret of ['SECRET', 'ticket', 'takk.localhost', 'private.example', 'inbox', 'token=abc']) expect(everything).not.toContain(secret)
 })
