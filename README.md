@@ -94,9 +94,12 @@ feedback and `board_acknowledge` after handling a notice.
 The `plugin/` folder is a Claude Code plugin. It bundles the MCP server
 configuration (`takk mcp` over stdio), the `board-usage`, `board-turn-check` and `theme-authoring`
 skills, and a board mod. The mod shows a band above the prompt with open and
-answered counts, offers `/takk`, and wakes an idle session when you answer.
-Use `/takk`, `/takk deferred`, and `/takk history` to open a read-only
-item snapshot, and `/takk open` to open Decide in your browser. Human responses use the scoped Decide review link.
+answered counts with a clickable **[view board]**, offers `/takk`, and wakes an
+idle session when you answer. `/takk` (and its alias `/takk open`) and
+**[view board]** open Decide in your browser with a fresh one-use link. Use
+`/takk status`, `/takk deferred` and `/takk history` to open a read-only item
+snapshot. **[view board]** is hidden while the board is unreachable. Human
+responses use the scoped Decide review link.
 
 Follow the [local trial quickstart](docs/quickstart.md) to post a decision
 from a vanilla Claude Code session, answer in Decide and verify the wake.

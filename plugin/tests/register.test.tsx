@@ -162,3 +162,41 @@ test('a disabled plugin does not run /takk open', async ($, on) => {
   await $.command.run({ command: 'takk', args: 'open' })
   expect(runs).toEqual([])
 })
+
+test('the band offers [view board] that runs the same open path as /takk', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false }, version: 1 } }))
+  const runs = openSession($, on, '/opt/checkout/bin/takk')
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Button', text: /\[view board\]/ })).toBeTruthy()
+  await ui.press({ key: 'view' })
+  expect(runs.map(r => r.argv)).toEqual([['/opt/checkout/bin/takk', 'open']])
+  await ui.unmount()
+})
+
+test('the band has no [view board] while the board is offline', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: true }, version: 1 } }))
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /offline/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', text: /view board/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('bare /takk opens Decide like /takk open', async ($, on) => {
+  const runs = openSession($, on, undefined)
+  const { text } = await $.command.run({ command: 'takk', args: '' })
+  expect(runs.map(r => r.argv)).toEqual([['takk', 'open']])
+  expect(text).toBe('Opened Decide in your browser.')
+})
+
+test('/takk status shows the board pane and does not open Decide', async ($, on) => {
+  const runs = openSession($, on, undefined)
+  await $.command.run({ command: 'takk', args: 'status' })
+  expect(runs).toEqual([])
+})
+
+test('a disabled plugin leaves bare /takk saying so and runs nothing', async ($, on) => {
+  const runs = openSession($, on, undefined, RUN_OK, 'true')
+  const { text } = await $.command.run({ command: 'takk', args: '' })
+  expect(text).toContain('disabled')
+  expect(runs).toEqual([])
+})

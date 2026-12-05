@@ -138,12 +138,7 @@ async function openDecide($: Engine): Promise<string> {
 async function boardCommand($: Engine, m: Mod, args: string): Promise<string> {
   const word = args.trim().split(/\s+/)[0] ?? ''
   if (word === 'start') return startService($, m)
-  if (word === 'open') return openDecide($)
-  if (word === 'status') {
-    const s = await read($, status)
-    if (!s) return 'No board status yet. Ask Claude to use a board tool to connect.'
-    return `${s.open} open, ${s.answered} answered${s.isOffline ? ' (board unreachable, showing the last counts)' : ''}`
-  }
+  if (word === '' || word === 'open') return openDecide($)
   const view = word === 'deferred' ? 'Deferred' : word === 'history' ? 'History' : 'Open'
   try {
     m.pane = { view, snapshot: await paneSnapshot($) }
@@ -168,7 +163,7 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     if (await safeDisabled($)) return next(e)
-    await safe(() => $.command.register({ name: PRODUCT, description: 'Show open, deferred or history items, status, start the board service, or open Decide in the browser' }))
+    await safe(() => $.command.register({ name: PRODUCT, description: 'Open Decide in the browser, or show status, deferred or history items, or start the board service' }))
     await safe(() => start($, m))
     return next(e)
   })
@@ -200,8 +195,9 @@ export const register: Register = on => {
     text: (await safeDisabled($)) ? `The ${PRODUCT} board plugin is disabled in this environment.` : await boardCommand($, m, e.args),
   }))
 
-  on('ui.render', { component: 'Pane', requestId: 'board' }, ($, e, next) => {
+  on('ui.render', { component: 'Pane', requestId: 'board' }, async ($, e, next) => {
     const pane = m.pane
+    const counts = await read($, status)
     if (!pane) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     const entries = pane.snapshot.items.filter(item => itemView(item) === pane.view)
@@ -209,6 +205,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         <Text bold>{pane.view}</Text>
+        {counts ? <Text dimColor>{counts.open} open, {counts.answered} answered{counts.isOffline ? ' (board unreachable, showing the last counts)' : ''}</Text> : null}
         <Text>Decide at {pane.snapshot.boardUrl}</Text>
         <Text dimColor>Open Decide in your browser · /{PRODUCT} open</Text>
         {entries.map(item => (
@@ -223,14 +220,14 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const s = await read($, status)
     if (e.props.hasSurvey || !s || (await safeDisabled($))) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
     return (
       <Box>
         <Text dimColor>{PRODUCT} board: {s.open} open </Text>
         <Text color={s.answered > 0 ? 'warning' : undefined} bold={s.answered > 0}>
-          {s.answered} answered
+          {s.answered} answered{' '}
         </Text>
-        {s.isOffline ? <Text color="warning"> ⚠ offline</Text> : null}
+        {s.isOffline ? <Text color="warning"> ⚠ offline</Text> : <Button key="view" label="[view board]" onPress={() => void safe(async () => $.ui.toast(await openDecide($)))} />}
       </Box>
     )
   })
