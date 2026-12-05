@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.12.3
+
+- Claude Code: in the Claude desktop app, `/takk`, `/takk open` and **view board** now open Decide in the app's built-in browser pane. The mod gets a one-use review link from `takk open --print`, keeps it in memory and passes it only to the browser server's `preview_start` tool. Outside the desktop app, or if the browser server is missing or any step fails, it falls back to the existing external-browser open. Security tradeoff: the link never appears in the band, toasts, command replies or logs, and Decide exchanges it on first page load and then removes it from the address bar, so a consumed link is useless. The session's model can read pane tab URLs, so in the short window before the page loads (or if it never loads) the link is readable; it expires after 90 seconds. The Claude Code plugin manifest version is now 0.2.3. No action for embedding hosts or REST clients.
+
 ### v0.12.2
 
 - Claude Code: the band now separates its parts with a dimmed bullet: `takk board: 4 open • 0 answered • view board`, or `takk board: 4 open • 0 answered • ⚠ offline` when the board is unreachable. The answered highlight and the link styling are unchanged. The Claude Code plugin manifest version is now 0.2.2. No action for embedding hosts or REST clients.

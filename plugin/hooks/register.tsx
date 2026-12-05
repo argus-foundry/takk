@@ -121,11 +121,46 @@ async function startService($: Engine, m: Mod): Promise<string> {
   return 'Starting the board service for this session.'
 }
 
+/** The desktop app's built-in browser server, by its tool-name and display spellings. */
+const BROWSER_SERVERS = ['Claude_Browser', 'Claude Browser']
+
 /**
- * Opens Decide through the CLI's own open path. The mod never mints or sees
- * the one-use review link: the CLI opens it and reports only the outcome.
+ * Opens Decide in the desktop app's browser pane, or answers undefined so the
+ * caller falls back to the CLI's own open path. The one-use review link comes
+ * from `open --print`, lives only in this function's locals and goes only to
+ * `preview_start`: it is never returned, toasted or logged, and nothing the
+ * browser server answers is echoed, because an error can repeat the URL.
+ */
+async function openInPane($: Engine): Promise<string | undefined> {
+  try {
+    if (!(await $.session.surfaces()).includes('desktop')) return undefined
+    let server: string | undefined
+    for (const name of BROWSER_SERVERS) {
+      const connection = await $.mcp.connect(name)
+      if (connection.isConnected) {
+        server = connection.server
+        break
+      }
+    }
+    if (server === undefined) return undefined
+    const run = await $.process.run([await cliPath($), 'open', '--print'], { timeoutMs: 30_000 })
+    const url = run.stdout.trim()
+    if (run.exitCode !== 0 || !/^https?:\/\/\S+$/.test(url)) return undefined
+    const result = await $.mcp.call(server, 'preview_start', { url })
+    return result.isError ? undefined : 'Opened Decide in the browser pane.'
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Opens Decide: in the desktop browser pane when it can, else through the
+ * CLI's own open path. Either way the mod reports only the outcome, never the
+ * one-use review link.
  */
 async function openDecide($: Engine): Promise<string> {
+  const pane = await openInPane($)
+  if (pane !== undefined) return pane
   try {
     const run = await $.process.run([await cliPath($), 'open'], { timeoutMs: 30_000 })
     if (run.exitCode !== 0) return `Could not open Decide: ${run.stderr.trim().split('\n')[0] || 'the CLI failed'}`

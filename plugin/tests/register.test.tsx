@@ -203,3 +203,101 @@ test('a disabled plugin leaves bare /takk saying so and runs nothing', async ($,
   expect(text).toContain('disabled')
   expect(runs).toEqual([])
 })
+
+const LINK = 'http://takk.localhost:7337/decide#ticket=SECRETTICKET'
+
+/** A desktop session: the browser server answers per `browser`, and the CLI prints LINK for --print. */
+function desktopSession($: any, on: any, opts: { surfaces?: string[]; browser?: 'ok' | 'missing' | 'isError' | 'throws'; printed?: { exitCode: number; stdout: string } } = {}) {
+  const runs: string[][] = []
+  const calls: { server: string; tool: string; args: Record<string, unknown> }[] = []
+  const toasts: string[] = []
+  const connects: string[] = []
+  on('env.get', (_: unknown, e: { name: string }) => ({ value: e.name === 'TAKK_DATA_DIR' ? '/data' : undefined }))
+  on('fs.read', () => {
+    throw new Error('ENOENT')
+  })
+  on('session.surfaces', () => ({ value: opts.surfaces ?? ['terminal', 'desktop'] }))
+  on('mcp.connect', (_: unknown, e: { server: string }) => {
+    connects.push(e.server)
+    return opts.browser === 'missing'
+      ? { value: { isConnected: false, reason: 'unlisted', message: 'not listed' } }
+      : { value: { isConnected: true, server: e.server } }
+  })
+  on('mcp.call', (_: unknown, e: { server: string; tool: string; args: Record<string, unknown> }) => {
+    calls.push({ server: e.server, tool: e.tool, args: e.args })
+    if (opts.browser === 'throws') throw new Error(`cannot open ${LINK}`)
+    return { value: { content: [{ type: 'text', text: `failed ${LINK}` }], isError: opts.browser === 'isError' } }
+  })
+  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+    runs.push([...e.argv])
+    if (e.argv.includes('--print')) return { value: { ...RUN_OK, ...(opts.printed ?? { exitCode: 0, stdout: `${LINK}\n` }) } }
+    return { value: RUN_OK }
+  })
+  on('ui.toast', (_: unknown, e: { text: string }) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  return { runs, calls, toasts, connects }
+}
+
+test('in the desktop app /takk opens Decide in the browser pane with the CLI link and never echoes it', async ($, on) => {
+  const s = desktopSession($, on)
+  const { text } = await $.command.run({ command: 'takk', args: '' })
+  expect(s.runs).toEqual([['takk', 'open', '--print']])
+  expect(s.calls).toEqual([{ server: 'Claude_Browser', tool: 'preview_start', args: { url: LINK } }])
+  expect(text).toBe('Opened Decide in the browser pane.')
+  expect(text).not.toContain('SECRET')
+})
+
+test('the band view board action uses the pane in the desktop app and toasts no link', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false }, version: 1 } }))
+  const s = desktopSession($, on)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'view' })
+  expect(s.calls.map(c => c.tool)).toEqual(['preview_start'])
+  expect(s.toasts.join('\n')).not.toContain('SECRET')
+  expect(s.toasts.join('\n')).toContain('browser pane')
+  await ui.unmount()
+})
+
+test('a missing browser server falls back to the CLI open path', async ($, on) => {
+  const s = desktopSession($, on, { browser: 'missing' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(s.runs).toEqual([['takk', 'open']])
+  expect(s.calls).toEqual([])
+  expect(text).toBe('Opened Decide in your browser.')
+})
+
+for (const browser of ['isError', 'throws'] as const) {
+  test(`a browser server that ${browser === 'isError' ? 'returns an error' : 'throws'} falls back and leaks no link`, async ($, on) => {
+    const s = desktopSession($, on, { browser })
+    const { text } = await $.command.run({ command: 'takk', args: 'open' })
+    expect(s.runs).toEqual([['takk', 'open', '--print'], ['takk', 'open']])
+    expect(text).toBe('Opened Decide in your browser.')
+    expect(text).not.toContain('SECRET')
+  })
+}
+
+test('a CLI that prints no link falls back without calling the browser', async ($, on) => {
+  const s = desktopSession($, on, { printed: { exitCode: 0, stdout: 'Could not open a browser. Review link: x\n' } })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(s.calls).toEqual([])
+  expect(s.runs).toEqual([['takk', 'open', '--print'], ['takk', 'open']])
+  expect(text).toBe('Opened Decide in your browser.')
+})
+
+test('a failed --print falls back and never echoes its output', async ($, on) => {
+  const s = desktopSession($, on, { printed: { exitCode: 1, stdout: LINK } })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(s.calls).toEqual([])
+  expect(text).not.toContain('SECRET')
+})
+
+test('a terminal session never touches the browser server', async ($, on) => {
+  const s = desktopSession($, on, { surfaces: ['terminal'] })
+  const { text } = await $.command.run({ command: 'takk', args: '' })
+  expect(s.runs).toEqual([['takk', 'open']])
+  expect(s.connects).toEqual([])
+  expect(s.calls).toEqual([])
+  expect(text).toBe('Opened Decide in your browser.')
+})
