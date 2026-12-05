@@ -9,8 +9,8 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 import type { Status } from '../types'
 import { PRODUCT, cliPath, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
-import { isDecideTab, pageRendered, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
-import { POLL_MS, Waker, type WakeEnv } from './wake'
+import { isDecideTab, pageRendered, shapeOf, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
+import { POLL_MS, STARTUP_RETRY_MS, Waker, type WakeEnv } from './wake'
 
 type Engine = Parameters<Hook<'session.start'>>[0]
 
@@ -24,6 +24,7 @@ type Mod = {
   pane: { view: 'Open' | 'Deferred' | 'History'; snapshot: PaneSnapshot } | undefined
   waker: Waker | undefined
   timer: { cancel(): void } | undefined
+  startupTimer: { cancel(): void } | undefined
   isSpawning: boolean
 }
 
@@ -34,6 +35,7 @@ function newMod(): Mod {
     pane: undefined,
     waker: undefined,
     timer: undefined,
+    startupTimer: undefined,
     isSpawning: false,
   }
 }
@@ -63,6 +65,10 @@ function envFor($: Engine, m: Mod): WakeEnv {
     claim: async ids => conn !== undefined && await setWakeClaim($, conn, m.boot, ids, false),
     release: async ids => {
       if (conn) await setWakeClaim($, conn, m.boot, ids, true)
+    },
+    connected: async ({ afterMs, checks, lastFailure }) => {
+      // Only a slow start is worth a line: it says where the time went, with no URL or credential.
+      if (afterMs >= 5_000) $.ui.log(`${PRODUCT}: board connected after ${Math.round(afterMs / 1000)}s and ${checks} checks; last failure: ${lastFailure ?? 'none'}`)
     },
   }
 }
@@ -95,6 +101,12 @@ async function start($: Engine, m: Mod): Promise<void> {
   m.timer = $.clock.every(POLL_MS, () => {
     void safe(() => waker.tick())
   })
+  // Until the board first answers, check every second (the waker spaces its own
+  // retries) so connecting ends within a second of the board being ready.
+  m.startupTimer = $.clock.every(STARTUP_RETRY_MS, () => {
+    if (waker.isAnswered || waker.isFenced) m.startupTimer?.cancel()
+    else void safe(() => waker.tick())
+  })
   $.clock.after(0, () => {
     void safe(() => waker.tick())
   })
@@ -103,6 +115,7 @@ async function start($: Engine, m: Mod): Promise<void> {
 function stop(m: Mod): void {
   m.waker?.fence()
   m.timer?.cancel()
+  m.startupTimer?.cancel()
 }
 
 /** Starts the service for this session's life when nothing answers. */
@@ -127,6 +140,8 @@ async function startService($: Engine, m: Mod): Promise<string> {
 /** The desktop app's built-in browser server, by its tool-name and display spellings. */
 const BROWSER_SERVERS = ['Claude_Browser', 'Claude Browser']
 
+const FIND_TRIES = 4
+const FIND_EVERY_MS = 500
 const VERIFY_TRIES = 10
 const VERIFY_EVERY_MS = 1000
 
@@ -143,7 +158,7 @@ type PaneResult = { text: string } | { reason: string | undefined }
 /** Calls one browser tool and keeps only what the opener reads; the raw result, which can repeat the link, goes no further. */
 async function browserCall($: Engine, server: string, tool: string, args?: Record<string, unknown>) {
   const result = await $.mcp.call(server, tool, args)
-  return { isError: result.isError, text: textOf(result), tabs: tabsOf(result), tabId: tabIdOf(result) }
+  return { isError: result.isError, text: textOf(result), tabs: tabsOf(result), tabId: tabIdOf(result), shape: shapeOf(result) }
 }
 
 /** Closes a pane tab that may hold an unconsumed ticket, or blanks it when it cannot be closed. */
@@ -216,7 +231,17 @@ async function openInPane($: Engine): Promise<PaneResult> {
       const started = await browserCall($, server, 'preview_start', { url })
       if (started.isError) return { reason: 'the browser would not open a tab' }
       const known = new Set(before.tabs.map(t => t.id))
-      tab = started.tabId ?? (await browserCall($, server, 'tabs_context')).tabs.find(candidate => !known.has(candidate.id))
+      tab = started.tabId
+      let listed = before
+      for (let i = 0; tab === undefined && i < FIND_TRIES; i++) {
+        if (i > 0) await $.clock.sleep(FIND_EVERY_MS)
+        listed = await browserCall($, server, 'tabs_context')
+        tab = listed.tabs.find(t => !known.has(t.id)) ?? listed.tabs.find(t => isDecideTab(t.url, url) && !known.has(t.id))
+      }
+      if (tab === undefined) {
+        // Masked structure only: no URL, ticket, title or tab content.
+        await safe(async () => $.ui.log(`${PRODUCT}: pane diagnostics: preview_start=${started.shape}; tabs_context=${listed.shape}; parsed ${listed.tabs.length} tabs, ${known.size} known before`))
+      }
     }
     if (tab === undefined) return { reason: 'the new tab could not be found' }
     opened = { server, tab }

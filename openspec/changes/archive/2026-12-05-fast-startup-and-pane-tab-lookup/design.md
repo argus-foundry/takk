@@ -1,0 +1,5 @@
+## Decisions
+
+- **Tab lookup:** the earlier reader accepted only numeric tab ids and one immediate listing. It now accepts any word-like id, hands the id back in the type the server gave it, retries the listing, and falls back to matching a Decide address. The diagnostics line is masked (letters become `a`, digits `9`, URLs reduced to scheme and whether they carry a fragment or Decide path) so it can be logged safely.
+- **Startup time:** the old poller backed off 5, 10, 20 seconds after each failed check, so a board that became ready at 6 seconds was noticed at 15 and one ready at 16 at 35. The cause of the board being slow to become ready is outside the mod (the standalone server starts in well under a second; the project credential is registered lazily by the MCP server), so the mod now retries every second until its first answer and logs where the time went when a start is slow.
+- **Offline wording:** with one-second retries, "first check plus one retry" would flash offline after a second, so the connecting state lasts a ten-second grace period instead.

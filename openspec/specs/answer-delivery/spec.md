@@ -46,7 +46,7 @@ The service SHALL offer bounded event polling and at-least-once replay using opa
 
 ### Requirement: Claude Code idle wake
 
-The Claude Code plugin SHALL bundle MCP configuration, board skills and a mod with a counts band, inline pane and `/takk` commands. Bare `/takk` and `/takk open` SHALL open Decide, `/takk status` SHALL show the item snapshot, and the band SHALL show a clickable view-board action that runs the same open path while the board is reachable and the plugin is enabled. Until the first board check answers, the band SHALL show a neutral "connecting…" in place of the counts and SHALL NOT show the offline badge; the board counts as offline only after the first check and one retry have both failed, or after any failure once a check has answered. The view-board action SHALL stay available while connecting. The mod SHALL use bounded single-flight polling and backoff. It SHALL coalesce wakes, fence stale callbacks after restart or reload, and submit a fixed fetch hint only at an idle, empty composer with no modal or queued human input. Wake attempts MUST NOT acknowledge feedback or include human-authored prompt text.
+The Claude Code plugin SHALL bundle MCP configuration, board skills and a mod with a counts band, inline pane and `/takk` commands. Bare `/takk` and `/takk open` SHALL open Decide, `/takk status` SHALL show the item snapshot, and the band SHALL show a clickable view-board action that runs the same open path while the board is reachable and the plugin is enabled. Until the first board check answers, the band SHALL show a neutral "connecting…" in place of the counts and SHALL NOT show the offline badge; until then the mod SHALL retry about once a second, so connecting ends within about a second of the board being ready, and the board counts as offline only after ten seconds of failed checks, or after any failure once a check has answered. A start that takes more than five seconds SHALL log how long it took, how many checks it needed and the last failure's message, without any URL or credential. The view-board action SHALL stay available while connecting. The mod SHALL use bounded single-flight polling and backoff. It SHALL coalesce wakes, fence stale callbacks after restart or reload, and submit a fixed fetch hint only at an idle, empty composer with no modal or queued human input. Wake attempts MUST NOT acknowledge feedback or include human-authored prompt text.
 
 The service SHALL persist wake claims scoped to the notice recipient and board. A claim SHALL survive restarts and remain separate from acknowledgment. A mod that knows its hint did not enter the session SHALL be able to release its own claim. An uncertain attempt SHALL leave its claim in place and its notice pending for the next pull.
 
@@ -92,13 +92,13 @@ The service SHALL persist wake claims scoped to the notice recipient and board. 
 
 #### Scenario: A slow first start
 
-- **WHEN** the first check fails and the retry succeeds
-- **THEN** the band never shows the offline badge
+- **WHEN** the early checks fail and a later one succeeds within ten seconds
+- **THEN** the band never shows the offline badge and shows counts within about a second of the board being ready
 
 #### Scenario: The board stays unreachable
 
-- **WHEN** the first check and its retry both fail
-- **THEN** the band shows the offline badge
+- **WHEN** every check fails for ten seconds
+- **THEN** the band shows the offline badge and keeps retrying
 
 ### Requirement: Host-neutral pull
 
@@ -111,7 +111,7 @@ The board skill SHALL teach on-demand and turn-end checking and acknowledgment t
 
 ### Requirement: Open Decide in the desktop browser pane
 
-When the owner has turned on the desktop browser pane in Settings, the session draws on the Claude desktop app and its built-in browser MCP server is connected, the open action (bare `/takk`, `/takk open` and the band's view-board action) SHALL obtain a one-use review link from the CLI without opening a browser, using `open --print --pane`, which prints a link only while the setting is on and SHALL open it in the browser pane through the server's `preview_start` tool. The mod SHALL hold the link only in memory and SHALL NOT place it in the band, a toast, a command reply, the transcript or a log. The mod SHALL NOT treat a successful `preview_start` as success. It SHALL require the pane's tab-listing tool before opening anything, reuse an already open Decide tab on the same origin instead of opening another, and wait up to about ten seconds for the tab's one-use ticket to leave its address bar and for the page to render. A tab that does not get there SHALL be closed, or blanked if it cannot be closed, so no live ticket stays in the pane, and the mod SHALL fall back to the CLI's own open path. When the mod falls back after the pane was wanted, the reply SHALL say briefly and in non-secret terms why the pane was not used, and the mod SHALL log that reason without the link; a pane that is simply off SHALL fall back without comment. The reply SHALL claim success only after that check and SHALL tell the person to press Cmd+Shift+B to show the pane. If any step fails, including the setting being off or unreadable (which SHALL mean off and SHALL NOT touch the browser server), a missing desktop surface, an unavailable browser server, a refused or failed call or a CLI failure, the mod SHALL fall back to the CLI's own open path. Terminal-only sessions SHALL use the CLI open path unchanged.
+When the owner has turned on the desktop browser pane in Settings, the session draws on the Claude desktop app and its built-in browser MCP server is connected, the open action (bare `/takk`, `/takk open` and the band's view-board action) SHALL obtain a one-use review link from the CLI without opening a browser, using `open --print --pane`, which prints a link only while the setting is on and SHALL open it in the browser pane through the server's `preview_start` tool. The mod SHALL hold the link only in memory and SHALL NOT place it in the band, a toast, a command reply, the transcript or a log. The mod SHALL NOT treat a successful `preview_start` as success. It SHALL require the pane's tab-listing tool before opening anything, reuse an already open Decide tab on the same origin instead of opening another, and find the new tab among the listed tabs by any id spelling, allowing for a short delay before it is listed, and wait up to about ten seconds for the tab's one-use ticket to leave its address bar and for the page to render. A tab that does not get there SHALL be closed, or blanked if it cannot be closed, so no live ticket stays in the pane, and the mod SHALL fall back to the CLI's own open path. When the mod falls back after the pane was wanted, the reply SHALL say briefly and in non-secret terms why the pane was not used, and the mod SHALL log that reason without the link; a pane that is simply off SHALL fall back without comment. When no new tab can be found, the mod SHALL also log the masked structure of the browser's replies (key names, types, lengths and id formats, never a URL, ticket, title or tab content). The reply SHALL claim success only after that check and SHALL tell the person to press Cmd+Shift+B to show the pane. If any step fails, including the setting being off or unreadable (which SHALL mean off and SHALL NOT touch the browser server), a missing desktop surface, an unavailable browser server, a refused or failed call or a CLI failure, the mod SHALL fall back to the CLI's own open path. Terminal-only sessions SHALL use the CLI open path unchanged.
 
 #### Scenario: Open in the desktop app
 
@@ -152,4 +152,14 @@ When the owner has turned on the desktop browser pane in Settings, the session d
 
 - **WHEN** the pane was turned on but the page did not load
 - **THEN** the reply says the desktop pane could not be opened and why, in words with no link or ticket, and the same reason is logged
+
+#### Scenario: Tab ids are not numbers
+
+- **WHEN** the browser server names tabs with non-numeric ids
+- **THEN** the mod still finds, verifies and cleans up the tab
+
+#### Scenario: The new tab is listed late
+
+- **WHEN** the new tab appears in the tab list a moment after `preview_start` returns
+- **THEN** the mod finds it and opens the pane
 

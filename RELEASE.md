@@ -99,6 +99,11 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.3
+
+- Claude Code: the band now connects within about a second of the board being ready. Before the board first answered, the plugin backed off 5, 10 and 20 seconds between checks, so a board that became ready at 6 seconds was noticed at 15 and one ready at 16 seconds at 35. It now checks every second until the first answer, shows `connecting…` for ten seconds of failed checks before `⚠ offline`, and keeps retrying. A start slower than five seconds logs how long it took, how many checks it needed and the last failure.
+- Claude Code: the desktop browser pane now finds its new tab when the browser names tabs with ids that are not numbers, or lists the tab a moment late, and matches an open Decide tab by its address. If it still cannot find the tab, it logs the masked structure of the browser's replies (key names, types and id formats, never a link, title or tab content) so the real shape can be matched. The Claude Code plugin manifest version is now 0.3.3. No action for embedding hosts or REST clients.
+
 ### v0.14.2
 
 - Claude Code: in a fresh session the band now shows a dimmed `takk board: connecting…` until the board first answers, instead of the yellow `⚠ offline` badge. It shows offline only after the first check and one retry both fail, or after any failure once the board has answered. The **view takk board** link stays available while connecting.
