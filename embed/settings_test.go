@@ -336,3 +336,52 @@ func TestEmbeddedSettingsKeepsSavedDisplayName(t *testing.T) {
 		t.Fatalf("display name without Settings = %q", session.DisplayName)
 	}
 }
+
+func TestEmbeddedSettingsManagesKinds(t *testing.T) {
+	ctx := t.Context()
+	options := embed.Options{DataDir: t.TempDir(), SettingsPage: &embed.SettingsPage{Owner: "human"}}
+	options.Settings.EnabledKinds = []string{"decision", "host/task"}
+	h := openSettings(t, options)
+	parityValue(h.admin.PublishKind(ctx, client.Kind{Key: "host/task", Label: "Task", Purpose: "Track host work.", Initial: "open",
+		States:      []client.State{{Key: "open"}, {Key: "done", Terminal: true}},
+		Transitions: []client.Transition{{Key: "done", From: "open", To: "done", Roles: []client.Role{client.Human}, Feedback: client.FeedbackTransition}}}))
+	owner := h.login(t)
+	enabled := map[string]bool{}
+	origins := map[string]client.KindOrigin{}
+	for _, setting := range parityValue(owner.ListKindSettings(ctx)).Kinds {
+		enabled[setting.Key], origins[setting.Key] = setting.Enabled, setting.Origin
+	}
+	if !enabled["decision"] || enabled["todo"] || origins["host/task"] != client.KindOrigin("host") {
+		t.Fatalf("embedded kinds: enabled %v, origins %v", enabled, origins)
+	}
+
+	on := true
+	if todo := parityValue(owner.UpdateKindSetting(ctx, "todo", client.KindChange{Enabled: &on})); !todo.Enabled {
+		t.Fatalf("todo = %+v", todo)
+	}
+	off := false
+	_, err := owner.UpdateKindSetting(ctx, "host/task", client.KindChange{Enabled: &off})
+	wantStatus(t, err, http.StatusForbidden)
+	parityValue(owner.CreateKindSetting(ctx, client.KindDraft{Key: "local/check", Label: "Check", Guidance: "Ask for a release check."}))
+
+	live := parityValue(h.admin.CreateBoard(ctx, client.CreateBoardRequest{Name: "Live", ExternalKey: "live"}))
+	want := []string{"decision", "host/task", "todo", "local/check"}
+	if kinds := parityValue(h.admin.GetBoardSettings(ctx, live.ID)).Kinds; !slices.Equal(kinds, want) {
+		t.Fatalf("live kinds = %v, want %v", kinds, want)
+	}
+	if err := owner.DeleteKindSetting(ctx, "local/check"); err != nil {
+		t.Fatal(err)
+	}
+	err = owner.DeleteKindSetting(ctx, "decision")
+	wantStatus(t, err, http.StatusForbidden)
+
+	h.http.Close()
+	if err := h.server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened := openSettings(t, options)
+	restarted := parityValue(reopened.admin.CreateBoard(ctx, client.CreateBoardRequest{Name: "Restarted", ExternalKey: "restarted"}))
+	if kinds := parityValue(reopened.admin.GetBoardSettings(ctx, restarted.ID)).Kinds; !slices.Equal(kinds, want[:3]) {
+		t.Fatalf("kinds after restart = %v", kinds)
+	}
+}

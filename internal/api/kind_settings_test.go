@@ -57,7 +57,7 @@ func TestKindSettingsAPI(t *testing.T) {
 	draft := map[string]string{"label": "Release note", "key": "local/release-note", "guidance": "Post one per shipped change."}
 	f.call(t, "POST", path, 403, draft, noCSRF)
 
-	list := decode[kindSettingList](t, f.call(t, "GET", path, 200, nil, headers).Body).Kinds
+	list := decode[KindSettingList](t, f.call(t, "GET", path, 200, nil, headers).Body).Kinds
 	if len(list) != 4 || list[0].Key != "decision" || list[0].Origin != board.OriginBuiltin || !list[0].Enabled {
 		t.Fatalf("initial kinds = %+v", list)
 	}
@@ -106,7 +106,7 @@ func TestKindSettingsAPI(t *testing.T) {
 	f.call(t, "DELETE", path+"/local/release-note", 403, nil, noCSRF)
 	f.call(t, "DELETE", path+"/local/release-note", 204, nil, headers)
 	f.call(t, "DELETE", path+"/local/release-note", 404, nil, headers)
-	list = decode[kindSettingList](t, f.call(t, "GET", path, 200, nil, headers).Body).Kinds
+	list = decode[KindSettingList](t, f.call(t, "GET", path, 200, nil, headers).Body).Kinds
 	var keys []string
 	for _, setting := range list {
 		keys = append(keys, setting.Key)

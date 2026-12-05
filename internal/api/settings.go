@@ -85,13 +85,14 @@ type kindSettings struct {
 	backend SettingsBackend
 }
 
-type kindSettingList struct {
+// KindSettingList is the Settings kinds listing.
+type KindSettingList struct {
 	Kinds []board.KindSetting `json:"kinds"`
 }
 
 func (k kindSettings) list(w http.ResponseWriter, r *http.Request) {
 	kinds, err := k.service.KindSettings(r.Context())
-	reply(w, http.StatusOK, kindSettingList{kinds}, err)
+	reply(w, http.StatusOK, KindSettingList{kinds}, err)
 }
 
 func (k kindSettings) create(w http.ResponseWriter, r *http.Request) {
@@ -103,14 +104,15 @@ func (k kindSettings) create(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusCreated, setting, err)
 }
 
-type kindChange struct {
-	Guidance      *string `json:"guidance"`
-	ResetGuidance bool    `json:"reset_guidance"`
-	Enabled       *bool   `json:"enabled"`
+// KindChange changes one Settings kind. Set exactly one field.
+type KindChange struct {
+	Guidance      *string `json:"guidance,omitempty"`
+	ResetGuidance bool    `json:"reset_guidance,omitempty"`
+	Enabled       *bool   `json:"enabled,omitempty"`
 }
 
 func (k kindSettings) change(w http.ResponseWriter, r *http.Request) {
-	var change kindChange
+	var change KindChange
 	if !readJSON(w, r, &change) {
 		return
 	}
