@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -349,4 +351,47 @@ func TestDecideRedirects(t *testing.T) {
 			t.Errorf("%s %s = %d with Location %q, want %d without a redirect", tc.method, tc.path, w.Code, w.Header().Get("Location"), tc.status)
 		}
 	}
+}
+
+func TestBoardSettingsFollowDefault(t *testing.T) {
+	f := setup(t)
+	ctx := t.Context()
+	admin := bearer(f.admin)
+	created := decode[board.Board](t, f.call(t, "POST", "/api/v1/boards", 201, map[string]any{"name": "Team"}, admin).Body)
+	path := "/api/v1/boards/" + strconv.FormatInt(created.ID, 10) + "/settings"
+	read := func() map[string]any {
+		return decode[map[string]any](t, f.call(t, "GET", path, 200, nil, admin).Body)
+	}
+	if got := read(); got["follows_default"] != true {
+		t.Fatalf("new board: %v", got)
+	}
+
+	pinned := decode[map[string]any](t, f.call(t, "PATCH", path, 200, map[string]any{"kinds": []string{"fyi"}}, admin).Body)
+	if pinned["follows_default"] != false || len(pinned["kinds"].([]any)) != 1 {
+		t.Fatalf("pin response: %v", pinned)
+	}
+	if got := read(); got["follows_default"] != false {
+		t.Fatalf("pinned read: %v", got)
+	}
+
+	// Ambiguous bodies are refused and leave the board pinned.
+	for _, body := range []map[string]any{
+		{}, {"kinds": nil}, {"follows_default": false},
+		{"kinds": []string{"fyi"}, "follows_default": true},
+	} {
+		f.call(t, "PATCH", path, 400, body, admin)
+	}
+	if got := read(); got["follows_default"] != false {
+		t.Fatalf("a refused patch changed the board: %v", got)
+	}
+
+	must(f.service.CreateSettingsKind(ctx, board.KindDraft{Key: "local/later", Label: "Later", Guidance: "Later."}))
+	reset := decode[map[string]any](t, f.call(t, "PATCH", path, 200, map[string]any{"follows_default": true}, admin).Body)
+	if reset["follows_default"] != true || !slices.Contains(reset["kinds"].([]any), any("local/later")) {
+		t.Fatalf("reset response: %v", reset)
+	}
+	if got := read(); got["follows_default"] != true || !slices.Contains(got["kinds"].([]any), any("local/later")) {
+		t.Fatalf("reset read: %v", got)
+	}
+	f.call(t, "PATCH", path, 403, map[string]any{"follows_default": true}, bearer(f.agent))
 }

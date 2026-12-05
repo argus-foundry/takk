@@ -346,28 +346,68 @@ func (s *Service) SetBoardKinds(ctx context.Context, cred Credential, id int64, 
 	})
 }
 
-// ConfiguredKinds returns a board's own kind list, or the default list when it
-// has none, including kinds that are turned off.
-func (s *Service) ConfiguredKinds(ctx context.Context, cred Credential, id int64) ([]string, error) {
-	return authorized(ctx, s, cred, GrantRead, func(tx *sql.Tx, a access) ([]string, error) {
+// ResetBoardKinds clears a board's own kind list so it follows the default
+// list again, and returns the kinds the board now offers.
+func (s *Service) ResetBoardKinds(ctx context.Context, cred Credential, id int64) ([]Kind, error) {
+	return authorized(ctx, s, cred, GrantManageBoard, func(tx *sql.Tx, a access) ([]Kind, error) {
+		if a.boardID != 0 {
+			return nil, ErrForbidden
+		}
 		b, err := s.boardFor(ctx, tx, a, id)
 		if err != nil {
 			return nil, err
 		}
-		keys, err := s.configuredKeys(ctx, tx, b)
+		if _, err := tx.ExecContext(ctx, `UPDATE boards SET kinds=NULL WHERE id=?`, id); err != nil {
+			return nil, err
+		}
+		b.kinds = sql.NullString{}
+		keys, err := s.enabledKeys(ctx, tx, b)
 		if err != nil {
 			return nil, err
 		}
-		out := make([]string, 0, len(keys))
-		for _, key := range keys {
-			deleted, err := s.deletedKind(ctx, tx, key)
-			if err != nil {
-				return nil, err
-			}
-			if !deleted {
-				out = append(out, key)
-			}
-		}
-		return out, nil
+		return s.kindCatalog(ctx, tx, keys)
 	})
+}
+
+// BoardKinds is a board's configured kind list and whether it is the default.
+type BoardKinds struct {
+	Kinds          []string
+	FollowsDefault bool
+}
+
+// BoardKindSettings returns the board's configured kinds, without deleted
+// kinds, and whether the board follows the default list.
+func (s *Service) BoardKindSettings(ctx context.Context, cred Credential, id int64) (BoardKinds, error) {
+	return authorized(ctx, s, cred, GrantRead, func(tx *sql.Tx, a access) (BoardKinds, error) {
+		b, err := s.boardFor(ctx, tx, a, id)
+		if err != nil {
+			return BoardKinds{}, err
+		}
+		return s.boardKinds(ctx, tx, b)
+	})
+}
+
+func (s *Service) boardKinds(ctx context.Context, tx *sql.Tx, b boardRecord) (BoardKinds, error) {
+	keys, err := s.configuredKeys(ctx, tx, b)
+	if err != nil {
+		return BoardKinds{}, err
+	}
+	out := BoardKinds{Kinds: make([]string, 0, len(keys)), FollowsDefault: !b.kinds.Valid}
+	for _, key := range keys {
+		deleted, err := s.deletedKind(ctx, tx, key)
+		if err != nil {
+			return BoardKinds{}, err
+		}
+		if !deleted {
+			out.Kinds = append(out.Kinds, key)
+		}
+	}
+	return out, nil
+}
+
+// ConfiguredKinds returns a board's own kind list, or the default list when it
+// has none, including kinds that are turned off.
+func (s *Service) ConfiguredKinds(ctx context.Context, cred Credential, id int64) ([]string, error) {
+	settings, err := s.BoardKindSettings(ctx, cred, id)
+	return settings.Kinds, err
 }

@@ -385,3 +385,48 @@ func TestEmbeddedSettingsManagesKinds(t *testing.T) {
 		t.Fatalf("kinds after restart = %v", kinds)
 	}
 }
+
+func TestClientReturnsBoardToDefaultKinds(t *testing.T) {
+	ctx := t.Context()
+	h := openSettings(t, embed.Options{DataDir: t.TempDir(), SettingsPage: &embed.SettingsPage{Owner: "human"}})
+	owner := h.login(t)
+	team := parityValue(h.admin.CreateBoard(ctx, client.CreateBoardRequest{Name: "Team", ExternalKey: "team"}))
+	parityValue(h.admin.SetBoardSettings(ctx, team.ID, client.BoardSettings{Kinds: []string{"fyi"}}))
+	if view := parityValue(h.admin.GetBoardSettings(ctx, team.ID)); view.FollowsDefault || !slices.Equal(view.Kinds, []string{"fyi"}) {
+		t.Fatalf("pinned = %+v", view)
+	}
+	added := parityValue(owner.CreateKindSetting(ctx, client.KindDraft{Key: "local/release-note", Label: "Release note", Guidance: "One per release."}))
+	offered := func() []string {
+		var keys []string
+		for _, kind := range parityValue(h.admin.ListKinds(ctx, team.ID)).Kinds {
+			keys = append(keys, kind.Key)
+		}
+		return keys
+	}
+	if slices.Contains(offered(), added.Key) {
+		t.Fatal("pinned board offered a kind added later")
+	}
+
+	reset := parityValue(h.admin.ResetBoardKinds(ctx, team.ID))
+	if !reset.FollowsDefault || !slices.Contains(reset.Kinds, added.Key) {
+		t.Fatalf("reset = %+v", reset)
+	}
+	if !slices.Contains(offered(), added.Key) {
+		t.Fatal("reset board does not offer the added kind")
+	}
+	if err := owner.DeleteKindSetting(ctx, added.Key); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(offered(), added.Key) {
+		t.Fatal("reset board still offers the deleted kind")
+	}
+	if view := parityValue(h.admin.GetBoardSettings(ctx, team.ID)); !view.FollowsDefault {
+		t.Fatalf("after delete = %+v", view)
+	}
+
+	// SetBoardSettings pins again, whatever FollowsDefault says.
+	parityValue(h.admin.SetBoardSettings(ctx, team.ID, client.BoardSettings{Kinds: []string{"todo"}, FollowsDefault: true}))
+	if view := parityValue(h.admin.GetBoardSettings(ctx, team.ID)); view.FollowsDefault || !slices.Equal(view.Kinds, []string{"todo"}) {
+		t.Fatalf("re-pinned = %+v", view)
+	}
+}

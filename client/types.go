@@ -109,8 +109,12 @@ type BoardSelection struct {
 	BoardID int64 `json:"board_id"`
 }
 
+// BoardSettings is a board's kind settings. Kinds is the configured list,
+// including kinds the owner turned off. FollowsDefault is true when the board
+// has no list of its own and uses the installation default list.
 type BoardSettings struct {
-	Kinds []string `json:"kinds"`
+	Kinds          []string `json:"kinds"`
+	FollowsDefault bool     `json:"follows_default"`
 }
 
 type Membership struct {
