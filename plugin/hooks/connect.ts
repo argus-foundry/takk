@@ -1,6 +1,6 @@
 // The only file that names the product: environment variables and the data
 // directory layout. Keep it in step with internal/brand and cmd/takk/init.go
-// (see the rename checklist in the README). Each `$` helper is a top-level
+// (see the rename checklist in docs/plugin.md). Each `$` helper is a top-level
 // function declaration, which is what `claude plugin validate` follows.
 import type { Hook } from 'claude-code'
 import { projectName, type Poll } from './wake'

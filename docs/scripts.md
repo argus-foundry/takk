@@ -148,7 +148,7 @@ The Claude Code plugin updates separately: run `claude plugin update takk@takk` 
 
 ## Keeping the plugin out of a session
 
-Set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in the environment a Claude Code session launches with, and the board plugin does nothing in it: no band, no hooks activity and no board tools. An app that launches Claude Code sessions with its own board integration can set it so this standalone plugin stays out of those sessions. Details are in the [README](../README.md#turning-the-plugin-off-for-a-session).
+Set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in the environment a Claude Code session launches with, and the board plugin does nothing in it: no band, no hooks activity and no board tools. An app that launches Claude Code sessions with its own board integration can set it so this standalone plugin stays out of those sessions. Details are in the [plugin guide](plugin.md#turning-the-plugin-off-for-a-session).
 
 ## Troubleshooting
 

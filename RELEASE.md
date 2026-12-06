@@ -213,7 +213,7 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 ### v0.10.2
 
 - The Claude Code plugin's band now reads `takk board: <n> open <n> answered`, so the label names the product. The plugin manifest version is now 0.1.1.
-- New opt-out: set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in a Claude Code session's environment and the plugin does nothing there. The band renders nothing, the mod makes no HTTP calls and registers nothing, and `takk mcp` exposes no tools and says the board plugin is disabled. An app that launches Claude Code sessions with its own board integration can set it to keep this standalone plugin out of them. See [turning the plugin off for a session](README.md#turning-the-plugin-off-for-a-session).
+- New opt-out: set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in a Claude Code session's environment and the plugin does nothing there. The band renders nothing, the mod makes no HTTP calls and registers nothing, and `takk mcp` exposes no tools and says the board plugin is disabled. An app that launches Claude Code sessions with its own board integration can set it to keep this standalone plugin out of them. See [turning the plugin off for a session](docs/plugin.md#turning-the-plugin-off-for-a-session).
 - No action for embedding hosts. Plugin users run `claude plugin update takk@takk` and restart Claude Code, and rebuild or reinstall the CLI to get the MCP behavior (checkout users rerun `./quickstart.sh`).
 
 ### v0.10.1
