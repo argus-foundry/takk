@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.11
+
+- Decide: in a narrow window or pane (about 850px and under) the Decisions/FYIs/Actions/Todos tab bar no longer covers the top of the card below it, such as the "Your responses have been sent" confirmation or the empty-state card. The bar kept an offset meant for the sticky layout and was drawn lower than its place. No plugin change; no action for embedding hosts or REST clients.
+
 ### v0.14.10
 
 - Claude desktop pane: the plugin now accepts a pane link at `localhost`, `127.0.0.1`, `*.localhost` or `*.test`, the hosts the pane loads styles and scripts from (inferred from `takk.test` loading and `takk.board` being blocked). When it refuses another host it logs the host name (never the path or ticket). The CLI still mints the pane link at `localhost` with the server's port. The Claude Code plugin manifest version is now 0.3.9. No action for embedding hosts or REST clients.

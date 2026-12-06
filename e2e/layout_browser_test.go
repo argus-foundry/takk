@@ -53,7 +53,7 @@ func TestDecideLayoutPolishInChromium(t *testing.T) {
 		return f.origin + "/decide#" + fragment.Encode()
 	}
 	runBrowser(t, f, "decide-layout.cjs", args{
-		"desktopLaunch": launch(), "phoneLaunch": launch(), "wideLaunch": launch(), "origin": f.origin, "human": f.human,
+		"desktopLaunch": launch(), "phoneLaunch": launch(), "wideLaunch": launch(), "narrowLaunches": []string{launch(), launch(), launch(), launch()}, "origin": f.origin, "human": f.human,
 		"mainBoard": f.boardID, "plain": plain, "quiet": quiet, "parked": parked, "history": history, "finished": finished, "hosted": hosted,
 	})
 }

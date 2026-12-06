@@ -207,11 +207,47 @@ async function phone(browser) {
   await context.close();
 }
 
+async function narrow(browser) {
+  // A narrow desktop pane: the tab bar is in the page flow here, so whatever follows it must start
+  // at or below its bottom edge (a leftover sticky `top` once pushed the bar over the first card).
+  for (const [position, width] of [500, 600, 700, 850].entries()) {
+    const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    page.on("pageerror", error => { throw error; });
+    page.setDefaultTimeout(8000);
+    await page.goto(fixture.narrowLaunches[position]);
+    await page.locator(".lede h1").waitFor();
+    const clear = async what => {
+      for (const scroll of [0, 300]) {
+        await page.evaluate(y => window.scrollTo(0, y), scroll);
+        const bar = await page.locator(".toolbar").boundingBox(), next = await page.locator(".toolbar + *").boundingBox();
+        assert.ok(next.y >= bar.y + bar.height - 0.5, `${what} starts below the tab bar at ${width}px, scroll ${scroll} (content top ${next.y}, bar bottom ${bar.y + bar.height})`);
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+    };
+    const tabs = page.getByRole("tab");
+    for (let index = 0; index < await tabs.count(); index++) {
+      await tabs.nth(index).click();
+      await shot(page, `narrow-${width}-tab-${index}`);
+      await clear(`the content of tab ${index}`);
+    }
+    // The sent banner: dismiss the plain update and submit.
+    await page.getByRole("tab", { name: /^FYIs/ }).click();
+    await page.getByRole("button", { name: /^Dismiss/ }).click();
+    await page.locator("#submit:not([disabled])").click();
+    await page.locator(".submit-note").waitFor();
+    await shot(page, `narrow-${width}-sent`);
+    await clear("the sent banner");
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({ executablePath: fixture.executablePath || undefined, timeout: 10_000 });
   try {
     await desktop(browser);
     await phone(browser);
+    await narrow(browser);
   } finally {
     await browser.close();
   }

@@ -364,6 +364,13 @@ The row of kind tabs on a board SHALL show "Show deferred (N)" only when the boa
 - **WHEN** the reviewer opens Board actions on a board with finished items and chooses Show history
 - **THEN** the menu closes, the board's history shows, and the menu now offers Hide history
 
+At narrow widths, where the toolbar sits in the page flow instead of sticking, whatever follows the tab bar (cards, the sent confirmation, an empty state) SHALL start at or below the bar's bottom edge, at rest and when the page is scrolled.
+
+#### Scenario: Narrow pane tab bar
+
+- **WHEN** the page is 500 to 850 pixels wide
+- **THEN** the first card, the sent confirmation and an empty state each start at or below the tab bar's bottom edge
+
 ### Requirement: Narrow header menu
 
 At widths through 600 CSS pixels the header SHALL keep the product name and the board pager and SHALL fold the queued and board totals, the return link when one is configured, the settings link and the keyboard shortcuts button into one "Menu" button at the end of the header. Choosing the button SHALL open a panel that holds those controls with their usual labels and move focus into it. Escape, tabbing past either end, tapping outside or choosing an item SHALL close the panel, and Escape or closing the shortcuts dialog SHALL return focus to the button. Wider layouts SHALL keep every control in the header and show no menu button. Resizing across the breakpoint SHALL move the controls without losing them.
