@@ -63,7 +63,7 @@ func OnboardingCard(step string, p board.SetupPreferences) board.PostInput {
 		}
 		summaries := card.summaries
 		if step == "address" {
-			summaries = []string{p.LocalURL, p.DomainURL + " through puma-dev. Requires setting up puma-dev, which takes a few minutes, but makes the board easy to find in your browser."}
+			summaries = []string{p.LocalURL, p.DomainURL + " — requires setting up puma-dev, which takes a few minutes, but makes the board easy to find in your browser."}
 		}
 		rendered := make([]board.Option, 0, len(options))
 		current := currentChoice(setting.read(onboardingValues(p)), options)
@@ -78,11 +78,8 @@ func OnboardingCard(step string, p board.SetupPreferences) board.PostInput {
 		if card.body != "" {
 			body = card.body
 		}
-		if step != "service" && current != "" {
+		if step != "service" && step != "address" && current != "" {
 			body += " Current default: **" + current + "**."
-		}
-		if step == "address" {
-			body += " If .board appears in the IANA root zone, the local resolver will take precedence on this Mac."
 		}
 		raw, _ := json.Marshal(board.Options{Options: rendered, Recommended: card.recommended, Reason: card.reason})
 		return board.PostInput{Kind: "decision", Subject: card.question, Body: body, Fields: map[string]json.RawMessage{"options": raw}}

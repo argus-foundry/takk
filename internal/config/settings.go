@@ -126,7 +126,7 @@ const (
 var registry = []setting{
 	themeSetting(),
 	withOnboarding(addressSetting(), onboardingSetting{
-		step: "address", question: "Where should your board open?", recommended: "localhost",
+		step: "address", question: "Where should your board open?", recommended: "localhost", body: "Choose the URL for your board.",
 		reason: "It works immediately with no extra setup.",
 	}),
 	withOnboarding(choice(field("board.mode", boardGroup, "Default board mode", "Choose how agents find the board for new items.", board.ProjectMode,
@@ -153,8 +153,8 @@ var registry = []setting{
 	withOnboarding(field("setup.wake", boardGroup, "Wake idle Claude sessions", "Wake an idle Claude session when your answer arrives.", true,
 		func(c *Config) *bool { return &c.Setup.Wake }, nil),
 		onboardingSetting{step: "wake", question: "Should an answer wake Claude?", recommended: "wake", reason: "Claude can continue when you answer, even if you leave the terminal idle.",
-			options:   []SettingOption{{"wake", "Wake Claude"}, {"wait", "Wait until I message it"}},
-			summaries: []string{"", "Your answer waits until you interact with the agent again. The agent stays idle until you send it a message."}}),
+			options:   []SettingOption{{"wake", "Wake Claude"}, {"wait", "Wait until I next chat with the agent"}},
+			summaries: []string{"", "The agent stays idle until you send it a message."}}),
 	withOnboarding(field("setup.desktop_pane", connectionGroup, "Open the board in the Claude desktop app's browser pane",
 		"Only affects the Claude desktop app. In that pane Claude can operate the board as you, including answering your decisions. Leave this off to open the board in your own browser, where Claude cannot.", false,
 		func(c *Config) *bool { return &c.Setup.DesktopPane }, nil),

@@ -60,8 +60,8 @@ func TestOnboardingCardWording(t *testing.T) {
 	})
 	t.Run("wake", func(t *testing.T) {
 		_, o := cardOptions(t, "wake")
-		got := summaries(o)["wait|Wait until I message it"]
-		if !strings.Contains(got, "interact with the agent again") || !strings.Contains(got, "idle until you send it a message") {
+		got := summaries(o)["wait|Wait until I next chat with the agent"]
+		if got != "The agent stays idle until you send it a message." {
 			t.Errorf("wait summary = %q", got)
 		}
 	})

@@ -148,13 +148,13 @@ func (s *Service) AdvanceOnboarding(ctx context.Context, preferences SetupPrefer
 			next = setupPane
 		case setupPane:
 			preferences.DesktopPane = item.Choice == "pane"
-			next = setupTrial
+			next = setupTheme
 			if preferences.OfferService {
 				next = setupService
 			}
 		case setupService:
 			preferences.KeepRunning = item.Choice == "yes"
-			next = setupTrial
+			next = setupTheme
 		default:
 			return false, fmt.Errorf("unknown setup step %q", step)
 		}
@@ -194,11 +194,11 @@ func (s *Service) completeSetupTrial(ctx context.Context, tx *sql.Tx, b boardRec
 	if err := s.resolveSetupItem(ctx, tx, setup.ID, id, "An agent posted its first item."); err != nil {
 		return err
 	}
-	next, err := s.postSetupCard(ctx, tx, setup, setupTheme, SetupPreferences{})
+	done, err := s.postSetupCard(ctx, tx, setup, setupComplete, SetupPreferences{})
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=?,item_id=?,theme_baseline=NULL WHERE board_id=?`, setupTheme, next.ID, setup.ID)
+	_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=?,item_id=? WHERE board_id=?`, setupComplete, done.ID, setup.ID)
 	return err
 }
 
@@ -227,11 +227,22 @@ func (s *Service) advanceThemeStep(ctx context.Context, tx *sql.Tx, b boardRecor
 			return err
 		}
 	}
-	done, err := s.postSetupCard(ctx, tx, b, setupComplete, SetupPreferences{})
+	// An agent may have posted while the theme card was open. Then the
+	// first-post card has nothing left to wait for.
+	var posted bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM items i JOIN boards x ON x.id=i.board_id
+ WHERE x.mode NOT IN (?,?))`, onboardingMode, demoMode).Scan(&posted); err != nil {
+		return err
+	}
+	next := setupTrial
+	if posted {
+		next = setupComplete
+	}
+	card, err := s.postSetupCard(ctx, tx, b, next, SetupPreferences{})
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=?,item_id=? WHERE board_id=?`, setupComplete, done.ID, b.ID)
+	_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=?,item_id=? WHERE board_id=?`, next, card.ID, b.ID)
 	return err
 }
 

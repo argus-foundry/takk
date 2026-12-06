@@ -166,9 +166,9 @@ async function walk(browser, fixture, phone) {
   await matchesConfig(/^ *allow_override = false/m);
   assert.equal(await page.getByRole('heading', { name: /item kinds|item types/i }).count(), 0, 'the types card is gone');
   await seen('Should an answer wake Claude?');
-  await page.getByText(/interact with the agent again/).waitFor();
+  await page.getByText('The agent stays idle until you send it a message.', { exact: true }).waitFor();
   await shot('wake', 'Should an answer wake Claude?');
-  await choose('Wait until I message it');
+  await choose('Wait until I next chat with the agent');
   await matchesConfig(/^ *wake = false/m);
   await seen('Open the board inside the Claude desktop app?');
   const pane = card('Open the board inside the Claude desktop app?');
@@ -180,27 +180,10 @@ async function walk(browser, fixture, phone) {
   await shot('desktop-pane', 'Open the board inside the Claude desktop app?');
   await choose('Open in the app\'s browser pane');
   await matchesConfig(/^ *desktop_pane = true/m);
-  await seen('Open Claude and ask it to add something to your board.');
-  await page.getByRole('button', { name: 'Copy example prompt' }).waitFor();
-  if (!phone) {
-    await page.getByRole('button', { name: 'Copy example prompt' }).click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), emptyPrompt);
-  }
-  const posted = await page.request.post(fixture.origin + '/api/v1/boards/resolve', {
-    data: {}, headers: { Authorization: `Bearer ${fixture.agent}` },
-  });
-  assert.equal(posted.status(), 200);
-  const board = await posted.json();
-  assert.equal(board.mode, 'session');
-  const item = await page.request.post(fixture.origin + `/api/v1/boards/${board.id}/items`, {
-    data: { kind: 'fyi', subject: 'First real agent item' },
-    headers: { Authorization: `Bearer ${fixture.agent}` },
-  });
-  assert.equal(item.status(), 201);
   const themeTitle = 'Open Settings and try a different theme.';
   if (phone) await openTab(/^Actions/);
   await seen(themeTitle);
-  assert.equal(await page.getByRole('heading', { name: "You're set up", exact: true }).count(), 0, 'the walkthrough waits for the theme card');
+  assert.equal(await page.getByRole('heading', { name: 'Open Claude and ask it to add something to your board.' }).count(), 0, 'the first-post card waits for the theme card');
   await shot('theme', themeTitle);
   if (phone) {
     await card(themeTitle).getByRole('button', { name: 'Done', exact: true }).click();
@@ -212,6 +195,26 @@ async function walk(browser, fixture, phone) {
     await matchesConfig(/^theme = "sparse"/m);
     await page.locator('#settings-back').click();
   }
+  await seen('Open Claude and ask it to add something to your board.');
+  assert.equal(await page.getByRole('heading', { name: "You're set up", exact: true }).count(), 0, 'the walkthrough waits for the first post');
+  await page.getByRole('button', { name: 'Copy example prompt' }).waitFor();
+  if (!phone) {
+    await page.getByRole('button', { name: 'Copy example prompt' }).click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), emptyPrompt);
+  }
+  await shot('first-post', 'Open Claude and ask it to add something to your board.');
+  const posted = await page.request.post(fixture.origin + '/api/v1/boards/resolve', {
+    data: {}, headers: { Authorization: `Bearer ${fixture.agent}` },
+  });
+  assert.equal(posted.status(), 200);
+  const board = await posted.json();
+  assert.equal(board.mode, 'session');
+  const item = await page.request.post(fixture.origin + `/api/v1/boards/${board.id}/items`, {
+    data: { kind: 'fyi', subject: 'First real agent item' },
+    headers: { Authorization: `Bearer ${fixture.agent}` },
+  });
+  assert.equal(item.status(), 201);
+  if (phone) await openTab(/^FYIs/);
   await seen("You're set up");
   await shot('done', "You're set up");
   assert.equal(await page.getByRole('heading', { name: themeTitle }).count(), 0);

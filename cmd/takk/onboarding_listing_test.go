@@ -130,11 +130,6 @@ func TestOnboardingListing(t *testing.T) {
 	answer(card("Wake", ""), "wake")
 	answer(card("Desktop pane", ""), "browser")
 	answer(card("Login service", " *(only when quickstart offers it)*"), "yes")
-	card("First post", " *(action, not a decision)*")
-	agentCred := board.Bearer(agentToken.Secret)
-	if _, err := s.Post(ctx, agentCred, 0, board.PostInput{Kind: "fyi", Subject: "First real post"}); err != nil {
-		t.Fatal(err)
-	}
 	theme := card("Try a theme", " *(action, not a decision; closes when the saved theme changes, or you mark it done)*")
 	if !strings.HasPrefix(theme.Subject, "Open Settings") {
 		t.Fatalf("theme card = %+v", theme)
@@ -146,6 +141,11 @@ func TestOnboardingListing(t *testing.T) {
 	}
 	preferences.Theme = "prism"
 	if _, err := s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	card("First post", " *(action, not a decision; appears after the theme card closes)*")
+	agentCred := board.Bearer(agentToken.Secret)
+	if _, err := s.Post(ctx, agentCred, 0, board.PostInput{Kind: "fyi", Subject: "First real post"}); err != nil {
 		t.Fatal(err)
 	}
 	card("Done", " *(FYI)*")
