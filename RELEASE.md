@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.13
+
+- Decide: the Decisions/FYIs/Actions/Todos pill bar no longer sits on a dark rectangular block with a hard top border; the pills float on the page. A soft blurred backdrop with a faded edge appears only while the bar is stuck over scrolled content. No plugin change; no action for embedding hosts or REST clients.
+
 ### v0.14.12
 
 - Decision options: `board_post`, `board_update`, `board_kinds`, the server instructions and the board-usage skill now give the exact shape of `fields.options` (`{options: [{id, label, summary, upside, downside}], recommended, reason}`) with an example. The MCP tools also accept a flat array of labels or `{label, description}` objects with `fields.recommended` and `fields.reason` beside it, and make missing ids from labels. A rejected value names the property, such as `fields.options.options[1].label is required`. REST keeps the strict shape.

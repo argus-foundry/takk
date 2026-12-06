@@ -94,6 +94,17 @@ async function desktop(browser) {
   await show.click();
   await page.getByRole("heading", { name: "Parked update" }).waitFor();
   await shot(page, "after-desktop-toolbar");
+  // The pill bar floats on the page: no backdrop at rest, a soft one only while stuck over scrolled content.
+  const barLook = () => page.evaluate(() => { const t = document.querySelector(".toolbar"), c = getComputedStyle(t); return { bg: c.backgroundColor, shadow: c.boxShadow, stuck: t.hasAttribute("data-stuck") }; });
+  const rest = await barLook();
+  assert.ok(!rest.stuck && rest.bg === "rgba(0, 0, 0, 0)" && rest.shadow === "none", `toolbar at rest has no box: ${JSON.stringify(rest)}`);
+  await shot(page, "toolbar-at-rest");
+  await page.evaluate(() => { const filler = document.createElement("div"); filler.id = "e2e-filler"; filler.style.height = "3000px"; document.querySelector(".toolbar").parentElement.append(filler); document.scrollingElement.scrollTop = 400; });
+  await page.waitForFunction(() => document.querySelector(".toolbar").hasAttribute("data-stuck"));
+  assert.equal((await barLook()).shadow, "none", "no hard border line while stuck");
+  await shot(page, "toolbar-scrolled");
+  await page.evaluate(() => { document.querySelector("#e2e-filler").remove(); document.scrollingElement.scrollTop = 0; });
+  await page.waitForFunction(() => !document.querySelector(".toolbar").hasAttribute("data-stuck"));
   await page.getByRole("button", { name: "Hide deferred (1)" }).click();
   assert.equal(await page.getByRole("heading", { name: "Parked update" }).count(), 0);
 
