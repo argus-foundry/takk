@@ -15,7 +15,13 @@ node audio/synth.mjs
 - It is deterministic: the same inputs give a byte-identical WAV, because all randomness is seeded.
 - Each section and each event reseeds its own random generator. Retiming one event does not change the other sounds.
 
-Check the result:
+Check the result for repeated stretches (the score must never be a short phrase pasted to fill time):
+
+```
+node audio/loopcheck.mjs            # exits 1 and names the time when 3+ windows in a row are near copies of earlier ones
+```
+
+Then loudness and a spectrogram:
 
 ```
 ffmpeg -i out/audio/mix.wav -af ebur128=peak=true -f null -
@@ -41,18 +47,18 @@ Target: about -16 LUFS integrated, true peak under -1 dBTP. The script finds the
 | 28-38.5 | crt, fly | Falling-digit pentatonic arp in 16ths. The drone climbs about an octave and a half. The lowpass opens up to 9 kHz. | `code_flood`: noise riser, arp and glitch stutters. `box_appear`: click and two-note chime. `glass_break`: crack, thump and a shower of high pings. `fly_start`: eight doppler whooshes, a pitch sweep and a rising noise bed. `flash`: sweep, noise-burst impact and sub boom, then everything is gated to near silence until about 38.9 s. |
 | 38.5-54 | loft, walk | D dorian, 85.7 bpm. The beat length is the footstep spacing, and the bar grid is anchored so `footsteps[0]` lands on a downbeat. Chords are Dm9, G6, Cmaj7, Am7. Parts: 16-step triangle bass, soft square pad with chorus, pulse arp, offbeat noise hat, and an 8-bar melody. | `cards_fly`: whoosh and pop. `footsteps`: soft thumps. `card_take`: two-note blip. |
 | 54-57 | zoom | The theme fades out. | `zoom_whoosh`: swelling whoosh. `pixelize`: bit-crushed crackle plus blocky blips, denser toward the end. |
-| 57-85 | real | G major, 108 bpm. Chords G, D, Em, C, then Em, C, D, G. Parts: tidy bass eighths, soft kick, clap, 8th hats, bright pulse arp from bar 2, lead from bar 4. The music fades out from 80.5 s to 84.8 s. | The real events, as listed under Inputs. |
+| 41-85 | pixboard, real | G major, one 19-bar arrangement laid out on the video's own beats. Bar 4 is the real board arriving, bar 16 is Submit and bar 18 is the final chord under "All clear". The tempo is whatever puts 12 bars between the board arriving and Submit (about 104 bpm for this cut; it falls back to 108 bpm if the capture is retimed far enough to leave 98-114). Bars 0-3 set-up (sparse bass, pad, arp from bar 2, snare fill). Bars 4-7 theme A (full groove, lead). Bars 8-11 theme B (new lead on a pulse with chorus, syncopated kick, new bass line, 16th hats, bells). Bars 12-15 bridge (Am D C Dsus: drums drop out for two bars, then pumping bass, a snare roll and a riser). Bars 16-17 payoff (four on the floor, octave bass, high lead with an octave double, bells). Bar 18 the final G chord, then it rings out. No bar is repeated to fill time. | The real events, as listed under Inputs. `submit` sets the grid. |
 | 85-91 | endcard | Nothing but the sting and its tail. | `endcard_sting`: G major add9 chord, triangle sub, bells. A squared fade over the last 0.6 s ends in silence at 91.0. |
 
 ## Retiming
 
 - To retime SFX, edit `events` in `timeline.json` and rerun. Event-driven sounds follow automatically.
 - To retime the real section, write `out/real_events.json`, or edit `real_events_default`, and rerun.
-- Musical grids follow the timeline. Section starts come from `scenes`. The loft beat comes from `events.footsteps`. The real groove is anchored to `scenes.real.start`.
+- Musical grids follow the timeline. Section starts come from `scenes`. The loft beat comes from `events.footsteps`. The real section's bar grid is anchored to the `submit` event in the real events (see the section map), so retiming the capture moves the arrangement with it.
 - Hard-coded musical choices live in the chord tables near each section header:
   - `TENS`
   - `LOFT` and `LOFT_MEL`
-  - `REAL` and `REAL_MEL`
+  - `REAL`, `FORM` and the `LEAD_*` melodies
 - The bus balance is `TRIM` near the end of the mix stage. The master gain adjusts itself to the loudness target.
 
 ## Layout

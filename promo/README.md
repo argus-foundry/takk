@@ -19,7 +19,8 @@ Run these from the repository root. Each step writes under `promo/out/`.
 
 1. Pixel story and end card: `NODE_PATH=/path/to/node_modules promo/build-story.sh` writes `out/story.mp4` and `out/endcard.mp4`.
 2. Real board scene: `TAKK_BIN=bin/takk NODE_PATH=/path/to/node_modules promo/board/run.sh` writes `out/real_1080p.mp4`, `out/board.gif` and `out/real_events.json`. It runs a throwaway server with demo data under `promo/run/`. See [board/README.md](board/README.md).
-3. Score and sound effects: `node promo/audio/synth.mjs` writes `out/audio/mix.wav`. See [audio/README.md](audio/README.md).
+   - The capture script is written against the Decide UI as it was when the cut was made (it clicks "Take the recommendations", which the 1.1.0 UI no longer has). With a binary from a current `make build` it stops at about 11.2 s with `no target for ... Take the recommendations`. To re-capture, use a binary from the same era as the cut, or update the script's selectors for the current UI first.
+3. Score and sound effects: `node promo/audio/synth.mjs` writes `out/audio/mix.wav`. See [audio/README.md](audio/README.md). Then `node promo/audio/loopcheck.mjs` confirms no stretch of the score is a near copy of an earlier one.
 4. Assemble: `promo/assemble.sh` joins the three video segments, muxes the score and writes `out/takk-promo.mp4` at 1080p.
 
 `timeline.json` holds the scene and event times every step reads.

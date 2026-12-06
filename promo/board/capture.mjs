@@ -33,7 +33,8 @@ function buildScript(ids) {
   move({ css: `#decision-${ids.ship} .opt[data-choice="1"]`, fx: .5, fy: .35 }, 0.95); click("click", "pick the recommended option: Flag it, ship Friday", true); wait(0.5);
   move({ css: `#decision-${ids.ship}`, fx: .45, fy: .5 }, 0.4); click("click", "reopen the folded card to add a note"); wait(0.25);
   move({ css: `#note-${ids.ship}`, fx: .3, fy: .5 }, 0.3); click("click", "focus the note box");
-  at("type", { sel: `#note-${ids.ship}`, text: "go slow on payments", cps: 17 / K }); ev.push({ t, type: "type_note", note: "go slow on payments (typed, 17 chars/s)" }); t += (19 / 17 + 0.2) * K;
+  const NOTE = "double check for race conditions before you commit", NOTE_CPS = 36;   // typed faster than the old short note so the beat stays about the same length
+  at("type", { sel: `#note-${ids.ship}`, text: NOTE, cps: NOTE_CPS / K }); ev.push({ t, type: "type_note", note: `${NOTE} (typed, ${NOTE_CPS} chars/s)` }); t += (NOTE.length / NOTE_CPS + 0.2) * K;
   at("key", { key: "Escape" }); ev.push({ t: t + 0.05, type: "fold", note: "note saved, card folds back with 'with note'" }); wait(0.4);
   move(btn("Take the recommendations"), 0.4); click("click", "take the recommendation for the second decision", true); wait(0.3);
   move(tab("FYIs"), 0.3); click("click", "tab: FYIs"); wait(0.12);
@@ -47,7 +48,7 @@ function buildScript(ids) {
   move({ css: "#desktop-nav .rail-row", nth: 2, fx: .4 }, 0.4); click("click", "open the Docs sweep board"); wait(0.25);
   move(tab("Todos"), 0.3); click("click", "tab: Todos"); wait(0.12);
   move(btn("Done"), 0.3); click("click", "third board: todo done", true); wait(0.35);
-  move({ css: "#review" }, 0.45); click("click", "Review queued"); wait(0.85);
+  move({ css: "#review" }, 0.45); click("click", "Review queued"); wait(0.55);   // 0.3 shorter than before: pays back the longer note so submit and the agent log land where they did
   move({ css: "#submit" }, 0.4); at("submit"); click("submit", "Submit queued responses"); wait(0.3);
   return { acts, ev, tSubmit: ev.find(e => e.type === "submit").t };
 }
@@ -105,7 +106,7 @@ const PAGE_FN = () => {
   const LINES = [
     { at: 0.5, text: "$ takk wait --board checkout-redesign", cls: "d", cps: 60 },
     { at: 1.2, text: "waiting for answers...", cls: "d", cps: 50 },
-    { at: 2.0, text: "answer received: Flag it, ship Friday (note: go slow on payments)", cls: "g", cps: 70 },
+    { at: 2.0, text: "answer received: Flag it, ship Friday (note: double check for race conditions before you commit)", cls: "g", cps: 70 },
     { at: 3.4, text: "continuing: opening PR...", cls: "", cps: 40 },
     { at: 4.3, text: "flag checkout_v2 at 10% of traffic", cls: "d", cps: 55 },
   ];

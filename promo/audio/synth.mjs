@@ -493,53 +493,157 @@ const LOFT_MEL = [ // [midi, beats] per bar (originally composed motif in D dori
 })();
 
 // ======================================================================
-// SECTION 6: real board (57 - 85): G major, 108 bpm, clean groove
+// SECTION 6: pixel board + real board (41 - 85): G major, one 19-bar arrangement
 // ======================================================================
+// The score is laid out on the video's own beats, not on a fixed loop length:
+//   bar 4  = the real board arrives (scenes.real.start, the pixelize dissolve ends)
+//   bar 16 = the human hits Submit (the submit event in the real events)
+//   bar 18 = the final tonic, ringing under the "All clear" shimmer
+// The tempo is whatever fits 12 bars between those two moments (about 104 bpm for this cut).
+// If the capture is retimed so that tempo leaves 98-114 bpm, the score falls back to 108 bpm
+// and anchors only on the submit.
 const R0 = (S.pixboard || S.real).start, R1 = S.real.end, RE0 = S.real.start;
-const BEAT_R = 60 / 108, BAR_R = BEAT_R * 4;
+const evAt = (type) => { const e = realEvents.find((x) => x && x.type === type && typeof x.t === 'number'); return e ? RE0 + e.t : null; };
+const T_SUBMIT = evAt('submit') ?? RE0 + 27.6;
+let BAR_R = (T_SUBMIT - RE0) / 12;
+if (240 / BAR_R < 98 || 240 / BAR_R > 114) { console.warn(`real section would need ${(240 / BAR_R).toFixed(1)} bpm; using 108 bpm anchored on the submit`); BAR_R = 240 / 108; }
+const BEAT_R = BAR_R / 4;
+const G0 = T_SUBMIT - 16 * BAR_R;   // start of bar 0
 const REAL = {
   G: { bass: 43, tones: [67, 71, 74, 79] }, D: { bass: 50, tones: [66, 69, 74, 78] },
   Em: { bass: 40, tones: [64, 67, 71, 76] }, C: { bass: 48, tones: [64, 67, 72, 76] },
+  Am: { bass: 45, tones: [69, 72, 76, 79] }, Dsus: { bass: 50, tones: [67, 69, 74, 79] },
 };
-const REAL_MEL = { // original 1-bar motifs, [midi, beats]
-  G: [[79, 1.5], [74, 0.5], [71, 1], [74, 1]],
-  D: [[78, 1.5], [74, 0.5], [69, 1], [74, 1]],
-  Em: [[76, 1], [79, 1], [83, 1], [79, 1]],
-  C: [[84, 1], [79, 1], [76, 2]],
+// Form (bar -> chord). Each part has its own melody, bass line, drums and arp so no bar-length phrase
+// is simply repeated to fill time:
+//   0-3   set-up   (pixel board)  G Em C D    pad, soft groove, arp from bar 2, snare fill into the drop
+//   4-7   theme A  (board arrives) G D Em C    full groove, the lead theme
+//   8-11  theme B  (answer phrase) Em C G D    syncopated kick, new bass line, new lead, bells
+//   12-15 bridge   (clicking through boards) Am D C Dsus   drums drop out, long notes, then a snare roll and riser
+//   16-17 payoff   (Submit)        G | C-D     four on the floor, octave bass, high lead with its octave double
+//   18    close                    G           final chord, then it rings out under "All clear"
+const FORM = ['G', 'Em', 'C', 'D', 'G', 'D', 'Em', 'C', 'Em', 'C', 'G', 'D', 'Am', 'D', 'C', 'Dsus', 'G', ['C', 'D'], 'G'];
+const LEAD_A = { // theme A: one bar per chord, [midi, beats]
+  G: [[79, 1.5], [74, 0.5], [71, 1], [74, 1]], D: [[78, 1.5], [74, 0.5], [69, 1], [74, 1]],
+  Em: [[76, 1], [79, 1], [83, 1], [79, 1]], C: [[84, 1], [79, 1], [76, 2]],
 };
+const LEAD_B = [ // theme B (bars 8-11): climbs where A falls, ends on a half cadence
+  [[71, 1], [76, 1], [79, 1.5], [76, 0.5]], [[79, 1], [76, 1], [72, 1], [76, 1]],
+  [[74, 1], [79, 1], [83, 1.5], [81, 0.5]], [[78, 1], [81, 1], [78, 1], [74, 1]],
+];
+const LEAD_BRIDGE = [ // bars 12-15: long notes, rising into the downbeat
+  [[81, 2], [79, 1], [76, 1]], [[78, 2], [74, 1], [78, 1]], [[79, 1], [84, 1], [83, 1], [79, 1]], [[81, 1], [79, 1], [81, 1], [86, 1]],
+];
+const LEAD_PAYOFF = [ // bars 16-18: Submit lands on bar 16, the last bar holds the tonic
+  [[79, 1], [83, 1], [86, 1.5], [83, 0.5]], [[84, 1], [79, 1], [86, 1], [81, 1]], [[79, 3], [74, 1]],
+];
 (function real() {
   seed(701);
-  const progA = ['G', 'D', 'Em', 'C'], progB = ['Em', 'C', 'D', 'G'];
-  const nBars = Math.ceil((R1 - R0) / BAR_R) + 1;
-  for (let b = 0; b < nBars; b++) {
-    const bt = R0 + b * BAR_R;
-    if (bt >= R1 - 1.0) break;
-    const name = b < 8 ? progA[b % 4] : b < 12 ? progB[b % 4] : 'G', c = REAL[name];
-    const ramp = clamp(b / 4, 0, 1);
-    // bass: tidy eighths, root / octave
-    const pat = [0, 0, 12, 0, 0, 0, 12, 7];
-    for (let k = 0; k < 8; k++) tone(B.real, bt + k * BEAT_R / 2, BEAT_R / 2 * 0.62, mtof(c.bass + pat[k]), { wave: 'pulse', duty: 0.5, vol: (k % 2 ? 0.13 : 0.17) * 0.9, a: 0.003, d: 0.05, s: 0.6, r: 0.04, lp: 900 });
-    // kick on 1 & 3, clap on 2 & 4 from bar 2, hats on eighths
-    for (const k of [0, 2]) tone(B.real, bt + k * BEAT_R, 0.14, 120, { wave: 'sine', slide: -22, vol: 0.22, a: 0.001, d: 0.1, s: 0, r: 0.03 });
-    if (b >= 2) for (const k of [1, 3]) noise(B.real, bt + k * BEAT_R, 0.12, { type: 'bp', f0: 1900, q: 1.1, tau: 0.045, vol: 0.06 });
-    for (let k = 0; k < 8; k++) noise(B.real, bt + k * BEAT_R / 2, 0.05, { type: 'hp', f0: 8000, q: 1, tau: 0.014, vol: k % 2 ? 0.032 : 0.02, pan: k % 2 ? 0.25 : -0.25 });
-    // bright pulse arp, 16ths, builds in
-    if (b >= 2) {
-      const seq = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 3, 2];
-      for (let k = 0; k < 16; k++) {
-        const m = c.tones[seq[k]] + (k % 4 === 3 ? 0 : 0);
-        tone(B.realArp, bt + k * BEAT_R / 4, BEAT_R / 4 * 0.55, mtof(m), { wave: 'pulse', duty: k % 2 ? 0.125 : 0.25, vol: 0.036 * lerp(0.5, 1, clamp((b - 2) / 3, 0, 1)), pan: Math.sin(k * 0.9) * 0.5, a: 0.002, d: 0.05, s: 0.2, r: 0.05 });
-      }
-      // soft pad under the arp
-      c.tones.slice(0, 3).forEach((m, k) => tone(B.real, bt, BAR_R + 0.2, mtof(m - 12), { wave: 'square', duty: 0.5, vol: 0.022 * ramp, a: 0.3, d: 0.4, s: 0.7, r: 0.5, chorus: 7, lp: 1500, pan: (k - 1) * 0.3 }));
+  const lead = (t, notes, o = {}) => {
+    let tt = t;
+    for (const [m, beats] of notes) {
+      tone(B.realArp, tt, beats * BEAT_R * 0.9, mtof(m), { wave: 'pulse', duty: o.duty ?? 0.5, vol: o.vol ?? 0.07, vib: 0.005, vibRate: 5.5, a: 0.008, d: 0.1, s: 0.65, r: o.r ?? 0.18, lp: 4500, pan: o.pan ?? 0.05, chorus: o.chorus ?? 0 });
+      if (o.double) tone(B.realArp, tt, beats * BEAT_R * 0.9, mtof(m + o.double), { wave: 'pulse', duty: 0.25, vol: (o.vol ?? 0.07) * 0.45, a: 0.01, d: 0.1, s: 0.5, r: 0.15, lp: 6000, pan: -0.15 });
+      tt += beats * BEAT_R;
     }
-    // lead, from bar 4
-    if (b >= 4) {
-      let t = bt;
-      REAL_MEL[name].forEach(([m, beats]) => {
-        tone(B.realArp, t, beats * BEAT_R * 0.9, mtof(m), { wave: 'pulse', duty: 0.5, vol: 0.07, vib: 0.005, vibRate: 5.5, a: 0.008, d: 0.1, s: 0.65, r: 0.18, lp: 4500, pan: 0.05 });
-        t += beats * BEAT_R;
+  };
+  const kick = (t, v = 0.22) => tone(B.real, t, 0.14, 120, { wave: 'sine', slide: -22, vol: v, a: 0.001, d: 0.1, s: 0, r: 0.03 });
+  const clap = (t, v = 0.06) => noise(B.real, t, 0.12, { type: 'bp', f0: 1900, q: 1.1, tau: 0.045, vol: v });
+  const hat = (t, v, pan) => noise(B.real, t, 0.05, { type: 'hp', f0: 8000, q: 1, tau: 0.014, vol: v, pan });
+  const crash = (t, v) => noise(B.real, t, 0.9, { type: 'hp', f0: 5200, q: 0.8, tau: 0.3, vol: v });
+  const bassLine = (bt, c, pat, vol = 0.9, wave = 'pulse') => pat.forEach((off, k) => {
+    if (off === null) return;
+    tone(B.real, bt + k * BEAT_R / 2, BEAT_R / 2 * 0.62, mtof(c.bass + off), { wave, duty: 0.5, vol: (k % 2 ? 0.13 : 0.17) * vol, a: 0.003, d: 0.05, s: 0.6, r: 0.04, lp: 900 });
+  });
+  const pad = (bt, c, vol, len = BAR_R + 0.2, rel = 0.5) => c.tones.slice(0, 3).forEach((m, k) => tone(B.real, bt, len, mtof(m - 12), { wave: 'square', duty: 0.5, vol, a: 0.3, d: 0.4, s: 0.7, r: rel, chorus: 7, lp: 1500, pan: (k - 1) * 0.3 }));
+  const arp = (bt, c, seq, vol, o = {}) => seq.forEach((idx, k) => {
+    if (idx === null) return;
+    tone(B.realArp, bt + k * BEAT_R / 4, BEAT_R / 4 * 0.55, mtof(c.tones[idx] + (o.oct && k >= 8 ? 12 : 0)), { wave: 'pulse', duty: k % 2 ? 0.125 : 0.25, vol, pan: Math.sin(k * 0.9) * 0.5, a: 0.002, d: 0.05, s: 0.2, r: 0.05 });
+  });
+  const SEQ_A = [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 3, 2];
+  const SEQ_B = [3, 2, 1, 0, 1, 2, 3, 2, 3, 2, 1, 2, 3, 2, 1, 0];
+  const SEQ_P = [0, 2, 1, 3, 2, 3, 1, 3, 0, 2, 1, 3, 2, 3, 3, 2];
+  const hats8 = (bt, v) => { for (let k = 0; k < 8; k++) hat(bt + k * BEAT_R / 2, k % 2 ? v * 1.6 : v, k % 2 ? 0.25 : -0.25); };
+  const hats16 = (bt, v) => { for (let k = 0; k < 16; k++) hat(bt + k * BEAT_R / 4, (k % 4 === 0 ? 1.1 : k % 2 ? 0.55 : 0.8) * v, k % 2 ? 0.3 : -0.3); };
+
+  for (let b = 0; b < FORM.length; b++) {
+    const bt = G0 + b * BAR_R;
+    if (bt + BAR_R < R0) continue;
+    const chords = Array.isArray(FORM[b]) ? FORM[b] : [FORM[b]];
+    const c = REAL[chords[0]];
+    const part = b < 4 ? 'setup' : b < 8 ? 'A' : b < 12 ? 'B' : b < 16 ? 'bridge' : b < 18 ? 'payoff' : 'close';
+
+    if (part === 'setup') {
+      // sparse start: root and fifth on 1 and 3, then eighths; pad and arp swell in
+      if (b < 2) [[0, 0], [2, 7]].forEach(([beat, off]) => tone(B.real, bt + beat * BEAT_R, BEAT_R * 1.6, mtof(c.bass + off), { wave: 'tri', steps: 16, vol: 0.2, a: 0.01, d: 0.1, s: 0.8, r: 0.12 }));
+      else bassLine(bt, c, [0, 0, 12, 0, 0, 0, 12, 7], 0.8);
+      kick(bt, 0.2); kick(bt + 2 * BEAT_R, 0.18);
+      if (b >= 2) { clap(bt + BEAT_R, 0.045); clap(bt + 3 * BEAT_R, 0.045); }
+      hats8(bt, b < 2 ? 0.012 : 0.02);
+      pad(bt, c, 0.016 + 0.004 * b);
+      if (b >= 2) arp(bt, c, SEQ_A, 0.026 + 0.006 * (b - 2));
+      if (b === 3) { for (const k of [3, 3.25, 3.5, 3.75]) clap(bt + k * BEAT_R, 0.03 + 0.03 * (k - 3) / 0.75); }   // fill into the drop
+    } else if (part === 'A') {
+      if (b === 4) crash(bt, 0.07);
+      bassLine(bt, c, [0, 0, 12, 0, 0, 0, 12, 7]);
+      kick(bt); kick(bt + 2 * BEAT_R); clap(bt + BEAT_R); clap(bt + 3 * BEAT_R);
+      hats8(bt, 0.02); arp(bt, c, SEQ_A, 0.036); pad(bt, c, 0.022);
+      lead(bt, LEAD_A[chords[0]], b >= 6 ? { vol: 0.072 } : {});
+    } else if (part === 'B') {
+      if (b === 8) crash(bt, 0.05);
+      bassLine(bt, c, [0, 12, 0, 7, 0, 12, 14, 12]);
+      for (const k of [0, 1.5, 2, 3.5]) kick(bt + k * BEAT_R, k % 1 ? 0.17 : 0.22);
+      clap(bt + BEAT_R); clap(bt + 3 * BEAT_R); clap(bt + 3.5 * BEAT_R, 0.025);
+      hats16(bt, 0.024); arp(bt, c, SEQ_B, 0.034, { oct: true }); pad(bt, c, 0.024);
+      lead(bt, LEAD_B[b - 8], { duty: 0.25, vol: 0.078, chorus: 5 });
+      bell(B.real, bt, c.tones[3] + 12, { vol: 0.03, len: 1.4, pan: b % 2 ? 0.35 : -0.35 });
+      bell(B.real, bt + 2.5 * BEAT_R, c.tones[1] + 24, { vol: 0.02, len: 1.0, pan: b % 2 ? -0.3 : 0.3 });
+    } else if (part === 'bridge') {
+      const i = b - 12;
+      if (i < 2) { // stripped: long bass, offbeat hats, pad forward, slow arp
+        tone(B.real, bt, BEAT_R * 2, mtof(c.bass), { wave: 'tri', steps: 16, vol: 0.2, a: 0.01, d: 0.1, s: 0.85, r: 0.15 });
+        tone(B.real, bt + 2 * BEAT_R, BEAT_R * 2, mtof(c.bass + 7), { wave: 'tri', steps: 16, vol: 0.17, a: 0.01, d: 0.1, s: 0.85, r: 0.15 });
+        for (const k of [0.5, 1.5, 2.5, 3.5]) hat(bt + k * BEAT_R, 0.026, k > 2 ? 0.3 : -0.3);
+        pad(bt, c, 0.03, BAR_R + 0.4, 0.8);
+        for (let k = 0; k < 8; k++) tone(B.realArp, bt + k * BEAT_R / 2, BEAT_R * 0.42, mtof(c.tones[[0, 1, 2, 3, 2, 1, 2, 3][k]] + 12), { wave: 'pulse', duty: 0.125, vol: 0.026, pan: k % 2 ? 0.4 : -0.4, a: 0.002, d: 0.08, s: 0.15, r: 0.1 });
+        lead(bt, LEAD_BRIDGE[i], { vol: 0.058, duty: 0.5, r: 0.3 });
+      } else { // the build: pumping bass, clap on 2 and 4, then a snare roll and a riser
+        for (let k = 0; k < 4; k++) tone(B.real, bt + k * BEAT_R, BEAT_R * 0.8, mtof(c.bass), { wave: 'pulse', duty: 0.5, vol: 0.17, a: 0.003, d: 0.05, s: 0.6, r: 0.04, lp: 900 });
+        kick(bt, 0.2); kick(bt + 2 * BEAT_R, 0.2);
+        hats8(bt, 0.022); pad(bt, c, 0.03, BAR_R + 0.4, 0.8);
+        const vol = i === 2 ? 0.03 : 0.04;
+        arp(bt, c, SEQ_A, vol);
+        if (i === 2) { clap(bt + BEAT_R); clap(bt + 3 * BEAT_R); }
+        else { // snare roll over beats 2-4, last sixteenth left empty so the downbeat lands clean
+          kick(bt + BEAT_R, 0.16); kick(bt + 3 * BEAT_R, 0.16);
+          for (let k = 4; k < 15; k++) clap(bt + k * BEAT_R / 4, 0.02 + 0.075 * ((k - 4) / 10) ** 1.5);
+        }
+        lead(bt, LEAD_BRIDGE[i], { vol: 0.066, r: 0.2 });
+        // riser across bars 14-15
+        if (i === 2) noise(B.real, bt, BAR_R * 2 - 0.12, { type: 'bp', f0: 400, f1: 6500, q: 1.4, curve: 1.4, vol: 0.1, pan: -0.3, pan1: 0.3, env: (u) => 0.1 + 0.9 * u * u });
+      }
+    } else if (part === 'payoff') {
+      if (b === 16) { crash(bt, 0.1); }
+      const octaveBass = [0, 12, 0, 12, 0, 12, 0, 12];
+      if (chords.length === 1) bassLine(bt, c, octaveBass, 1.05);
+      else chords.forEach((nm, h) => bassLine(bt + h * 2 * BEAT_R, REAL[nm], [0, 12, 0, 12], 1.05));
+      for (let k = 0; k < 4; k++) kick(bt + k * BEAT_R, k % 2 ? 0.16 : 0.23);
+      clap(bt + BEAT_R, 0.07); clap(bt + 3 * BEAT_R, 0.07);
+      hats16(bt, 0.026);
+      chords.forEach((nm, h) => {
+        const cc = REAL[nm], hb = bt + h * (chords.length === 1 ? 0 : 2 * BEAT_R), seq = chords.length === 1 ? SEQ_P : SEQ_P.slice(0, 8);
+        arp(hb, cc, seq, 0.04, { oct: true }); pad(hb, cc, 0.026, chords.length === 1 ? BAR_R + 0.2 : 2 * BEAT_R + 0.2);
       });
+      lead(bt, LEAD_PAYOFF[b - 16], { vol: 0.078, chorus: 6, double: 12 });
+      [91, 95, 98].forEach((m, k) => bell(B.real, bt + k * 0.07, m - (b === 17 ? 5 : 0), { vol: 0.03, len: 1.4, pan: (k - 1) * 0.4 }));
+    } else { // close: the last chord, the drums stop, a few sparkles dissolve
+      kick(bt, 0.25); crash(bt, 0.09);
+      tone(B.real, bt, BAR_R * 1.3, mtof(c.bass), { wave: 'tri', steps: 16, vol: 0.26, a: 0.01, d: 0.3, s: 0.7, r: 1.0 });
+      tone(B.real, bt, BAR_R * 1.3, mtof(c.bass - 12), { wave: 'sine', vol: 0.12, a: 0.02, d: 0.4, s: 0.6, r: 1.0 });
+      pad(bt, c, 0.034, BAR_R * 1.3, 1.2);
+      lead(bt, LEAD_PAYOFF[2], { vol: 0.07, chorus: 6, double: 12, r: 1.0 });
+      [79, 83, 86, 91, 95, 98].forEach((m, k) => tone(B.realArp, bt + 0.25 + k * BEAT_R / 2, BEAT_R * 0.5, mtof(m), { wave: 'pulse', duty: 0.125, vol: 0.03 * (1 - k / 7), pan: Math.sin(k) * 0.5, a: 0.002, d: 0.08, s: 0.15, r: 0.2 }));
+      bell(B.real, bt + 0.05, 91, { vol: 0.045, len: 2.2 });
     }
   }
   // ---- UI sound effects from real events ----
@@ -636,7 +740,7 @@ lowpassFixed(B.theme, 5200);
 reverb(B.theme, { room: 0.88, damp: 0.45, wet: 0.24 });
 
 // real: fade in at the dissolve, gentle fade out with the picture
-applyGain(B.real, [[0, 0], [R0 - 0.05, 0], [R0 + 0.4, 1], [R1 - 4.5, 1], [R1 - 0.2, 0], [TOTAL, 0]]);
+{ const tIn = Math.max(R0 - 0.05, G0 - 0.2), tClose = G0 + 18 * BAR_R; applyGain(B.real, [[0, 0], [tIn, 0], [tIn + 0.5, 1], [tClose + 1.5, 1], [Math.min(R1 + 0.3, tClose + 3.6), 0], [TOTAL, 0]]); }
 reverb(B.real, { room: 0.8, damp: 0.4, wet: 0.14 });
 
 // sfx: hard duck right after the flash for the "sudden silence"

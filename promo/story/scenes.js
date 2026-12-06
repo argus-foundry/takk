@@ -312,8 +312,8 @@ function pixelDecide(S, t) {
     pt(S, l1.slice(0, n), 100, 28, '#e5e7eb', 1); if (n > 21) pt(S, l2.slice(0, n - 21), 100, 38, '#e5e7eb', 1);
     const sel = t >= 5.2, up = k => Math.round((1 - easeOut(clamp((t - k) / .3))) * 10), on = k => t >= k;
     if (on(3.6)) { const y = 52 + up(3.6); R(S, 100, y, 204, 26, sel ? '#34d399' : '#1f2937'); pt(S, 'A  FLAG IT, SHIP FRIDAY', 108, y + 5, sel ? '#06281a' : '#cbd5e1'); pt(S, '* RECOMMENDED', 108, y + 15, sel ? '#0a4a2a' : '#34d399'); if (sel && t < 5.45) R(S, 100, y, 204, 26, 'rgba(255,255,255,.25)'); }
-    if (on(3.85)) { const y = 84 + up(3.85); R(S, 100, y, 204, 26, '#1f2937'); pt(S, 'B  HOLD FOR REVIEW', 108, y + 9, '#cbd5e1'); }
-    if (on(4.1)) { const y = 116 + up(4.1), note = 'GO SLOW ON PAYMENTS', nn = Math.floor(clamp((t - 6.0) / 1.6) * note.length); R(S, 100, y, 204, 18, '#1a222d'); if (nn > 0) pt(S, note.slice(0, nn), 108, y + 5, '#e5e7eb'); else pt(S, 'ADD A NOTE...', 108, y + 5, '#6b7280'); if (t > 5.9 && (t * 2.5 | 0) % 2) R(S, 108 + (nn ? ptw(note.slice(0, nn)) + 2 : 0), y + 4, 1, 9, '#e5e7eb'); }
+    if (on(3.85)) { const y = 81 + up(3.85); R(S, 100, y, 204, 26, '#1f2937'); pt(S, 'B  HOLD FOR REVIEW', 108, y + 9, '#cbd5e1'); }
+    if (on(4.1)) { const y = 110 + up(4.1), note = ['DOUBLE CHECK FOR RACE', 'CONDITIONS BEFORE YOU COMMIT'], full = note.join(' '), nn = Math.floor(clamp((t - 6.0) / 1.6) * full.length), a = Math.min(nn, note[0].length + 1), b = Math.max(0, nn - note[0].length - 1); R(S, 100, y, 204, 25, '#1a222d'); if (nn > 0) { pt(S, note[0].slice(0, a), 108, y + 4, '#e5e7eb'); if (b > 0) pt(S, note[1].slice(0, b), 108, y + 14, '#e5e7eb'); } else pt(S, 'ADD A NOTE...', 108, y + 9, '#6b7280'); if (t > 5.9 && (t * 2.5 | 0) % 2) { const onSecond = b > 0; R(S, 108 + (nn ? ptw((onSecond ? note[1].slice(0, b) : note[0].slice(0, a))) + 2 : 0), y + (nn ? (onSecond ? 13 : 3) : 8), 1, 9, '#e5e7eb'); } }
     if (on(4.3)) { const press = t >= 8.4 && t < 8.5 ? 1 : 0, y = 138 + press; R(S, 238, y, 66, 14, sel ? '#34d399' : '#26303c'); ptc(S, 'SUBMIT', 271, y + 4, sel ? '#06281a' : '#6b7280'); }
     // pointer: A, then the note, then SUBMIT
     const path = [[4.4, 290, 150], [5.1, 196, 66], [5.5, 196, 66], [5.95, 150, 125], [7.7, 150, 125], [8.35, 270, 144], [8.5, 270, 144]];
@@ -324,10 +324,10 @@ function pixelDecide(S, t) {
     for (let k = 0; k < 2; k++) { const d = clamp((t - 8.5 - k * .15) / .5); if (d <= 0 || d >= 1) continue; const e = ease(d); R(S, 200 + (260 - 200) * e, 36 + (118 - 36) * e - Math.sin(e * Math.PI) * 14, 14, 9, K[3 - k * 3]); }
     const tk = clamp((t - 8.9) / .4), ty = Math.round(180 - 80 * easeOut(tk));
     if (tk > 0) {
-      R(S, 128, ty, 184, 52, '#04100a'); R(S, 128, ty, 184, 8, '#1f2a38'); pt(S, 'AGENT-1  CHECKOUT', 134, ty + 1, '#9ad8b0'); R(S, 128, ty, 184, 1, '#34d399');
-      const L = ['$ TAKK WAIT', 'ANSWER: A', 'NOTE: GO SLOW ON PAYMENTS', 'AGENT-1 WAKES. CONTINUING...'];
-      let n = Math.floor(Math.max(0, t - 9.1) * 40);
-      L.forEach((ln, i) => { const m = Math.min(ln.length, n); n -= ln.length; if (m > 0) pt(S, ln.slice(0, m), 134, ty + 12 + i * 9, i === 3 ? '#7bff9a' : '#9ad8b0'); });
+      R(S, 128, ty, 184, 61, '#04100a'); R(S, 128, ty, 184, 8, '#1f2a38'); pt(S, 'AGENT-1  CHECKOUT', 134, ty + 1, '#9ad8b0'); R(S, 128, ty, 184, 1, '#34d399');
+      const L = ['$ TAKK WAIT', 'ANSWER: A', 'NOTE: DOUBLE CHECK FOR RACE', 'CONDITIONS BEFORE YOU COMMIT', 'AGENT-1 WAKES. CONTINUING...'];
+      let n = Math.floor(Math.max(0, t - 9.1) * 75);
+      L.forEach((ln, i) => { const m = Math.min(ln.length, n); n -= ln.length; if (m > 0) pt(S, ln.slice(0, m), 134, ty + 12 + i * 9, i === 4 ? '#7bff9a' : '#9ad8b0'); });
       glow(S, 220, ty + 26, 90, '#34d399', .06 + (t > 10.9 ? .06 : 0), .4);
     }
   }
@@ -348,19 +348,11 @@ function sceneZoom(S, t, g) {
 function sceneEnd(S, t, g) {
   R(S, 0, 0, W, H, '#020604');
   for (let c = 0; c < 40; c++) { const col = c * 8 + 3, head = (t * (10 + hr(c, 1) * 14) + hr(c, 2) * 200) % 260 - 20; for (let k = 0; k < 8; k++) { const y = head - k * 8; if (y < -8 || y > H) continue; pt(S, String(Math.floor(hr(c, k, Math.floor(t * 4)) * 10)), col, y, `rgba(40,200,100,${.35 - k * .04})`); } }
-  const a = clamp((t - .4) / .6);
-  // eye: argus logo, drawn from the Argus favicon (green gradient eye)
-  const ex = 160, ey = 62;
-  if (a > 0) {
-    glow(S, ex, ey, 50, GREEN, .25 * a, .8);
-    poly(S, [[ex - 34, ey], [ex - 18, ey - 14], [ex, ey - 19], [ex + 18, ey - 14], [ex + 34, ey], [ex + 18, ey + 14], [ex, ey + 19], [ex - 18, ey + 14]], '#34d399');
-    poly(S, [[ex - 30, ey], [ex - 16, ey - 11], [ex, ey - 15], [ex + 16, ey - 11], [ex + 30, ey]], '#6ee7b7', .5);
-    disc(S, ex, ey, 13, 13, '#064e3b'); disc(S, ex, ey, 8, 8, '#34d399'); R(S, ex - 3, ey - 5, 3, 3, '#fff');
-  }
+  // text only: the wordmark and its two lines, centred as one block (y 59 to 122 of 180)
   const sub = ['ANOTHER TOOL FROM ARGUS FOUNDRY', 'WORKS WITH ARGUS / TERMINAL AGENTS / CLAUDE DESKTOP'];
-  const tk = 'TAKK', n1 = Math.floor(clamp((t - 1.0) / .6) * tk.length);
-  if (n1 > 0) ptc(S, tk.slice(0, n1), 160, 98, '#f5f5f5', 5);
-  const n2 = Math.floor(clamp((t - 1.8) / .9) * sub[0].length); if (n2 > 0) pt(S, sub[0].slice(0, n2), 160 - ptw(sub[0]) / 2, 140, '#a7f3d0', 1);
-  const n3 = Math.floor(clamp((t - 2.6) / 1.2) * sub[1].length); if (n3 > 0) pt(S, sub[1].slice(0, n3), 160 - ptw(sub[1]) / 2, 154, '#6b8a7a', 1);
+  const tk = 'TAKK', n1 = Math.floor(clamp((t - .4) / .6) * tk.length);
+  if (n1 > 0) ptc(S, tk.slice(0, n1), 160, 59, '#f5f5f5', 5);
+  const n2 = Math.floor(clamp((t - 1.2) / .9) * sub[0].length); if (n2 > 0) pt(S, sub[0].slice(0, n2), 160 - ptw(sub[0]) / 2, 101, '#a7f3d0', 1);
+  const n3 = Math.floor(clamp((t - 2.0) / 1.2) * sub[1].length); if (n3 > 0) pt(S, sub[1].slice(0, n3), 160 - ptw(sub[1]) / 2, 115, '#6b8a7a', 1);
   return {};
 }
