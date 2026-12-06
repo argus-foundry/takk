@@ -5,14 +5,19 @@ package e2e
 import (
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/argus-foundry/takk/internal/board"
 )
 
+// narrowLaunchCount is the number of widths in NARROW_WIDTHS in decide-layout.cjs.
+const narrowLaunchCount = 8
+
 // TestDecideLayoutPolishInChromium covers the rail's empty-boards switch, the
 // toolbar's board menu, Show deferred only when something is deferred, and the
-// narrow header menu.
+// narrow header menu (it folds at 720px and below, so
+// the header fits the 481-600px desktop pane and the width where Back to Argus no longer fits).
 func TestDecideLayoutPolishInChromium(t *testing.T) {
 	requireChromium(t)
 	f, _ := setup(t)
@@ -44,16 +49,32 @@ func TestDecideLayoutPolishInChromium(t *testing.T) {
 	hosted := create("Hosted", 40, "host:1")
 	post(hosted.ID, args{"kind": "fyi", "subject": "Host update"})
 
+	// The narrow-header checks open this board: two decisions give the header its "Question 1 of 2" pager.
+	pane := create("Pane board", 50, "")
+	post(pane.ID, args{"kind": "decision", "subject": "First pane question"})
+	post(pane.ID, args{"kind": "decision", "subject": "Second pane question"})
+	// Each width dismisses and submits one update, so every width needs its own.
+	for i := range narrowLaunchCount {
+		post(pane.ID, args{"kind": "fyi", "subject": fmt.Sprintf("Pane update %d", i+1)})
+	}
+
 	launch := func() string {
 		body := f.rest(t, f.client, "POST", "/api/v1/human-tickets", f.human, "", 201, args{
-			"board_ids":   []int64{f.boardID, quiet.ID, parked.ID, history.ID, hosted.ID},
+			"board_ids":   []int64{f.boardID, quiet.ID, parked.ID, history.ID, hosted.ID, pane.ID},
 			"return_link": args{"url": "/app", "label": "Back to Argus"},
 		})
 		fragment := url.Values{"ticket": {decode[struct{ Ticket string }](t, body).Ticket}}
 		return f.origin + "/decide#" + fragment.Encode()
 	}
+	paneLaunch := func() string {
+		return strings.Replace(launch(), "/decide#", fmt.Sprintf("/decide?board=%d#", pane.ID), 1)
+	}
+	narrowLaunches := make([]string, narrowLaunchCount)
+	for i := range narrowLaunches {
+		narrowLaunches[i] = paneLaunch()
+	}
 	runBrowser(t, f, "decide-layout.cjs", args{
-		"desktopLaunch": launch(), "phoneLaunch": launch(), "wideLaunch": launch(), "narrowLaunches": []string{launch(), launch(), launch(), launch()}, "origin": f.origin, "human": f.human,
+		"desktopLaunch": launch(), "phoneLaunch": launch(), "wideLaunch": launch(), "narrowLaunches": narrowLaunches, "origin": f.origin, "human": f.human,
 		"mainBoard": f.boardID, "plain": plain, "quiet": quiet, "parked": parked, "history": history, "finished": finished, "hosted": hosted,
 	})
 }

@@ -218,10 +218,15 @@ async function phone(browser) {
   await context.close();
 }
 
+// [viewport width, whether the header folds into the Menu button]. Keep in step with narrowLaunches in layout_browser_test.go.
+const NARROW_WIDTHS = [[520, true], [560, true], [600, true], [601, true], [720, true], [721, false], [800, false], [900, false]];
+
 async function narrow(browser) {
   // A narrow desktop pane: the tab bar is in the page flow here, so whatever follows it must start
   // at or below its bottom edge (a leftover sticky `top` once pushed the bar over the first card).
-  for (const [position, width] of [600, 700, 800, 900].entries()) {
+  // The header folds into the Menu button at 720px and below (a Claude desktop app pane is 481-600px),
+  // and shows every control above that.
+  for (const [position, [width, folded]] of NARROW_WIDTHS.entries()) {
     const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: "reduce" });
     const page = await context.newPage();
     page.on("pageerror", error => { throw error; });
@@ -236,10 +241,18 @@ async function narrow(browser) {
       }
       await page.evaluate(() => window.scrollTo(0, 0));
     };
-    // Mid widths keep the desktop controls: the header menu stays unfolded and the footer keeps
-    // every button, and nothing in the header or footer overlaps or runs off the page.
-    assert.equal(await page.getByRole("button", { name: "Menu" }).isVisible().catch(() => false), false, `no phone menu at ${width}px`);
-    for (const id of ["#settings-link", "#help-open", "#tally"]) assert.ok(await page.locator(id).isVisible(), `${id} is visible at ${width}px`);
+    // Folded widths keep the product name and pager and move the rest into the Menu button; wider
+    // ones keep every control in the bar. Either way the header fits on one line and clips nothing.
+    assert.equal(await page.locator("#header-menu-btn").isVisible(), folded, `the header menu button is ${folded ? "shown" : "hidden"} at ${width}px`);
+    for (const id of ["#settings-link", "#help-open", "#tally"]) assert.equal(await page.locator(".bar " + id).isVisible(), !folded, `${id} is ${folded ? "folded into the menu" : "in the bar"} at ${width}px`);
+    assert.equal(await page.locator(".bar-in #return-link").isVisible(), !folded, `Back to Argus is ${folded ? "folded into the menu" : "in the bar"} at ${width}px`);
+    await page.locator(".decide-progress").waitFor({ state: "visible" }).catch(async () => { await shot(page, `narrow-${width}-no-pager`); assert.fail(`the board pager is not in the header at ${width}px (${await page.locator(".lede h1").textContent()})`); });
+    const crowded = await page.evaluate(() => {
+      const tally = document.querySelector("#tally"), progress = document.querySelector(".decide-progress");
+      return { tallyWraps: tally.getClientRects().length > 0 && tally.getBoundingClientRect().height > 32, progressClipped: progress.scrollWidth > progress.clientWidth + 1 };
+    });
+    assert.ok(!crowded.tallyWraps, `the queued/boards tally wraps at ${width}px`);
+    assert.ok(!crowded.progressClipped, `the Question n of m pager is cut off at ${width}px`);
     for (const id of ["#copy", "#review", "#submit", "#submit-close"]) assert.ok(await page.locator(id).isVisible(), `${id} is visible at ${width}px`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no horizontal scroll at ${width}px`);
     const apart = async (selector, what) => {
@@ -268,7 +281,7 @@ async function narrow(browser) {
     }
     // The sent banner: dismiss the plain update and submit.
     await page.getByRole("tab", { name: /^FYIs/ }).click();
-    await page.getByRole("button", { name: /^Dismiss/ }).click();
+    await page.getByRole("button", { name: /^Dismiss/ }).first().click();
     await page.locator("#submit:not([disabled])").click();
     await page.locator(".submit-note").waitFor();
     await shot(page, `narrow-${width}-sent`);
