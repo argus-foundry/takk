@@ -100,6 +100,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.1.1
+
+**Decision option ids can be uppercase.** A decision with options `A` and `B` now posts. Ids are kept and matched exactly as posted, and `other` is still reserved in any case. A post that sets `require_alternate_note` without `recommended` is now told so. Plugin 1.0.1 carries the updated board-usage skill. A host that checks option ids itself must widen its own rule.
+
 ### v1.1.0
 
 **Clearer first-run setup, and "kinds" become "types" wherever a person reads them.** Nothing on the wire changed: the MCP `kind` fields, the REST API, the `kinds` key in `config.toml` and the `namespace/name` form of custom types are exactly as in 1.0, so 1.0 clients, agents and plugins keep working.

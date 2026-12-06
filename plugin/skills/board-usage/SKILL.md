@@ -45,7 +45,7 @@ Use a custom kind only for what its guidance says. If a post is rejected because
    "recommended": "wait", "reason": "We can watch it."}}}
 ```
 
-Each `id` is lowercase letters, digits and hyphens (not `other`), each `label` is required, 2 to 4 options, and `recommended` is one of the ids. `board_kinds` shows this shape on the options field. A rejection names the property that is wrong.
+Each `id` is up to 40 letters, digits and hyphens, starting with a letter or digit (not `other`), each `label` is required, 2 to 4 options, and `recommended` is one of the ids. `board_kinds` shows this shape on the options field. A rejection names the property that is wrong.
 
 Keep every string plain. Never put a double quote inside a subject, body or option text: write `'real product'` or use curly quotes, because one unescaped double quote makes the whole call unparseable and nothing is posted.
 
