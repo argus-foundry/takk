@@ -153,19 +153,27 @@
         </figure>
       </div>
 
-      <div class="feature flip">
+      <div class="feature-wide">
         <div class="feature-text">
-          <h3>In a side pane or on your phone</h3>
-          <p>Decide works in a narrow window. On a phone, the rail becomes a Boards drawer.</p>
-          <p>In the Claude desktop app you can open the board in the app’s built-in browser pane. It is off by default, because in that pane Claude can operate the board as you, including answering your decisions.</p>
+          <h3>Beside your chat in the Claude desktop app</h3>
+          <p>Decide can open in the app’s built-in browser pane, next to the conversation. Above the prompt, the status band shows open and answered counts with a <strong>view takk board</strong> link, and <code>/takk</code> opens Decide.</p>
+          <p class="note">The pane is off by default: in it, Claude can operate the board as you, including answering your decisions. Turn it on in Settings if you want that.</p>
+        </div>
+        <figure class="shot window">
+          <img src="site/img/desktop-pane-wide.webp" width="2200" height="1227" loading="lazy" decoding="async"
+            alt="The Claude desktop app with a chat on the left and Decide in the browser pane on the right. The agent has posted two items of each kind to a Takk demo board. Under the chat, the status band reads: takk board: 8 open, 0 answered, view takk board.">
+        </figure>
+      </div>
+
+      <div class="feature-wide">
+        <div class="feature-text">
+          <h3>Any width, down to your phone</h3>
+          <p>In a narrow pane, the header folds into a menu and the boards move into a picker. On a phone, the rail becomes a Boards drawer.</p>
         </div>
         <div class="shot-pair">
-          <figure class="shot narrow">
-            <picture>
-              <source media="(prefers-color-scheme: light)" srcset="site/img/pane-light.webp">
-              <img src="site/img/pane-dark.webp" width="800" height="1200" loading="lazy" decoding="async"
-                alt="Decide in a narrow 600-pixel pane, with the board picker above the counts and the first decision.">
-            </picture>
+          <figure class="shot window wide">
+            <img src="site/img/desktop-pane-narrow.webp" width="1600" height="893" loading="lazy" decoding="async"
+              alt="The Claude desktop app with Decide in a narrow browser pane beside the chat. The pane shows the menu button, the board picker and the first decision.">
           </figure>
           <figure class="shot phone">
             <picture>
@@ -177,10 +185,23 @@
         </div>
       </div>
 
+      <div class="feature-wide">
+        <div class="feature-text">
+          <h3>Make it yours</h3>
+          <p>Choose from eight built-in themes in Settings. Prism is the default, and System follows your light or dark setting. To make your own, describe the look to your agent and it can build and install the theme.</p>
+        </div>
+        <ul class="themes" aria-label="The same board in four built-in themes">
+          <li><figure><img src="site/img/theme-prism.webp" width="600" height="720" loading="lazy" decoding="async" alt="The Takk demo board in Prism, dark with a violet-to-cyan heading."><figcaption>Prism</figcaption></figure></li>
+          <li><figure><img src="site/img/theme-sparse.webp" width="600" height="720" loading="lazy" decoding="async" alt="The Takk demo board in Sparse, white with blue accents."><figcaption>Sparse</figcaption></figure></li>
+          <li><figure><img src="site/img/theme-springtime.webp" width="600" height="720" loading="lazy" decoding="async" alt="The Takk demo board in Springtime, a pale pastel background with a purple heading."><figcaption>Springtime</figcaption></figure></li>
+          <li><figure><img src="site/img/theme-afterglow.webp" width="600" height="720" loading="lazy" decoding="async" alt="The Takk demo board in Afterglow, dark with a pink-to-cyan condensed heading."><figcaption>Afterglow</figcaption></figure></li>
+        </ul>
+      </div>
+
       <div class="grid-2">
         <div class="card">
           <h3>Claude Code and Codex</h3>
-          <p><strong>Claude Code:</strong> the plugin adds the MCP server and skills, a status band above the prompt with open and answered counts, <code>/takk</code> to open Decide, and the wake-up when you answer.</p>
+          <p><strong>Claude Code:</strong> the plugin adds the MCP server and skills, the status band, <code>/takk</code> to open Decide, and the wake-up: an idle session picks up your answer as soon as you submit.</p>
           <p><strong>Codex:</strong> the same MCP tools and skills. There is no wake-up, so Codex checks for answers at the end of a turn. <a href="codex.html">Codex setup</a>.</p>
         </div>
         <div class="card">

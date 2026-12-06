@@ -182,7 +182,6 @@ h3 { font-size: 21px; font-weight: 680; letter-spacing: -.015em; }
 .feature-text li + li { margin-top: 4px; }
 .shot { margin: 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--line-strong); box-shadow: var(--shadow); background: var(--bg-2); }
 .shot-pair { display: flex; gap: 18px; justify-content: center; align-items: flex-start; }
-.shot-pair .shot.narrow { flex: 0 1 300px; }
 .shot-pair .shot.phone { flex: 0 1 230px; border-radius: 26px; }
 
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
@@ -253,3 +252,22 @@ pre {
 /* Keep anchor targets clear of the sticky header. */
 section[id], #top { scroll-margin-top: 76px; }
 @media (max-width: 480px) { section[id], #top { scroll-margin-top: 104px; } }
+
+/* Full-width feature rows: text above a large image. */
+.feature-wide { padding: 36px 0; border-top: 1px solid var(--line); }
+.feature-wide .feature-text { max-width: 720px; margin-bottom: 24px; }
+.feature-wide .feature-text p { margin: 12px 0 0; color: var(--ink-2); }
+.feature + .feature-wide, .feature-wide + .feature { border-top: 1px solid var(--line); }
+.shot.window { border-radius: 12px; background: transparent; border-color: var(--line); }
+.shot-pair .shot.wide { flex: 3 1 0; min-width: 0; }
+.feature-wide .shot-pair { justify-content: flex-start; align-items: center; gap: 24px; }
+.shot-pair .shot.phone { flex: 1 1 0; max-width: 230px; }
+.themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.themes figure { margin: 0; }
+.themes img {
+  width: 100%; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--bg-2);
+  -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent);
+}
+.themes figcaption { margin-top: 8px; color: var(--ink-2); font-size: 15px; font-weight: 600; text-align: center; }
+@media (max-width: 900px) { .themes { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 680px) { .shot-pair { flex-direction: column; align-items: center; } .shot-pair .shot.wide { flex: none; width: 100%; } .shot-pair .shot.phone { flex: none; width: 60%; max-width: 230px; } }

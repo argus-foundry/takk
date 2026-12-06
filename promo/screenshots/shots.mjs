@@ -52,10 +52,6 @@ async function run(theme, scheme, suffix) {
     await save(await page.screenshot({ clip: { x: 408, y: 0, width: 1032, height: 620 } }), "kinds-" + suffix, 1400);
     await page.locator("[role=tab]", { hasText: "Decisions" }).first().click();
 
-    // Decide in a narrow side pane, such as the Claude desktop app's browser pane.
-    await resize(600, 900);
-    await save(await page.screenshot(), "pane-" + suffix, 800);
-
     // Phone.
     await resize(390, 844);
     await save(await page.screenshot(), "phone-" + suffix, 780);
