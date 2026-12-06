@@ -20,7 +20,7 @@ import (
 const pluginDir = "../../plugin"
 
 // Branded values in the plugin are derived by hand. This fails on a rename
-// until the README's rename checklist is done.
+// until the rename checklist in docs/plugin.md is done.
 func TestPluginNamesFollowBrand(t *testing.T) {
 	var manifest struct{ Name string }
 	raw, err := os.ReadFile(filepath.Join(pluginDir, ".claude-plugin/plugin.json"))

@@ -1,0 +1,108 @@
+# Claude Code plugin
+
+The local single-user trial setup for the Claude Code plugin.
+
+
+The `plugin/` folder is a Claude Code plugin. It bundles the MCP server
+configuration (`takk mcp` over stdio), the `board-usage`, `board-turn-check` and `theme-authoring`
+skills, and a board mod. The mod shows a band above the prompt with open and
+answered counts with a clickable **view takk board**, offers `/takk`, and wakes an
+idle session when you answer. `/takk` (and its alias `/takk open`) and
+**view takk board** open Decide in your browser with a fresh one-use link. In the Claude desktop app you can instead open it in the app's built-in browser pane: turn on **Open the board in the Claude desktop app's browser pane** in Settings (off by default, and offered during first-run setup). In that pane Claude can operate the board as you, including answering your decisions, so leave it off unless you want that. Use
+`/takk status`, `/takk deferred` and `/takk history` to open a read-only item
+snapshot. **view takk board** is hidden while the board is unreachable. Human
+responses use the scoped Decide review link.
+
+Follow the [local trial quickstart](quickstart.md) to post a decision
+from a vanilla Claude Code session, answer in Decide and verify the wake.
+
+## Session identity and credentials
+
+One project is one agent principal (`agent-<project>`, session `default`) and
+one board, using the service's default project ownership. The project name is
+the project directory's name with anything but letters, digits, hyphens and
+underscores replaced by hyphens, or whatever you pass to `takk init -project`.
+Concurrent sessions can share the project board with separate inboxes. Run
+`takk init -session <name>` for each and set `TAKK_TOKEN_FILE` to the path it
+prints before launching that session. Use the same session name and file
+when resuming. Sessions launched with the common project credential share
+one registration and inbox.
+
+The credential is found in this order, by both `takk mcp` and the mod:
+
+1. `TAKK_TOKEN`, the token itself.
+2. `TAKK_TOKEN_FILE`, a path to a file holding it.
+3. The project file that `takk init` wrote under the data directory
+   (`TAKK_DATA_DIR`, otherwise the user config directory plus `takk`).
+
+After quickstart, the first MCP tool call in a new directory registers the
+project automatically. The mod picks up the credential on its next poll.
+If the server is stopped, MCP tools stay visible and work on the next call
+after you start it.
+
+Keep tokens out of tracked files. `takk init` never prints the secret and
+writes only under the data directory.
+
+## Starting the service from the mod
+
+The mod does not start the service by default. Set `TAKK_AUTOSTART=1` in the
+environment you launch Claude from, or run `/takk start`, and the mod runs
+`takk serve` as a child of the session if nothing answers on the health
+endpoint. The child ends with the session, so use `./quickstart.sh` when
+boards should outlive it. `TAKK_PORT` moves the port the mod and proxy use,
+matching the service's own port setting.
+
+## Turning the plugin off for a session
+
+An app that launches Claude Code sessions with its own board integration can
+set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in those
+sessions' environment so this standalone plugin stays out of them. When it is
+set:
+
+- The band above the prompt renders nothing, including the offline warning.
+- The mod makes no HTTP calls, registers no `/takk` command, starts no timer
+  and never starts the service, so nothing wakes the session.
+- `takk mcp` connects cleanly, exposes no tools and tells the agent the board
+  plugin is disabled in this environment. It reads no credential and does not
+  contact the service.
+
+Any other value, or leaving it unset, keeps the plugin on. The band reads
+`takk board: <n> open • <n> answered • view takk board` when it is on, or `takk board: connecting… • view takk board` until the board first answers.
+
+The hooks and band come from the plugin, and the MCP behavior comes from the
+`takk` binary, so update both: run `claude plugin update takk@takk` and restart
+Claude Code, then rebuild or reinstall the CLI (for a checkout, rerun
+`./quickstart.sh`).
+
+## Rename checklist
+
+The product name lives in `internal/brand` and the Go module path. Everything
+else derives from it or is listed below. After a rename, update these by
+hand. The plugin drift test covers the manifest, MCP config, env lookups,
+data path, registration state keys, and mod commands.
+
+- `plugin/.claude-plugin/plugin.json`: `name`.
+- `.claude-plugin/marketplace.json`: marketplace and plugin names.
+- `internal/brand/brand.go`: the literal `takk.board` hostname. Check the IANA root zone again if changing the suffix.
+- `plugin/.mcp.json`: the server key.
+- `plugin/scripts/board-cli.sh`: the Go module path used to find or install the binary.
+- `plugin/hooks/connect.ts`: the `TAKK_*` variable names (including
+  `TAKK_PLUGIN_DISABLED`), the `PRODUCT` label, and the data directory name in
+  the token search path.
+- `plugin/hooks/register.tsx`: the autostart variable and CLI command.
+- `plugin/types/index.d.ts` and the `plugin: 'takk'` atoms in
+  `plugin/hooks/register.tsx`: the state key.
+- The product-specific commands and variables in `docs/quickstart.md` and `docs/codex.md`.
+- The bootstrap `cmd/takk` path and its references in the Makefile.
+
+Skills, tool names and the wake hint stay generic and need no change.
+
+## Checking the plugin
+
+`claude plugin validate plugin`, `claude plugin test plugin` and
+`npx --package typescript tsc -p plugin` check the mod. TypeScript needs
+the current Claude build's bundled `plugin-authoring/types/claude-code.d.ts`
+under `plugin/.claude-plugin/types/claude-code/index.d.ts`. That directory is
+ignored by git.
+`make build test vet` covers the command line tool and the files the plugin
+depends on.
