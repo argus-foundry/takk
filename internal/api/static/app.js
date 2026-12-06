@@ -55,6 +55,9 @@
   const narrowHeader=matchMedia('(max-width: 480px)');
   const queueMore=$('queue-more'),queueSheet=$('queue-sheet'),queueDeferred=$('queue-deferred');
   const boardScroller=()=>phoneLayout.matches?$('board-scroll'):document.scrollingElement;
+  // Mark the sticky toolbar only while it sits over scrolled content, so it has no backdrop at rest.
+  const markStuck=()=>{for(const t of document.querySelectorAll('.toolbar')){const top=parseFloat(getComputedStyle(t).top)||0,r=t.getBoundingClientRect();t.toggleAttribute('data-stuck',!phoneLayout.matches&&r.top<=top+1&&boardScroller().scrollTop>0);}};
+  addEventListener('scroll',markStuck,{passive:true,capture:true});addEventListener('resize',markStuck);
   const fmt=(tag,cls,text,localPaths)=>{const n=el(tag,cls);L.inline(n,String(text||''),document,localPaths);return n;};
   const pathText=(tag,text)=>{const n=el(tag);if(globalThis.BoardLocalPaths)globalThis.BoardLocalPaths.append(n,text);else n.textContent=text||'';return n;};
   // Drafts on an archived board are set aside, not sent, until the board returns.
@@ -966,6 +969,7 @@
     document.querySelector(`[data-tab="${kind}"]`)?.focus({preventScroll:true});
   }
   function render(changed=null){
+    requestAnimationFrame(markStuck);
     if(finished)return;
     if(!changed)toolbar.hidden=true;
     const previousHero=$('main').querySelector('.hero-stat');

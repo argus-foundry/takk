@@ -352,7 +352,7 @@ A board's rail dot SHALL show only when the reviewer has a response queued on an
 
 ### Requirement: Board toolbar controls
 
-The row of kind tabs on a board SHALL show "Show deferred (N)" only when the board has at least one deferred item or deferred items are currently shown, so the reviewer can always hide them again. When no deferred item exists, the control SHALL be absent, and the Show deferred shortcut SHALL do nothing. The row SHALL end with the "Board actions" menu. When the board has finished items or history is shown, the menu SHALL start with "Show history", which becomes "Hide history" while history is shown, and SHALL NOT also appear as a separate toolbar button. The menu SHALL be drawn only when it has at least one item. Opening it SHALL move focus to its first item, Arrow keys, Home and End SHALL move between items, and Escape, Tab, an outside click or choosing an item SHALL close it, returning focus to the menu button after Escape or a choice. Choosing Remove board SHALL open the inline confirmation.
+The kind-tab pill bar SHALL float on the page background with no backdrop and no border line at rest. While it is stuck over scrolled content it MAY show a soft blurred backdrop with a faded lower edge, never a hard-edged dark block or a border line. The row of kind tabs on a board SHALL show "Show deferred (N)" only when the board has at least one deferred item or deferred items are currently shown, so the reviewer can always hide them again. When no deferred item exists, the control SHALL be absent, and the Show deferred shortcut SHALL do nothing. The row SHALL end with the "Board actions" menu. When the board has finished items or history is shown, the menu SHALL start with "Show history", which becomes "Hide history" while history is shown, and SHALL NOT also appear as a separate toolbar button. The menu SHALL be drawn only when it has at least one item. Opening it SHALL move focus to its first item, Arrow keys, Home and End SHALL move between items, and Escape, Tab, an outside click or choosing an item SHALL close it, returning focus to the menu button after Escape or a choice. Choosing Remove board SHALL open the inline confirmation.
 
 #### Scenario: Nothing deferred
 
@@ -375,6 +375,11 @@ At narrow widths, where the toolbar sits in the page flow instead of sticking, w
 
 - **WHEN** the page is 500 to 850 pixels wide
 - **THEN** the first card, the sent confirmation and an empty state each start at or below the tab bar's bottom edge
+
+#### Scenario: The pills float
+
+- **WHEN** a reader views a board at rest, then scrolls it so the pill bar sticks
+- **THEN** the bar has no background or border at rest, and only a soft faded backdrop while stuck
 
 ### Requirement: Narrow header menu
 
