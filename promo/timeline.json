@@ -175,35 +175,123 @@
   "real_events_file": "out/real_events.json",
   "real_events_default": [
     {
-      "t": 1.0,
+      "t": 1,
       "type": "board_snap"
     },
     {
-      "t": 6.0,
+      "t": 5.21,
       "type": "click"
     },
     {
-      "t": 8.5,
-      "type": "type_note"
-    },
-    {
-      "t": 13.0,
-      "type": "click"
-    },
-    {
-      "t": 17.0,
-      "type": "submit"
-    },
-    {
-      "t": 18.0,
+      "t": 5.25,
       "type": "fold"
     },
     {
-      "t": 22.0,
+      "t": 6.87,
+      "type": "click"
+    },
+    {
+      "t": 7.99,
+      "type": "click"
+    },
+    {
+      "t": 8.2,
+      "type": "type_note"
+    },
+    {
+      "t": 10.63,
+      "type": "fold"
+    },
+    {
+      "t": 11.87,
+      "type": "click"
+    },
+    {
+      "t": 11.91,
+      "type": "fold"
+    },
+    {
+      "t": 13.07,
+      "type": "click"
+    },
+    {
+      "t": 14,
+      "type": "click"
+    },
+    {
+      "t": 14.04,
+      "type": "fold"
+    },
+    {
+      "t": 15.28,
+      "type": "click"
+    },
+    {
+      "t": 16.21,
+      "type": "click"
+    },
+    {
+      "t": 16.25,
+      "type": "fold"
+    },
+    {
+      "t": 17.63,
+      "type": "click"
+    },
+    {
+      "t": 18.76,
+      "type": "click"
+    },
+    {
+      "t": 18.8,
+      "type": "fold"
+    },
+    {
+      "t": 19.96,
+      "type": "click"
+    },
+    {
+      "t": 20.96,
+      "type": "click"
+    },
+    {
+      "t": 21,
+      "type": "fold"
+    },
+    {
+      "t": 22.31,
+      "type": "click"
+    },
+    {
+      "t": 23.44,
+      "type": "click"
+    },
+    {
+      "t": 24.37,
+      "type": "click"
+    },
+    {
+      "t": 24.41,
+      "type": "fold"
+    },
+    {
+      "t": 25.87,
+      "type": "click"
+    },
+    {
+      "t": 27.59,
+      "type": "submit"
+    },
+    {
+      "t": 27.69,
+      "type": "fold"
+    },
+    {
+      "t": 28.79,
       "type": "agent_inset"
     },
     {
-      "t": 26.0,
+      "t": 33.99,
       "type": "all_clear"
     }
   ]
