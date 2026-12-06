@@ -16,7 +16,7 @@ The row under a board's counts holds its kind tabs and, at the right end, the **
 
 ## Narrow screens
 
-At 600 pixels wide and below, the header keeps the product name and the board pager. The queued and board totals, **Back to Argus** (when Decide is embedded in Argus), **Settings** and **Keyboard shortcuts** move into one **☰** Menu button at the right end. Wider windows show them in the header as before.
+At 720 pixels wide and below, which includes the Claude desktop app's browser pane, the header keeps the product name and the board pager. The queued and board totals, **Back to Argus** (when Decide is embedded in Argus), **Settings** and **Keyboard shortcuts** move into one **☰** Menu button at the right end. Wider windows show them in the header on one line. The phone layout, where the board rail becomes a **Boards** drawer, applies at 480 pixels and below.
 
 ## Remove a board
 

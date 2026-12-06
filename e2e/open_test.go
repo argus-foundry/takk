@@ -5,6 +5,7 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -56,7 +58,10 @@ func TestOpenPrintStartsServerAndMintsOneUseLink(t *testing.T) {
 		}
 		return strings.TrimSpace(stdout.String()), err
 	}
-	t.Cleanup(func() { _, _ = run("stop", dataFlag) })
+	// `open` starts a detached server (own session), so nothing else reaps it.
+	// Cleanups run after t.Context() is cancelled, so stop it with a context
+	// of its own, then kill by recorded PID if the graceful stop failed.
+	t.Cleanup(func() { stopDetachedServer(t, binary, project, env, data, dataFlag) })
 
 	if status, _ := run("status", dataFlag); !strings.Contains(status, "stopped") {
 		t.Fatalf("server should start stopped: %q", status)
@@ -160,4 +165,33 @@ func TestOpenPrintStartsServerAndMintsOneUseLink(t *testing.T) {
 	if err != nil || !strings.Contains(byID, "board="+parsed.Query().Get("board")) {
 		t.Fatalf("--board by id: %q %v", byID, err)
 	}
+}
+
+// stopDetachedServer stops the server that `open` left running in dataDir. It
+// asks the CLI to stop it, and if the process is still alive afterwards it
+// kills it by the PID in the data directory's server.pid and waits for it to go.
+func stopDetachedServer(t *testing.T, binary, project string, env []string, dataDir, dataFlag string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	stop := exec.CommandContext(ctx, binary, "stop", dataFlag)
+	stop.Dir, stop.Env = project, env
+	if output, err := stop.CombinedOutput(); err != nil {
+		t.Logf("stop: %v: %s", err, output)
+	}
+	raw, err := os.ReadFile(filepath.Join(dataDir, "server.pid"))
+	if err != nil {
+		return // no record: the server never started or removed it on exit
+	}
+	var record struct{ PID int }
+	if json.Unmarshal(raw, &record) != nil || record.PID <= 1 {
+		return
+	}
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if syscall.Kill(record.PID, 0) != nil {
+			return
+		}
+	}
+	t.Errorf("server %d still running after stop; killing it", record.PID)
+	_ = syscall.Kill(record.PID, syscall.SIGKILL)
 }

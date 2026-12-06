@@ -53,6 +53,8 @@
   const phoneLayout=matchMedia('(max-width: 850px)');
   const compactQueue=matchMedia('(max-width: 480px)');
   const narrowHeader=matchMedia('(max-width: 480px)');
+  // The header folds into the menu button at 720px and below: wider than that the totals, Back to Argus, Settings and the pager fit on one line, and the Claude desktop app's browser pane (up to 600px) is always folded.
+  const foldHeader=matchMedia('(max-width: 720px)');
   const queueMore=$('queue-more'),queueSheet=$('queue-sheet'),queueDeferred=$('queue-deferred');
   const boardScroller=()=>phoneLayout.matches?$('board-scroll'):document.scrollingElement;
   // Mark the sticky toolbar only while it sits over scrolled content, so it has no backdrop at rest.
@@ -1618,7 +1620,7 @@
     if(refocus)headerBtn.focus({preventScroll:true});
   }
   function layoutHeader(){
-    const narrow=narrowHeader.matches,parts=[$('tally'),$('return-link'),$('settings-link'),$('help-open')].filter(Boolean);
+    const narrow=foldHeader.matches,parts=[$('tally'),$('return-link'),$('settings-link'),$('help-open')].filter(Boolean);
     headerBtn.hidden=!narrow;
     if(narrow){headerMenu.append(...parts);}
     else{
@@ -1642,10 +1644,11 @@
     }
   });
   document.addEventListener('click',e=>{if(!headerMenu.hidden&&!e.target.closest('#header-menu,#header-menu-btn'))closeHeaderMenu(false);});
-  narrowHeader.addEventListener('change',()=>{layoutHeader();boardMenu=false;if(!finished&&!expired)render();});layoutHeader();
+  foldHeader.addEventListener('change',layoutHeader);
+  narrowHeader.addEventListener('change',()=>{boardMenu=false;if(!finished&&!expired)render();});layoutHeader();
   const help=$('shortcuts');
   $('help-open').onclick=()=>help.showModal();$('shortcuts-close').onclick=()=>help.close();
-  help.addEventListener('close',()=>{if(narrowHeader.matches&&!headerBtn.hidden)headerBtn.focus({preventScroll:true});});
+  help.addEventListener('close',()=>{if(foldHeader.matches&&!headerBtn.hidden)headerBtn.focus({preventScroll:true});});
   help.addEventListener('click',e=>{if(e.target===help)help.close();});
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||finished)return;

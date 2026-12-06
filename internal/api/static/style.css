@@ -54,7 +54,8 @@ h2 { font-size: var(--h2-size); line-height: 1.3; font-weight: 620; }
 .bar a.brand { color: var(--chrome-link); }
 .brand-mark { width: 22px; height: 22px; border-radius: var(--small-radius); background: var(--mark); display: grid; place-items: center; color: var(--mark-text); font: 700 12px var(--display); box-shadow: var(--mark-shadow); }
 
-.tally { font: 500 12px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); padding: 6px 9px; border: 1px solid var(--line); border-radius: var(--pill-radius); background: var(--tally-bg); }
+.brand, .bar-tools { flex: none; }
+.tally { flex: none; white-space: nowrap; font: 500 12px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); padding: 6px 9px; border: 1px solid var(--line); border-radius: var(--pill-radius); background: var(--tally-bg); }
 .tally[data-queued="true"] { color: var(--accent-ink); border-color: var(--queued-line); background: var(--accent-soft); box-shadow: var(--queued-shadow); }
 .decide-progress { display: flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; color: var(--ink-2); font: 600 13px/1.4 var(--body); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .decide-progress[hidden] { display: none; }

@@ -99,6 +99,12 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.15
+
+- Decide: the header no longer crowds between 481 and 720 pixels wide, which covers the Claude desktop app's browser pane. It folds the queued/board totals, Back to Argus, Settings and shortcuts into the **☰** Menu button at 720 pixels and below (it was 480; the docs said 600). "0 queued · 3 boards" stays on one line and "Question 1 of 2" is no longer cut off, at every width from 320 to 1440 pixels. The phone layout (Boards drawer) is unchanged at 480 pixels and below.
+- Tests: the browser layout check now covers 520 to 900 pixels with a two-decision board. The `takk open` end-to-end test stops the server it starts; its cleanup ran under a cancelled context, so each run left a `takk serve` process behind.
+- No plugin change; no action for embedding hosts or REST clients.
+
 ### v0.14.14
 
 - MCP: the project credential is now registered when a session starts, not at the agent's first board tool call, so the Claude Code band shows the board within about a second (measured: credential present 0.08s after start; before, only after the first tool call, 18s in one run). It is fail-soft: with no server it retries about once a second for two minutes, then the first tool call registers as before. Every project directory where Claude starts a session now gets a credential and project agent in the local database.
