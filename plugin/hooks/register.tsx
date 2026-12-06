@@ -9,7 +9,7 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 import type { Status } from '../types'
 import { PRODUCT, cliPath, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
-import { isDecideTab, mask, pageRendered, assetReport, paneVisibility, trailingNote, type PaneVisibility, shapeOf, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
+import { isDecideTab, isLoopbackLink, mask, pageRendered, assetReport, paneVisibility, trailingNote, type PaneVisibility, shapeOf, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
 import { POLL_MS, STARTUP_RETRY_MS, Waker, type WakeEnv } from './wake'
 
 type Engine = Parameters<Hook<'session.start'>>[0]
@@ -233,6 +233,9 @@ async function openInPane($: Engine): Promise<PaneResult> {
     const url = run.stdout.trim()
     if (run.exitCode !== 0) return { reason: PANE_OFF.test(run.stderr) ? undefined : 'the CLI could not provide a link' }
     if (!/^https?:\/\/\S+$/.test(url)) return { reason: 'the CLI printed no link' }
+    // The pane blocks the subresources of any non-loopback page (the domain), so a link anywhere
+    // else means an older CLI that does not know the pane: refuse it before opening anything.
+    if (!isLoopbackLink(url)) return { reason: 'the takk CLI is older than this plugin and gave a link the pane cannot load; update takk' }
     let server: string | undefined
     for (const name of BROWSER_SERVERS) {
       const connection = await $.mcp.connect(name)

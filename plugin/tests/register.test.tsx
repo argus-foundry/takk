@@ -227,7 +227,7 @@ test('a disabled plugin leaves bare /takk saying so and runs nothing', async ($,
   expect(runs).toEqual([])
 })
 
-const LINK = 'http://takk.localhost:7337/decide#ticket=SECRETTICKET'
+const LINK = 'http://localhost:7337/decide#ticket=SECRETTICKET'
 const OPENED = 'Opened Decide in the Browser pane. Press ⇧⌘B if you do not see it.'
 
 type Tab = { tabId: number | string; url: string; title: string }
@@ -359,7 +359,7 @@ test('the band view takk board action uses the pane in the desktop app and toast
 })
 
 test('an open Decide tab is reused instead of piling up new tabs', async ($, on) => {
-  const existing = [{ tabId: 3, url: 'http://takk.localhost:7337/decide?board=1', title: 'Decide' }, { tabId: 4, url: 'https://example.com/', title: 'x' }]
+  const existing = [{ tabId: 3, url: 'http://localhost:7337/decide?board=1', title: 'Decide' }, { tabId: 4, url: 'https://example.com/', title: 'x' }]
   const s = desktopSession($, on, { existing })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(s.tools()).not.toContain('preview_start')
@@ -511,7 +511,7 @@ test('when the new tab is never found, a masked diagnostic is logged with no lin
   expect(diag).toContain('tabs_context=')
   expect(diag).toContain('parsed 1 tabs, 1 known before')
   const everything = `${text}${s.logs.join('\n')}`
-  for (const secret of ['SECRET', 'ticket', 'takk.localhost', 'private.example', 'inbox', 'token=abc']) expect(everything).not.toContain(secret)
+  for (const secret of ['SECRET', 'ticket', 'localhost:7337', 'private.example', 'inbox', 'token=abc']) expect(everything).not.toContain(secret)
 })
 
 test('a pane that renumbers the tab after the ticket redirect is still found and verified', async ($, on) => {
@@ -530,7 +530,7 @@ test('a tab that is really gone falls back only after repeated misses, with mask
   const diag = s.logs.find(l => l.includes('pane diagnostics (the tab was closed)'))
   expect(diag).toContain('looked for id 9')
   expect(diag).toContain('parsed 0 tabs')
-  for (const secret of ['SECRET', 'ticket', 'takk.localhost']) expect(`${text}${s.logs.join('\n')}`).not.toContain(secret)
+  for (const secret of ['SECRET', 'ticket', 'localhost:7337']) expect(`${text}${s.logs.join('\n')}`).not.toContain(secret)
 })
 
 test('two presses of the same open run the pane open once and fall back once', async ($, on) => {
@@ -600,5 +600,15 @@ test('a stuck page logs which assets failed and what the console said, with no l
   expect(report).toContain('/decide/style.css GET 200')
   expect(report).toContain('/decide/app.js GET net::ERR_CERT_AUTHORITY_INVALID')
   expect(report).toContain('Refused to load /decide')
-  for (const secret of ['ticket', 'takk.localhost', 'SECRET', 'http:']) expect(report).not.toContain(secret)
+  for (const secret of ['ticket', 'localhost:7337', 'SECRET', 'http:']) expect(report).not.toContain(secret)
+})
+
+test('a link at the domain (an older CLI) is refused before the pane is touched, with no link in the reply', async ($, on) => {
+  const s = desktopSession($, on, { printed: { exitCode: 0, stdout: 'https://takk.board/decide?board=4#ticket=SECRETTICKET\n' } })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(FELL_BACK('the takk CLI is older than this plugin and gave a link the pane cannot load; update takk'))
+  expect(s.calls).toEqual([])
+  expect(s.connects).toEqual([])
+  expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
+  expect(`${text}${s.logs.join('')}`).not.toContain('takk.board')
 })
