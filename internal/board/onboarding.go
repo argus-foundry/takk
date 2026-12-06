@@ -17,11 +17,12 @@ const (
 	setupAddress                      = "address"
 	setupRouting                      = "routing"
 	setupOverride                     = "override"
-	setupKinds                        = "kinds"
+	setupKinds                        = "kinds" // retired in 1.1; cards posted by 1.0 still advance
 	setupWake                         = "wake"
 	setupPane                         = "pane"
 	setupService                      = "service"
 	setupTrial                        = "trial"
+	setupTheme                        = "theme"
 	setupComplete                     = "complete"
 )
 
@@ -39,6 +40,7 @@ type SetupPreferences struct {
 	Kinds         []string
 	Wake          bool
 	DesktopPane   bool
+	Theme         string
 	OfferService  bool
 	KeepRunning   bool
 	Card          func(string, SetupPreferences) PostInput
@@ -97,6 +99,9 @@ func (s *Service) AdvanceOnboarding(ctx context.Context, preferences SetupPrefer
 		var pendingDomain bool
 		err = tx.QueryRowContext(ctx, `SELECT step,item_id,domain_todos IS NOT NULL OR domain_item_id IS NOT NULL FROM onboarding WHERE board_id=?`, b.ID).
 			Scan(&step, &itemID, &pendingDomain)
+		if err == nil && step == setupTheme {
+			return pendingDomain, s.advanceThemeStep(ctx, tx, b, itemID, preferences.Theme)
+		}
 		if err != nil || step == setupTrial || step == setupComplete {
 			return pendingDomain, err
 		}
@@ -118,34 +123,38 @@ func (s *Service) AdvanceOnboarding(ctx context.Context, preferences SetupPrefer
 			}
 			next = setupRouting
 		case setupRouting:
-			preferences.Mode = OwnershipMode(item.Choice)
-			if preferences.Mode == NamedMode {
-				preferences.Name = strings.TrimSpace(item.Note)
-			}
 			next = setupOverride
+			switch item.Choice {
+			case "choose":
+				// Agents pick their own board, so the fallback is the repo's board
+				// and the override card has nothing left to ask.
+				preferences.Mode, preferences.AllowOverride = ProjectMode, true
+				next = setupWake
+			case string(NamedMode): // posted by 1.0
+				preferences.Mode = NamedMode
+				preferences.Name = strings.TrimSpace(item.Note)
+			default:
+				preferences.Mode = OwnershipMode(item.Choice)
+			}
 		case setupOverride:
 			preferences.AllowOverride = item.Choice == "allow"
-			next = setupKinds
+			next = setupWake
 		case setupKinds:
-			if item.Choice == "choose" {
-				preferences.Kinds = setupKindKeys(item.Note)
-				if err := s.addSetupKinds(ctx, tx, preferences.Kinds); err != nil {
-					return false, err
-				}
-			}
+			// A 1.0 card left open across the upgrade: the answer is ignored.
+			// Types are managed in Settings.
 			next = setupWake
 		case setupWake:
 			preferences.Wake = item.Choice == "wake"
 			next = setupPane
 		case setupPane:
 			preferences.DesktopPane = item.Choice == "pane"
-			next = setupTrial
+			next = setupTheme
 			if preferences.OfferService {
 				next = setupService
 			}
 		case setupService:
 			preferences.KeepRunning = item.Choice == "yes"
-			next = setupTrial
+			next = setupTheme
 		default:
 			return false, fmt.Errorf("unknown setup step %q", step)
 		}
@@ -185,10 +194,55 @@ func (s *Service) completeSetupTrial(ctx context.Context, tx *sql.Tx, b boardRec
 	if err := s.resolveSetupItem(ctx, tx, setup.ID, id, "An agent posted its first item."); err != nil {
 		return err
 	}
-	if _, err := s.postSetupCard(ctx, tx, setup, setupComplete, SetupPreferences{}); err != nil {
+	done, err := s.postSetupCard(ctx, tx, setup, setupComplete, SetupPreferences{})
+	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=? WHERE board_id=?`, setupComplete, setup.ID)
+	_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=?,item_id=? WHERE board_id=?`, setupComplete, done.ID, setup.ID)
+	return err
+}
+
+// advanceThemeStep closes the try-a-theme card when the saved theme differs
+// from the one it started with, or when the human marks it done, and then
+// posts the completion FYI. The baseline is read on the first pass after the
+// card appears.
+func (s *Service) advanceThemeStep(ctx context.Context, tx *sql.Tx, b boardRecord, itemID int64, theme string) error {
+	item, err := readItem(ctx, tx, b.ID, itemID)
+	if err != nil {
+		return err
+	}
+	if !item.Terminal {
+		var baseline sql.NullString
+		if err := tx.QueryRowContext(ctx, `SELECT theme_baseline FROM onboarding WHERE board_id=?`, b.ID).Scan(&baseline); err != nil {
+			return err
+		}
+		if !baseline.Valid {
+			_, err := tx.ExecContext(ctx, `UPDATE onboarding SET theme_baseline=? WHERE board_id=?`, theme, b.ID)
+			return err
+		}
+		if theme == baseline.String {
+			return nil
+		}
+		if err := s.resolveSetupItem(ctx, tx, b.ID, itemID, "Your theme changed."); err != nil {
+			return err
+		}
+	}
+	// An agent may have posted while the theme card was open. Then the
+	// first-post card has nothing left to wait for.
+	var posted bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM items i JOIN boards x ON x.id=i.board_id
+ WHERE x.mode NOT IN (?,?))`, onboardingMode, demoMode).Scan(&posted); err != nil {
+		return err
+	}
+	next := setupTrial
+	if posted {
+		next = setupComplete
+	}
+	card, err := s.postSetupCard(ctx, tx, b, next, SetupPreferences{})
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=?,item_id=? WHERE board_id=?`, next, card.ID, b.ID)
 	return err
 }
 
@@ -219,29 +273,8 @@ func validateSetupAnswer(i Item, response Response) error {
 		if response.Choice == "named" && !validText(strings.TrimSpace(response.Note), 128, true) {
 			return fmt.Errorf("%w: enter a board name of up to 128 bytes", ErrInvalid)
 		}
-	case KindsQuestion:
-		if response.Choice == "choose" {
-			keys := setupKindKeys(response.Note)
-			if len(keys) == 0 || !validKindList(keys) || setupCustomCount(keys) > 1 {
-				return fmt.Errorf("%w: enter preset kinds and at most one custom kind as namespace/name", ErrInvalid)
-			}
-		}
 	}
 	return nil
-}
-
-func setupKindKeys(note string) []string {
-	return strings.FieldsFunc(strings.ToLower(note), func(r rune) bool { return r == ',' || r == ' ' || r == '\n' || r == '\t' || r == '\r' })
-}
-
-func setupCustomCount(keys []string) int {
-	n := 0
-	for _, key := range keys {
-		if strings.Contains(key, "/") {
-			n++
-		}
-	}
-	return n
 }
 
 func (s *Service) addSetupKinds(ctx context.Context, tx *sql.Tx, keys []string) error {

@@ -181,7 +181,10 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 	if i.AuthorPrincipal == onboardingPrincipal && a.ID != onboardingPrincipal {
 		switch response.Action {
 		case "start", "done", "dropped":
-			return reject(out, ErrForbidden)
+			// The theme card is optional, so the human can mark it done.
+			if response.Action != "done" || i.Subject != ThemeQuestion {
+				return reject(out, ErrForbidden)
+			}
 		case "dismiss":
 			if k.Key == "decision" {
 				return reject(out, ErrForbidden)

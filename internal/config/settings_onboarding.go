@@ -11,6 +11,7 @@ import (
 
 type onboardingSetting struct {
 	step, question, recommended, reason string
+	body                                string // replaces the setting's description on the card
 	options                             []SettingOption
 	summaries                           []string
 }
@@ -23,7 +24,7 @@ func withOnboarding(s setting, card onboardingSetting) setting {
 func (c Config) OnboardingPreferences(offerService bool) board.SetupPreferences {
 	return board.SetupPreferences{
 		Address: c.Setup.Address, DomainActive: c.UsesDomain(), Mode: c.Board.Mode, Name: c.Board.Name,
-		AllowOverride: c.Board.AllowOverride, Kinds: c.Kinds, Wake: c.Setup.Wake, DesktopPane: c.Setup.DesktopPane,
+		AllowOverride: c.Board.AllowOverride, Kinds: c.Kinds, Wake: c.Setup.Wake, DesktopPane: c.Setup.DesktopPane, Theme: c.Theme,
 		LocalURL: c.LocalURL(), DomainURL: "https://" + brand.DomainHost,
 		OfferService: offerService, Card: OnboardingCard,
 	}
@@ -62,7 +63,7 @@ func OnboardingCard(step string, p board.SetupPreferences) board.PostInput {
 		}
 		summaries := card.summaries
 		if step == "address" {
-			summaries = []string{p.LocalURL, p.DomainURL + " through puma-dev"}
+			summaries = []string{p.LocalURL, p.DomainURL + " — requires setting up puma-dev, which takes a few minutes, but makes the board easy to find in your browser."}
 		}
 		rendered := make([]board.Option, 0, len(options))
 		current := currentChoice(setting.read(onboardingValues(p)), options)
@@ -74,11 +75,11 @@ func OnboardingCard(step string, p board.SetupPreferences) board.PostInput {
 			rendered = append(rendered, render)
 		}
 		body := setting.Description
-		if step != "service" && current != "" {
-			body += " Current default: **" + current + "**."
+		if card.body != "" {
+			body = card.body
 		}
-		if step == "address" {
-			body += " If .board appears in the IANA root zone, the local resolver will take precedence on this Mac."
+		if step != "service" && step != "address" && current != "" {
+			body += " Current default: **" + current + "**."
 		}
 		raw, _ := json.Marshal(board.Options{Options: rendered, Recommended: card.recommended, Reason: card.reason})
 		return board.PostInput{Kind: "decision", Subject: card.question, Body: body, Fields: map[string]json.RawMessage{"options": raw}}

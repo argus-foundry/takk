@@ -75,7 +75,7 @@ func (e catalogEntry) listedBySetting() bool {
 	return e.origin == OriginBuiltin || e.origin == OriginSettings && !e.autoDefault
 }
 
-const lastKindMessage = "At least one kind must stay on."
+const lastKindMessage = "At least one type must stay on."
 
 func (s *Service) catalogEntries(ctx context.Context, tx *sql.Tx) (map[string]catalogEntry, []catalogEntry, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT key,origin,disabled,deleted,guidance,auto_default FROM kind_settings WHERE namespace=? ORDER BY rowid`, s.settings().Namespace)
@@ -167,9 +167,9 @@ func (s *Service) unavailableKind(ctx context.Context, tx *sql.Tx, key string) e
 	}
 	switch {
 	case e.deleted:
-		return fmt.Errorf("%w: kind %s was deleted in Settings > Kinds", ErrInvalid, key)
+		return fmt.Errorf("%w: kind %s was deleted in Settings > Item types", ErrInvalid, key)
 	case e.disabled:
-		return fmt.Errorf("%w: kind %s is turned off in Settings > Kinds; the owner can turn it on there", ErrInvalid, key)
+		return fmt.Errorf("%w: kind %s is turned off in Settings > Item types; the owner can turn it on there", ErrInvalid, key)
 	}
 	return nil
 }
@@ -294,7 +294,7 @@ func (s *Service) ownerKind(ctx context.Context, tx *sql.Tx, key string) (catalo
 		return e, ErrNotFound
 	}
 	if e.origin == OriginHost {
-		return e, fmt.Errorf("%w: kind %s was added by the host app", ErrForbidden, key)
+		return e, fmt.Errorf("%w: type %s was added by the host app", ErrForbidden, key)
 	}
 	return e, nil
 }
@@ -333,12 +333,12 @@ func (s *Service) CreateSettingsKind(ctx context.Context, draft KindDraft) (Kind
 				return KindSetting{}, err
 			}
 			if exists {
-				return KindSetting{}, fmt.Errorf("%w: key %s is already used by another kind", ErrInvalid, key)
+				return KindSetting{}, fmt.Errorf("%w: key %s is already used by another type", ErrInvalid, key)
 			}
 		case err != nil:
 			return KindSetting{}, err
 		case !e.deleted || e.origin != OriginSettings:
-			return KindSetting{}, fmt.Errorf("%w: key %s is already used by another kind", ErrInvalid, key)
+			return KindSetting{}, fmt.Errorf("%w: key %s is already used by another type", ErrInvalid, key)
 		}
 		k, _ := presets("fyi", 0)
 		k.Key, k.Label, k.Purpose, k.Version = key, label, draft.Guidance, 0
@@ -398,7 +398,7 @@ func (s *Service) ResetKindGuidance(ctx context.Context, key string) (KindSettin
 			return KindSetting{}, err
 		}
 		if e.origin != OriginBuiltin {
-			return KindSetting{}, fmt.Errorf("%w: only built-in kinds have default guidance", ErrInvalid)
+			return KindSetting{}, fmt.Errorf("%w: only built-in types have default guidance", ErrInvalid)
 		}
 		if err := s.saveBuiltin(ctx, tx, key, "guidance=NULL", nil, false); err != nil {
 			return KindSetting{}, err
@@ -472,7 +472,7 @@ func (s *Service) deletable(ctx context.Context, tx *sql.Tx, key string) error {
 		return err
 	}
 	if e.origin == OriginBuiltin {
-		return fmt.Errorf("%w: built-in kinds cannot be deleted; turn them off instead", ErrForbidden)
+		return fmt.Errorf("%w: built-in types cannot be deleted; turn them off instead", ErrForbidden)
 	}
 	return nil
 }

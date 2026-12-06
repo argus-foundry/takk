@@ -20,7 +20,7 @@ their manager. The agents are only as fast as your attention.
 ## What Takk is
 
 Takk is a local board that agents post to instead of asking in chat. Each item
-has a kind:
+has a type:
 
 - **Decision:** a choice only you can make, with options and a recommendation.
 - **FYI:** something you should know, such as a finding, a risk or a milestone.
@@ -45,10 +45,10 @@ you run one agent and sit watching it, you do not need it.
 ## How it works
 
 - Agents post to the board through MCP tools such as `board_post`. A skill
-  teaches them which kind to use and how to word a decision.
-- You choose which kinds exist and write when agents should use each one, in
+  teaches them which type to use and how to word a decision.
+- You choose which item types exist and write when agents should use each one, in
   Settings. Agents receive that guidance when their session starts.
-- Decide shows each board's open items by kind. Boards with nothing open fold
+- Decide shows each board's open items by type. Boards with nothing open fold
   away.
 - Your answers are queued for the agent, which reads them, acts and
   acknowledges. An answer stays in its inbox until it does, so a restart loses
@@ -79,7 +79,7 @@ claude plugin install takk --marketplace argus-foundry/takk --scope user
 ```
 
 Quickstart starts the local service, creates a demo board with one of each
-kind and opens Decide on a **Getting started** card. From a checkout instead,
+type and opens Decide on a **Getting started** card. From a checkout instead,
 run `./quickstart.sh`.
 
 ## More

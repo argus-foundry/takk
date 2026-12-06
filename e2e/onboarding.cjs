@@ -152,33 +152,57 @@ async function walk(browser, fixture, phone) {
     await page.getByRole('tab', { name: /^FYIs, 0 open/ }).waitFor();
     await openTab(/^Decisions/);
   }
+  assert.deepEqual(await page.getByRole('radio').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label'))),
+    ['Per repo', 'Per session', 'Allow agents to choose']);
+  await page.getByText('All agents you start in the same repo (folder) post to the same board.', { exact: true }).waitFor();
+  await page.getByText(/Agents choose the board they use\. You can give your agents instructions on how to pick\./).waitFor();
+  await shot('routing', 'Which board should agents post to?');
   await choose('Per session');
   await matchesConfig(/^ *mode = "session"/m);
   await seen('Can agents switch boards?');
+  await page.getByText('This includes telling them which board to use and letting them select it.', { exact: true }).waitFor();
+  await shot('override', 'Can agents switch boards?');
   await choose('Keep agents on their default board');
   await matchesConfig(/^ *allow_override = false/m);
-  await seen('Which item kinds should agents use?');
-  const kinds = page.getByRole('heading', { name: 'Which item kinds should agents use?' }).locator('xpath=ancestor::section[1]');
-  await kinds.locator('textarea').fill('decision, fyi, local/check');
-  await choose('Choose kinds');
-  await matchesConfig(/^kinds = \["decision", "fyi", "local\/check"\]/m);
+  assert.equal(await page.getByRole('heading', { name: /item kinds|item types/i }).count(), 0, 'the types card is gone');
   await seen('Should an answer wake Claude?');
-  await choose('Wait for the next turn');
+  await page.getByText('The agent stays idle until you send it a message.', { exact: true }).waitFor();
+  await shot('wake', 'Should an answer wake Claude?');
+  await choose('Wait until I next chat with the agent');
   await matchesConfig(/^ *wake = false/m);
   await seen('Open the board inside the Claude desktop app?');
   const pane = card('Open the board inside the Claude desktop app?');
-  await pane.getByText(/Claude can operate the board as you/).first().waitFor();
-  await page.locator('.opt.recommended').filter({ has: page.getByRole('radio', { name: 'Open in my own browser', exact: true }) })
-    .getByText('Recommended', { exact: true }).waitFor();
+  assert.equal(await pane.getByText(/operate the board as you/).count(), 0, 'the pane card leaves the warning to Settings');
+  await pane.getByText('Choose this if you want to see the decision board inside Claude desktop itself.', { exact: true }).waitFor();
+  await pane.getByText('This is the default.', { exact: true }).waitFor();
+  assert.equal(await pane.getByText(/Why the agent recommends it/).count(), 0);
+  assert.equal(await pane.getByText('Recommended', { exact: true }).count(), 0, 'both pane answers are fine, so neither is recommended');
   await shot('desktop-pane', 'Open the board inside the Claude desktop app?');
   await choose('Open in the app\'s browser pane');
   await matchesConfig(/^ *desktop_pane = true/m);
+  const themeTitle = 'Open Settings and try a different theme.';
+  if (phone) await openTab(/^Actions/);
+  await seen(themeTitle);
+  assert.equal(await page.getByRole('heading', { name: 'Open Claude and ask it to add something to your board.' }).count(), 0, 'the first-post card waits for the theme card');
+  await shot('theme', themeTitle);
+  if (phone) {
+    await card(themeTitle).getByRole('button', { name: 'Done', exact: true }).click();
+    await page.locator('#submit').click();
+  } else {
+    await page.locator('#settings-link').click();
+    await page.locator('#theme input[value="sparse"]').locator('xpath=..').click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await matchesConfig(/^theme = "sparse"/m);
+    await page.locator('#settings-back').click();
+  }
   await seen('Open Claude and ask it to add something to your board.');
+  assert.equal(await page.getByRole('heading', { name: "You're set up", exact: true }).count(), 0, 'the walkthrough waits for the first post');
   await page.getByRole('button', { name: 'Copy example prompt' }).waitFor();
   if (!phone) {
     await page.getByRole('button', { name: 'Copy example prompt' }).click();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), emptyPrompt);
   }
+  await shot('first-post', 'Open Claude and ask it to add something to your board.');
   const posted = await page.request.post(fixture.origin + '/api/v1/boards/resolve', {
     data: {}, headers: { Authorization: `Bearer ${fixture.agent}` },
   });
@@ -186,12 +210,14 @@ async function walk(browser, fixture, phone) {
   const board = await posted.json();
   assert.equal(board.mode, 'session');
   const item = await page.request.post(fixture.origin + `/api/v1/boards/${board.id}/items`, {
-    data: { kind: 'local/check', subject: 'First real agent item' },
+    data: { kind: 'fyi', subject: 'First real agent item' },
     headers: { Authorization: `Bearer ${fixture.agent}` },
   });
   assert.equal(item.status(), 201);
+  if (phone) await openTab(/^FYIs/);
   await seen("You're set up");
-  assert.equal(await page.getByRole('heading', { name: 'Open Claude and ask it to add something to your board.' }).count(), 0);
+  await shot('done', "You're set up");
+  assert.equal(await page.getByRole('heading', { name: themeTitle }).count(), 0);
   if (phone) {
     // Reading the last card finishes the walkthrough, so Getting started is archived.
     await card("You're set up").getByRole('button', { name: 'Dismiss', exact: true }).click();

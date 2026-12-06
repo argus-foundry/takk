@@ -337,7 +337,7 @@ func (s *Service) SetBoardKinds(ctx context.Context, cred Credential, id int64, 
 				return nil, err
 			}
 			if deleted {
-				return nil, fmt.Errorf("%w: kind %s was deleted in Settings > Kinds", ErrInvalid, key)
+				return nil, fmt.Errorf("%w: kind %s was deleted in Settings > Item types", ErrInvalid, key)
 			}
 		}
 		kinds, err := s.kindCatalog(ctx, tx, keys)

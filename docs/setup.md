@@ -39,8 +39,8 @@ the bottom of the rail, and **⋯ > Remove board** archives a board you no longe
 need. See
 [Decide](decide.md) for the rail, archived boards and restoring them.
 
-Open the gear in Decide to manage [Settings](settings.md). Under Kinds,
-turn kinds on or off, add your own, and write when and how agents should use
+Open the gear in Decide to manage [Settings](settings.md). Under Item types,
+turn types on or off, add your own, and write when and how agents should use
 each one. Every agent receives that guidance when its MCP session starts.
 
 ## Hosted review

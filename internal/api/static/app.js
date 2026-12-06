@@ -848,6 +848,7 @@
     const responseHint=()=>{
       if(d.action&&d.action!=='comment')return boardWorkTip(d.action);
       if(i.kind==='fyi')return 'Submit a note to send feedback and keep this FYI open.';
+      if(i.setup)return 'Mark this done to skip it, or leave it open until the theme changes.';
       return 'Submit a note to send feedback to the agent and keep this open.';
     };
     const changed=()=>{
@@ -898,7 +899,7 @@
       if(i.kind==='decision'&&!i.structured&&d.action!=='comment')d.choice=d.note.trim()?'other':'';
       changed();
     };
-    const asksDetails=i.setup&&i.structured?.options.some(o=>o.id==='named'||o.id==='choose');
+    const asksDetails=i.setup&&i.structured?.options.some(o=>o.id==='named');
     if(asksDetails)label.textContent='Preference details';
     note.append(label,text);if(!i.setup||asksDetails||i.kind==='fyi')card.append(note);
     const hint=el('p','hint',L.noteError(i,d));hint.hidden=!hint.textContent;hint.setAttribute('role','alert');card.append(hint);
@@ -943,7 +944,7 @@
       card.append(confirm);
     }
     const clear=button(r.changed&&!d.choice&&!d.action?'Clear draft':'Clear queued response',()=>clearResponse(r),'clear');clear.disabled=locked;clear.hidden=!(r.changed||d.choice||d.action);clear.dataset.act='undo';card.append(clear);
-    const fa=card.querySelector('.fyi-actions');if(fa){const row=el('div','action-row'),help=fa.nextElementSibling;card.querySelector('.note').before(row);row.append(fa);if(help?.classList.contains('subtle'))row.append(help);}
+    const fa=card.querySelector('.fyi-actions');if(fa){const row=el('div','action-row'),help=fa.nextElementSibling;const note=card.querySelector('.note');if(note)note.before(row);else card.append(row);row.append(fa);if(help?.classList.contains('subtle'))row.append(help);}
     main.append(card);
   }
   function renderReview(main){
@@ -1367,7 +1368,7 @@
   // Keyboard layer: one active card (J/K), single-key actions on it, page-wide submit.
   const ACTION_LABEL={done:'Done',dropped:'Dropped',start:'Start it',comment:'Comment',dismiss:'Dismiss',comment_and_dismiss:'Comment and dismiss'};
   const TIPS={done:'Mark done. The agent is notified.',dropped:'Drop this todo. The agent is notified.',start:'Tell the agent to start this todo. It stays open.',comment:'Send your note. The FYI stays open.',dismiss:'Close silently. No message is sent.',comment_and_dismiss:'Send your note and close the FYI'};
-  const TAB_TIPS={decision:'Choices the agent needs from you',fyi:'Updates to acknowledge, comment on or dismiss',action:'Steps for you to run, then mark done',todo:'Team work to start, finish or drop',task:'Tracked work and release evidence',other:'Items with custom kinds'};
+  const TAB_TIPS={decision:'Choices the agent needs from you',fyi:'Updates to acknowledge, comment on or dismiss',action:'Steps for you to run, then mark done',todo:'Team work to start, finish or drop',task:'Tracked work and release evidence',other:'Items with custom types'};
   const positionLabel=()=>tab==='decision'?'Question':KIND_LABEL[tab];
   function roll(node,value){
     const previous=node.querySelector('.roll-value')?.textContent;

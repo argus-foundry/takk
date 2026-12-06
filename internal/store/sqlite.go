@@ -285,4 +285,7 @@ CREATE TABLE board_events (
 	reason TEXT NOT NULL
 );
 CREATE INDEX board_events_by_board ON board_events(board_id, id);
+`, `
+-- The theme the human had when the try-a-theme card appeared; a different saved theme closes it.
+ALTER TABLE onboarding ADD COLUMN theme_baseline TEXT;
 `}

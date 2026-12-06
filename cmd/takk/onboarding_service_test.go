@@ -60,7 +60,7 @@ func TestOnboardingServiceDecision(t *testing.T) {
 			installed := 0
 			if tc.offer {
 				env.installService = func(selected config.Config) error {
-					checkCard("Open Claude")
+					checkCard("Open Settings and try")
 					if selected.DataDir != cfg.DataDir {
 						t.Fatalf("installation data directory = %q", selected.DataDir)
 					}
@@ -87,13 +87,12 @@ func TestOnboardingServiceDecision(t *testing.T) {
 			answer("Where should your board", "localhost")
 			answer("Which board should agents", "project")
 			answer("Can agents switch boards", "allow")
-			answer("Which item kinds", "keep")
 			answer("Should an answer wake Claude", "wait")
 			answer("Open the board inside the Claude desktop app", "browser")
 			if tc.offer {
 				answer("Keep the board running", tc.choice)
 			}
-			checkCard("Open Claude")
+			checkCard("Open Settings and try")
 			want := 0
 			if tc.choice == "yes" {
 				want = 1

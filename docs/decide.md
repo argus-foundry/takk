@@ -8,7 +8,7 @@ A board with nothing open, counting deferred items as open, is folded away. The 
 
 ## Board toolbar
 
-The row under a board's counts holds its kind tabs and, at the right end, the **⋯** (Board actions) menu. On a phone the **⋯** sits at the right end of the board name row instead.
+The row under a board's counts holds its item type tabs and, at the right end, the **⋯** (Board actions) menu. On a phone the **⋯** sits at the right end of the board name row instead.
 
 - **Show deferred (N)** appears only while the board has a deferred item, or while deferred items are shown so you can hide them again. The `D` shortcut does nothing on a board with none.
 - **Show history** is in the **⋯** menu, and changes to **Hide history** while history is open. It is offered once the board has finished items.

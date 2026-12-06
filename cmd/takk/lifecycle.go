@@ -45,6 +45,7 @@ func configDigest(cfg config.Config) string {
 	cfg.DataDir = ""
 	cfg.Board = config.Ownership{Namespace: cfg.Board.Namespace}
 	cfg.Kinds = nil
+	cfg.Theme = "" // saved live from Settings, so a new theme is not an earlier-settings mismatch
 	cfg.Setup = config.Setup{}
 	cfg.EventRetention = config.Defaults("").EventRetention
 	raw, _ := json.Marshal(cfg)

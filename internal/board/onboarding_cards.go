@@ -10,7 +10,7 @@ const ExamplePostPrompt = "Use the board_post tool to post a sample decision tit
 
 const (
 	RoutingQuestion = "Which board should agents post to?"
-	KindsQuestion   = "Which item kinds should agents use?"
+	ThemeQuestion   = "Open Settings and try a different theme."
 )
 
 func (s *Service) postSetupCard(ctx context.Context, tx *sql.Tx, b boardRecord, step string, p SetupPreferences) (Item, error) {
@@ -28,6 +28,9 @@ func setupCard(step string, p SetupPreferences) PostInput {
 		return setupAction("Open Claude and ask it to add something to your board.",
 			"Use the project you ran quickstart from. This card closes when an agent posts its first item.",
 			ExamplePostPrompt)
+	case setupTheme:
+		return setupAction(ThemeQuestion,
+			"Use the gear in Decide to open Settings, pick a theme under Appearance and save it. This card closes when your theme changes.", "")
 	case setupComplete:
 		return PostInput{Kind: "fyi", Subject: "You're set up", Body: "Claude can post to your board. Open Decide whenever you’re ready to respond."}
 	default:

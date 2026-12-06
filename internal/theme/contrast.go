@@ -99,9 +99,9 @@ type settingsPair struct {
 // Kinds section: every text role and control boundary, including the dimmed
 // disabled controls and the read-only guidance panel.
 var kindPairs = []settingsPair{
-	{contrastPair{"Kind names and guidance labels", "ink", "settings-page"}, 1, 4.5},
-	{contrastPair{"Kind keys, helper text, switch labels", "muted", "settings-page"}, 1, 4.5},
-	{contrastPair{"Kind origin tags", "accent-ink", "settings-page"}, 1, 4.5},
+	{contrastPair{"Type names and guidance labels", "ink", "settings-page"}, 1, 4.5},
+	{contrastPair{"Type keys, helper text, switch labels", "muted", "settings-page"}, 1, 4.5},
+	{contrastPair{"Type origin tags", "accent-ink", "settings-page"}, 1, 4.5},
 	{contrastPair{"Delete and confirm warnings", "warn", "settings-page"}, 1, 4.5},
 	{contrastPair{"Read-only guidance", "ink-2", "surface-2"}, 1, 4.5},
 	{contrastPair{"Editable guidance", "ink", "input-bg"}, 1, 4.5},
