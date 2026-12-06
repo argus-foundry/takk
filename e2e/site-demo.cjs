@@ -1,0 +1,194 @@
+// Plays the product site's "try the board" demo (docs/site/demo) in Chromium:
+// the happy path on a desktop, a visitor going out of order on a phone with
+// reduced motion, Skip tour, and Try it again.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const fixture = JSON.parse(fs.readFileSync(0, "utf8"));
+
+async function eventually(check, message, timeout = 15000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try { return await check(); }
+    catch (error) {
+      if (Date.now() > end) throw new Error(message + ": " + error.message);
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+  }
+}
+
+async function shot(page, name) {
+  if (!fixture.screenshots) return;
+  fs.mkdirSync(fixture.screenshots, { recursive: true });
+  await page.screenshot({ path: path.join(fixture.screenshots, "site-demo-" + name + ".png") });
+}
+
+async function open(browser, options) {
+  const page = await browser.newPage(options);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
+  await page.goto(fixture.url);
+  const stage = page.locator(".demo-stage");
+  await stage.scrollIntoViewIfNeeded();
+  // Put the stage just under the sticky site header, as a visitor scrolling to it would.
+  await page.evaluate(() => {
+    const header = document.querySelector(".site-header").getBoundingClientRect().height;
+    scrollTo(0, document.querySelector(".try").getBoundingClientRect().top + scrollY - header - 8);
+  });
+  const frame = page.frameLocator(".demo-frame");
+  await frame.locator("#decision-1").waitFor({ timeout: 10000 });
+  return { page, stage, frame, errors };
+}
+
+// The tip inside the frame names the step it points at.
+async function expectStep({ frame }, step) {
+  await eventually(async () => {
+    assert.equal(await frame.locator(".demo-tip").getAttribute("data-step"), step);
+    if (step) assert.equal(await frame.locator(".demo-tip").getAttribute("data-show"), "");
+  }, "tour step " + step);
+}
+
+// Decide ignores clicks while a picked answer animates into the queue.
+async function settled({ frame }) {
+  await frame.locator("body:not([data-answering])").waitFor();
+}
+
+async function expectFinale({ page, stage, frame }, choice, timeout) {
+  await eventually(async () => assert.equal(await stage.getAttribute("data-phase"), "agents"), "agent panes", 5000);
+  const [setup, appearance] = await page.locator(".demo-panes .term-body").all();
+  await eventually(async () => {
+    const one = await setup.textContent(), two = await appearance.textContent();
+    assert.match(one, /board_answers/);
+    assert.match(one, /"summary": "Item 1 resolved \(done\): Mark the setup task as complete\\n"/);
+    assert.match(one, /board_acknowledge/);
+    assert.match(two, /"summary": "Item 2 resolved \(answer\): Which theme should your board use\?\\n"/);
+    assert.match(two, new RegExp(`"choice": "${choice}"`));
+    assert.match(two, new RegExp(`theme_install \\(MCP\\)\\(name: "board-${choice}"`));
+  }, "agent messages", timeout);
+  await eventually(async () => assert.equal(await stage.getAttribute("data-phase"), "end"), "end of the demo", timeout);
+  assert.equal(await frame.locator("html").getAttribute("data-theme"), choice);
+  assert.ok(await page.getByRole("button", { name: "Try it again" }).isVisible());
+}
+
+async function noSideways(page) {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the page scrolls sideways");
+}
+
+async function desktop(browser) {
+  const demo = await open(browser, { viewport: { width: 1280, height: 860 } });
+  const { page, stage, frame } = demo;
+  await noSideways(page);
+  // Only the ready-made answers.
+  assert.equal(await frame.locator(".note").first().isVisible(), false);
+  await expectStep(demo, "done");
+  await shot(page, "desktop-1-done");
+  await frame.locator('#decision-1 [data-response="done"]').click();
+  await expectStep(demo, "board-2");
+  await settled(demo);
+  await shot(page, "desktop-2-board");
+  await frame.locator('#desktop-nav .rail-row[data-role="2"]').click();
+  await expectStep(demo, "tab-decision");
+  await frame.getByRole("tab", { name: /^Decisions/ }).click();
+  await expectStep(demo, "choose");
+  assert.equal(await frame.locator(".opt.other").isVisible(), false);
+  assert.equal(await frame.locator(".opt:not(.other)").count(), 2);
+  await shot(page, "desktop-3-choose");
+  await frame.locator('#decision-2 .opt input[value="terminal"]').click({ force: true });
+  await expectStep(demo, "submit");
+  await settled(demo);
+  await shot(page, "desktop-4-submit");
+  await frame.locator("#submit").click();
+  await expectStep(demo, "");
+  await eventually(async () => assert.equal(await stage.getAttribute("data-phase"), "agents"), "agent panes", 5000);
+  await page.waitForTimeout(2500);
+  await shot(page, "desktop-5-agents");
+  await expectFinale(demo, "terminal", 30000);
+  await shot(page, "desktop-6-end");
+
+  // Nothing resets on its own.
+  await page.waitForTimeout(1500);
+  assert.equal(await stage.getAttribute("data-phase"), "end");
+  await page.getByRole("button", { name: "Try it again" }).click();
+  assert.equal(await stage.getAttribute("data-phase"), "board");
+  assert.equal(await page.locator(".demo-panes").isHidden(), true);
+  assert.equal(await page.locator(".demo-end").isHidden(), true);
+  await frame.locator("#decision-1").waitFor();
+  await expectStep(demo, "done");
+  assert.equal(await frame.locator("html").getAttribute("data-theme"), "prism");
+  assert.deepEqual(await frame.locator("#desktop-nav .rail-row .row-name").allTextContents(), ["Setup", "Appearance"]);
+
+  // Skip tour hides the tips; the demo still plays.
+  await page.getByRole("button", { name: "Skip tour" }).click();
+  await expectStep(demo, "");
+  assert.deepEqual(demo.errors, []);
+  await page.close();
+}
+
+async function phone(browser) {
+  const demo = await open(browser, {
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, reducedMotion: "reduce",
+  });
+  const { page, frame } = demo;
+  await noSideways(page);
+  // The demo fits below the sticky site header.
+  const fits = await page.evaluate(() => {
+    const header = document.querySelector(".site-header").getBoundingClientRect();
+    const stage = document.querySelector(".demo-stage").getBoundingClientRect();
+    return stage.top >= header.bottom - 1 && stage.bottom <= innerHeight + 1;
+  });
+  assert.ok(fits, "the demo is hidden behind the header or below the screen");
+  await expectStep(demo, "done");
+  await shot(page, "phone-1-done");
+
+  // Out of order: answer the decision first, then go back for the action.
+  await frame.locator("#drawer-trigger").click();
+  await expectStep(demo, "board-1");
+  await frame.locator('#phone-nav .rail-row[data-role="2"]').click();
+  await expectStep(demo, "board-1");
+  await frame.getByRole("tab", { name: /^Decisions/ }).click();
+  await frame.locator('#decision-2 .opt input[value="springtime"]').click({ force: true });
+  await expectStep(demo, "board-1");
+  await settled(demo);
+  await shot(page, "phone-2-back");
+  await frame.locator("#drawer-trigger").click();
+  await expectStep(demo, "board-1");
+  await shot(page, "phone-3-drawer");
+  await frame.locator('#phone-nav .rail-row[data-role="1"]').click();
+  // Decide keeps the tab you were on, so the tour asks for Actions first.
+  await expectStep(demo, "tab-action");
+  await frame.getByRole("tab", { name: /^Actions/ }).click();
+  await expectStep(demo, "done");
+  await frame.locator('#decision-1 [data-response="done"]').click();
+  await expectStep(demo, "submit");
+  await settled(demo);
+  await shot(page, "phone-4-submit");
+  await frame.locator("#submit").click();
+  await eventually(async () => assert.equal(await demo.stage.getAttribute("data-phase"), "agents"), "agent panes", 5000);
+  const [one, two] = await page.locator(".demo-panes .term").all();
+  const [a, b] = [await one.boundingBox(), await two.boundingBox()];
+  assert.ok(b.y >= a.y + a.height - 1, "terminal panes are not stacked");
+  await page.waitForTimeout(1200);
+  await shot(page, "phone-5-agents");
+  await expectFinale(demo, "springtime", 15000);
+  await shot(page, "phone-6-end");
+  await page.getByRole("button", { name: "Try it again" }).click();
+  await expectStep(demo, "done");
+  assert.equal(await frame.locator("html").getAttribute("data-theme"), "prism");
+  assert.deepEqual(demo.errors, []);
+  await page.close();
+}
+
+async function main() {
+  const browser = await chromium.launch({ executablePath: fixture.executablePath || undefined, timeout: 10_000 });
+  try {
+    await desktop(browser);
+    await phone(browser);
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

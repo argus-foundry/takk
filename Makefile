@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := build
 
-.PHONY: build test vet e2e dist
+.PHONY: build test vet e2e dist site-demo
 
 # Release platforms. The plugin launcher downloads <name>-<os>-<arch> for each.
 PLATFORMS := darwin/arm64 darwin/amd64 linux/amd64 linux/arm64
@@ -37,3 +37,7 @@ dist:
 	done
 	cd dist && sums=$$(if command -v sha256sum >/dev/null 2>&1; then sha256sum -- *; else shasum -a 256 -- *; fi) && \
 		printf '%s\n' "$$sums" > checksums.txt
+
+# Refresh the product site's board demo (docs/site/demo) from the current Decide page.
+site-demo:
+	go test ./internal/api -run TestSiteDemo -count=1 -args -update-site-demo

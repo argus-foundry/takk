@@ -160,70 +160,30 @@
     <div class="wrap">
       <div class="section-head">
         <h2 id="features-title">What you get</h2>
-        <p>The screenshots below are the real product, running on a demo board.</p>
+        <p>Try the real board below. It runs in your browser on made-up data.</p>
       </div>
 
-      <div class="feature">
-        <div class="feature-text">
-          <h3>Decide: every board in one place</h3>
-          <p>Everything they post lands in Decide: every board in one rail, counted by type, and each decision with its options and the agent’s pick.</p>
+      <div class="try" id="try">
+        <h3>Your agents post here. You answer. They carry on.</h3>
+        <div class="demo-stage" data-phase="board">
+          <iframe class="demo-frame" data-src="site/demo/decide.html" title="Takk demo: the real board with two made-up items to answer"></iframe>
+          <div class="demo-panes" hidden>
+            <figure class="term" aria-label="The agent that owns the Setup board">
+              <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>setup — claude</span></div>
+              <div class="term-body" role="log"></div>
+            </figure>
+            <figure class="term" aria-label="The agent that owns the Appearance board">
+              <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>appearance — claude</span></div>
+              <div class="term-body" role="log"></div>
+            </figure>
+          </div>
+          <canvas class="demo-fx" aria-hidden="true" hidden></canvas>
+          <div class="demo-end" hidden>
+            <button type="button" class="btn primary">Try it again</button>
+            <a class="btn" href="#install">Get started</a>
+          </div>
         </div>
-        <figure class="shot">
-          <picture>
-            <source media="(prefers-color-scheme: light)" srcset="site/img/decide-light.webp">
-            <img src="site/img/decide-dark.webp" width="2000" height="1250" loading="lazy" decoding="async"
-              alt="Decide showing the Checkout redesign board. The rail lists three boards with counts. The open decision asks whether to ship the new checkout behind a flag, with two options, upsides and downsides, and the agent’s recommendation.">
-          </picture>
-        </figure>
-      </div>
-
-      <div class="feature-wide">
-        <div class="feature-text">
-          <h3>When you decide, the agent finishes the job</h3>
-          <p>Submit your answer and an idle Claude Code session wakes up, reads it and carries on.</p>
-        </div>
-        <div class="scene flip">
-          <figure class="dmock" aria-label="The decision in Decide with Rotate now picked, a note added and Submit pressed">
-            <div class="dm-card">
-              <p class="dm-head"><span class="dm-id">Decision #22</span> <span class="dm-pill done">Queued</span></p>
-              <p class="dm-title">[Demo] Rotate the TypeSafe key now or after this sprint?</p>
-            <div class="dm-opt rec picked">
-              <span class="dm-radio" aria-hidden="true"></span>
-              <div>
-                <p class="dm-opt-title">Rotate now <span class="dm-badge">Recommended</span></p>
-                <p class="dm-sub">Rotate the key today</p>
-                <p class="dm-pro"><span>+ Upside</span> Closes the window immediately</p>
-                <p class="dm-con"><span>− Downside</span> Small chance of a brief classifier outage</p>
-              </div>
-            </div>
-            <div class="dm-opt">
-              <span class="dm-radio" aria-hidden="true"></span>
-              <div>
-                <p class="dm-opt-title">Rotate after sprint</p>
-                <p class="dm-sub">Wait until the current sprint wraps</p>
-                <p class="dm-pro"><span>+ Upside</span> No risk of disrupting in-flight work</p>
-                <p class="dm-con"><span>− Downside</span> Leaves the old key live a few more days</p>
-              </div>
-            </div>
-              <p class="dm-note"><span>Note</span> Before the 3pm deploy, please.</p>
-              <p class="dm-submit"><span>Submit</span></p>
-            </div>
-          </figure>
-          <div class="scene-arrow" aria-hidden="true"></div>
-          <figure class="term" aria-label="The same Claude Code session waking up with the answer and finishing the work">
-            <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>payments — claude</span></div>
-            <div class="term-body">
-              <p class="t-user t-wake">&gt; New answers are waiting on the board. Call board_answers to read them, act on them, then acknowledge each handled notice with board_acknowledge.</p>
-              <p class="t-tool"><b>●</b> takk · board_answers <span class="t-dim">(MCP)</span></p>
-              <p class="t-out">└ #22 Rotate now · note: “Before the 3pm deploy, please.”</p>
-              <p class="t-tool"><b>●</b> Bash(scripts/rotate-key typesafe --revoke-old)</p>
-              <p class="t-out">└ Rotated in classifier and billing. Old key revoked.</p>
-              <p class="t-tool"><b>●</b> takk · board_acknowledge <span class="t-dim">(MCP)</span></p>
-              <p class="t-say"><b>●</b> Done: the key is rotated ahead of the 3pm deploy. Back to the billing service.</p>
-            </div>
-            <p class="t-band" aria-label="Status band">takk board: 0 open • 1 answered • <u>view takk board</u></p>
-          </figure>
-        </div>
+        <p class="demo-skip"><button type="button" id="demo-skip">Skip tour</button></p>
       </div>
 
       <div class="feature-wide">
@@ -353,5 +313,6 @@
   </div>
 </footer>
 <script src="site/site.js" defer></script>
+<script src="site/demo-stage.js" defer></script>
 </body>
 </html>

@@ -177,6 +177,7 @@ Set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in the environment
 | `make test` | `go test ./...` | Run the unit and integration tests. |
 | `make vet` | `go vet ./...` | Run the Go vet checks. |
 | `make e2e` | `go test -tags=e2e -count=1 -v ./e2e ./cmd/takk` | Run the end-to-end tests. They build the CLI and start real servers on free ports. |
+| `make site-demo` | `go test ./internal/api -run TestSiteDemo -count=1 -args -update-site-demo` | Rebuild the product site's board demo in `docs/site/demo/` from the current Decide page and responses captured from a real service. `make test` fails while the demo is out of date. |
 
 The Chromium tests in `make e2e` are skipped unless `TAKK_E2E_BROWSER=1`. They need Node with the `playwright` package on `NODE_PATH` and a Chromium build Playwright can launch. Set `TAKK_E2E_CHROMIUM` to a browser executable to override Playwright's choice, and `TAKK_E2E_SCREENSHOTS` to a directory to save screenshots.
 
