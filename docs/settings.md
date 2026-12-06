@@ -68,4 +68,4 @@ The API schema and Settings controls are built from the registry. The default, v
 
 **Risk:** in that pane Claude can read the page and click, so it can operate the board as you, including answering your decisions. Your own browser is out of its reach. Only you can change the setting: it needs your Decide browser session, and no MCP tool or agent token can set it. First-run setup asks about it and recommends leaving it off. An embedding host's Settings page does not show it.
 
-The plugin reads the setting through `takk open --print --pane`, which prints a one-use review link only while the setting is on and otherwise exits with an error and no output.
+The plugin reads the setting through `takk open --print --pane`, which prints a one-use review link only while the setting is on and otherwise exits with an error and no output. The pane's link uses the server's loopback address (`http://localhost:<port>`) even when you use the domain, because the pane blocks a domain page's styles and scripts; your own browser keeps the domain.

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/argus-foundry/takk/internal/board"
+	"github.com/argus-foundry/takk/internal/brand"
+	"github.com/argus-foundry/takk/internal/config"
 )
 
 func TestChooseBoard(t *testing.T) {
@@ -69,5 +71,21 @@ func TestOpenPaneRefusesBeforeMintingWhenSettingIsOff(t *testing.T) {
 				t.Fatalf("refusal wrote into the data directory: %v", entries)
 			}
 		})
+	}
+}
+
+func TestLoopbackOriginUsesLocalhostAndTheServersPort(t *testing.T) {
+	cfg := config.Config{Port: 9999}
+	for _, record := range []serverRecord{{Origin: "http://127.0.0.1:7746"}, {Origin: "http://takk.localhost:7746"}} {
+		if got := loopbackOrigin(cfg, record); got != "http://localhost:7746" {
+			t.Errorf("loopbackOrigin(%q) = %q, want http://localhost:7746", record.Origin, got)
+		}
+	}
+	cfg.Setup.Address, cfg.Setup.DomainOrigin = "domain", "https://"+brand.DomainHost
+	if got := loopbackOrigin(cfg, serverRecord{Origin: "http://127.0.0.1:7337"}); got != "http://localhost:7337" {
+		t.Errorf("with the domain active, loopbackOrigin = %q, want the loopback address", got)
+	}
+	if got := loopbackOrigin(cfg, serverRecord{Origin: "not a url"}); got != cfg.LocalURL() {
+		t.Errorf("unparsable record = %q, want %q", got, cfg.LocalURL())
 	}
 }

@@ -204,6 +204,11 @@ export function trailingNote(result: Result): string {
  * ends with. Unknown wording answers undefined, never a guess.
  */
 export function paneVisibility(result: Result): PaneVisibility | undefined {
+  // The structured field is exact: a browser that says it is not open is not open.
+  for (const value of jsonValues(result)) {
+    const open = value !== null && typeof value === 'object' ? (value as Record<string, unknown>).browserOpen : undefined
+    if (open === false) return 'not-open'
+  }
   const note = trailingNote(result)
   if (/not (?:currently )?(?:open|showing|visible|displayed)|is closed|no browser pane/i.test(note)) return 'not-open'
   if (/\bhidden\b|\bbehind\b|not in view/i.test(note)) return 'hidden'
