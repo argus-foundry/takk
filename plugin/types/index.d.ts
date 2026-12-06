@@ -7,6 +7,8 @@ export type Status = {
   isOffline: boolean
   /** No check has answered yet, and not enough have failed to call the board offline; the counts are not known. */
   isConnecting?: boolean
+  /** The project has no board credential yet; the first board tool call registers it. */
+  isNew?: boolean
 }
 
 declare module 'claude-code' {

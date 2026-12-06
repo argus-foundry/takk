@@ -34,6 +34,8 @@ type Field struct {
 	MaxBytes        int       `json:"max_bytes,omitempty"`
 	Values          []string  `json:"values,omitempty"`
 	IntegrationOnly bool      `json:"integration_only,omitempty"`
+	// Hint tells an agent the exact shape of the value, with a short example.
+	Hint string `json:"hint,omitempty"`
 }
 
 type State struct {
@@ -267,7 +269,7 @@ func presets(key string, version int) (Kind, bool) {
 	switch key {
 	case "decision":
 		k.Label, k.Purpose = "Decision", builtinGuidance["decision"]
-		k.Fields = []Field{{Key: "options", Label: "Options", Type: FieldOptions}}
+		k.Fields = []Field{{Key: "options", Label: "Options", Type: FieldOptions, Hint: OptionsShape}}
 		k.Transitions = append(k.Transitions, Transition{Key: "answer", From: "open", To: "resolved", Roles: human, Feedback: FeedbackAnswer, OptionsField: "options"})
 		if version >= 2 {
 			k.Transitions = append(k.Transitions, Transition{Key: "dismiss", From: "open", To: "resolved", Roles: workers,
@@ -442,6 +444,80 @@ func (s *Service) ItemKind(ctx context.Context, cred Credential, itemID int64) (
 	})
 }
 
+// OptionsShape is the exact value of a decision's options field, for agents.
+const OptionsShape = `An object, not an array: {"options": [{"id": "ship", "label": "Ship now", "summary": "what happens", "upside": "...", "downside": "..."}, ...2 to 4 options], "recommended": "ship", "reason": "why"}. Each id is lowercase letters, digits and hyphens (not "other"); label is required; recommended must be one of the ids.`
+
+// optionsProblem says exactly what is wrong with an options value and what is expected.
+func optionsProblem(raw json.RawMessage) string {
+	trimmed := strings.TrimSpace(string(raw))
+	switch {
+	case strings.HasPrefix(trimmed, "["):
+		return `fields.options must be an object {"options": [...], "recommended": ..., "reason": ...}, not an array: put your array under fields.options.options`
+	case !strings.HasPrefix(trimmed, "{"):
+		return `fields.options must be an object with an "options" array of 2 to 4 options`
+	case len(raw) > 16384:
+		return "fields.options is larger than 16 KB"
+	}
+	var shape map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &shape); err != nil {
+		return "fields.options is not valid JSON"
+	}
+	for key := range shape {
+		if !slices.Contains([]string{"options", "recommended", "reason", "require_alternate_note"}, key) {
+			return fmt.Sprintf("fields.options.%s is not a property; use options, recommended, reason", key)
+		}
+	}
+	var list []json.RawMessage
+	if err := json.Unmarshal(shape["options"], &list); err != nil {
+		return "fields.options.options must be an array of 2 to 4 options"
+	}
+	if len(list) < 2 || len(list) > 4 {
+		return fmt.Sprintf("fields.options.options has %d entries; it needs 2 to 4", len(list))
+	}
+	textOK := func(value string, limit int, multiline bool) bool {
+		return utf8.ValidString(value) && utf8.RuneCountInString(value) <= limit && !strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) && (!multiline || r != '\n') })
+	}
+	seen := map[string]bool{}
+	for index, entry := range list {
+		where := fmt.Sprintf("fields.options.options[%d]", index)
+		var opt Option
+		decoder := json.NewDecoder(strings.NewReader(string(entry)))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&opt); err != nil {
+			return where + ` must be an object with id, label, summary, upside, downside (string values only): ` + strings.TrimPrefix(err.Error(), "json: ")
+		}
+		switch {
+		case opt.ID == "":
+			return where + ".id is required (lowercase letters, digits and hyphens, up to 40 characters)"
+		case !optionKey.MatchString(opt.ID) || opt.ID == "other":
+			return fmt.Sprintf(`%s.id %q must be lowercase letters, digits and hyphens, up to 40 characters, and not "other"`, where, opt.ID)
+		case seen[opt.ID]:
+			return fmt.Sprintf("%s.id %q is used twice", where, opt.ID)
+		case strings.TrimSpace(opt.Label) == "":
+			return where + ".label is required"
+		case !textOK(opt.Label, 80, false):
+			return where + ".label must be one line of at most 80 characters"
+		case !textOK(opt.Summary, 400, false):
+			return where + ".summary must be one line of at most 400 characters"
+		case !textOK(opt.Upside, 400, false):
+			return where + ".upside must be one line of at most 400 characters"
+		case !textOK(opt.Downside, 400, false):
+			return where + ".downside must be one line of at most 400 characters"
+		}
+		seen[opt.ID] = true
+	}
+	var recommended, reason string
+	_ = json.Unmarshal(shape["recommended"], &recommended)
+	_ = json.Unmarshal(shape["reason"], &reason)
+	if recommended != "" && !seen[recommended] {
+		return fmt.Sprintf("fields.options.recommended %q is not one of the option ids", recommended)
+	}
+	if !textOK(reason, 400, true) {
+		return "fields.options.reason must be at most 400 characters"
+	}
+	return "fields.options is not valid"
+}
+
 func parseOptions(raw json.RawMessage) (Options, error) {
 	var structure Options
 	if len(raw) > 16384 {
@@ -554,8 +630,10 @@ func (s *Service) validField(ctx context.Context, tx *sql.Tx, boardID int64, fie
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE id=? AND board_id=?)`, id, boardID).Scan(&found)
 		return found, err
 	case FieldOptions:
-		_, err := parseOptions(raw)
-		return err == nil, nil
+		if _, err := parseOptions(raw); err != nil {
+			return false, fmt.Errorf("%w: invalid field %s: %s. Expected %s", ErrInvalid, field.Key, optionsProblem(raw), OptionsShape)
+		}
+		return true, nil
 	}
 	return false, nil
 }

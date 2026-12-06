@@ -409,7 +409,7 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
   .trade { grid-template-columns: 68px minmax(0, 1fr); }
   .keys { grid-template-columns: 1fr; }
 }
-@media (max-width: 600px) {
+@media (max-width: 480px) {
   .tabs { flex-wrap: wrap; gap: 1px; padding: 2px; overflow: visible; }
   .tabs .btn { flex: 1 0 auto; min-width: auto; padding-inline: 1px; gap: 2px; font-size: 12px; }
   .tabs .count-badge { min-width: 18px; padding-inline: 2px; }

@@ -99,6 +99,15 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.12
+
+- Decision options: `board_post`, `board_update`, `board_kinds`, the server instructions and the board-usage skill now give the exact shape of `fields.options` (`{options: [{id, label, summary, upside, downside}], recommended, reason}`) with an example. The MCP tools also accept a flat array of labels or `{label, description}` objects with `fields.recommended` and `fields.reason` beside it, and make missing ids from labels. A rejected value names the property, such as `fields.options.options[1].label is required`. REST keeps the strict shape.
+- Claude Code band: a project that has not used the board yet shows "not set up for this project yet" instead of "connecting…" or "offline". The credential is still created on the first board tool call (the spec forbids creating it when a session starts), so the 18-second delay seen in one run was the agent's time to its first tool call.
+- Claude desktop pane: when the pane is hidden or not open, Decide stays open in the pane and the reply says to press Cmd+Shift+B (Ctrl+Shift+B on Windows); the external browser opens only when the page fails to load, the tab is gone or the link is refused.
+- Decide: the phone header and footer now apply only at 480px and narrower, so pane widths of about 600 to 900px keep the desktop header, the tab counts and the Submit buttons. The header no longer covers the board title.
+- Decide: removed the "Take the recommendations" button and its Shift+R shortcut. Choosing a recommended option on a card is unchanged.
+- The Claude Code plugin manifest version is now 0.3.10. No action for embedding hosts or REST clients.
+
 ### v0.14.11
 
 - Decide: in a narrow window or pane (about 850px and under) the Decisions/FYIs/Actions/Todos tab bar no longer covers the top of the card below it, such as the "Your responses have been sent" confirmation or the empty-state card. The bar kept an offset meant for the sticky layout and was drawn lower than its place. No plugin change; no action for embedding hosts or REST clients.

@@ -51,8 +51,8 @@
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const button=(text,fn,cls='btn')=>{const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;};
   const phoneLayout=matchMedia('(max-width: 850px)');
-  const compactQueue=matchMedia('(max-width: 600px)');
-  const narrowHeader=matchMedia('(max-width: 600px)');
+  const compactQueue=matchMedia('(max-width: 480px)');
+  const narrowHeader=matchMedia('(max-width: 480px)');
   const queueMore=$('queue-more'),queueSheet=$('queue-sheet'),queueDeferred=$('queue-deferred');
   const boardScroller=()=>phoneLayout.matches?$('board-scroll'):document.scrollingElement;
   const fmt=(tag,cls,text,localPaths)=>{const n=el(tag,cls);L.inline(n,String(text||''),document,localPaths);return n;};
@@ -1008,8 +1008,6 @@
     const parked=deferredCount();
     // Show deferred appears only when something is parked, or while parked items are shown so they can be hidden again.
     if(parked||showDeferred){const visibility=button(`${showDeferred?'Hide':'Show'} deferred (${parked})`,toggleDeferred,'btn ghost');visibility.setAttribute('aria-pressed',String(showDeferred));visibility.dataset.tip='Deferred items are parked, not answered';visibility.dataset.keys='D';visibility.dataset.act='deferred';bar.append(visibility);}
-    const recommendations=visible.filter(r=>!r.item.setup&&!r.closed&&!r.changed&&!r.draft.choice&&r.item.structured?.recommended&&!r.draft.sent);
-    if(tab==='decision'&&session?.can_respond&&recommendations.length){const b=button('Take the recommendations',()=>{clearNotice();for(const r of recommendations){r.draft.choice=r.item.structured.recommended;forgetEdit(r);}persist();render();});b.disabled=busy;b.dataset.tip='Queue the agent’s recommended option on every unanswered decision here';b.dataset.keys='⇧ R';b.dataset.act='take-all';bar.append(b);}
     placeBoardMenu(main,bar,boardMenuControl(row,{history:!!(row.closed||showHistory)}));
     main.append(bar);
     if(showHistory){
@@ -1665,7 +1663,6 @@
     if(k==='['||k===']'){e.preventDefault();browse(selected,L.cycleTab(tab,k===']'?1:-1,hasOpen));$('main').focus({preventScroll:true});return;}
     if(k==='d')return click(document.querySelector('[data-act="deferred"]'));
     if(k==='v')return click($('review'));
-    if(k==='r'&&e.shiftKey)return click(document.querySelector('[data-act="take-all"]'));
     if(!c)return /^[1-9nraexc]$/.test(k)&&(e.preventDefault(),moveKb(0));
     if(/^[1-9]$/.test(k)){
       if(c.classList.contains('collapsed')&&Number(k)<=Number(c.dataset.responseCount))c.click();

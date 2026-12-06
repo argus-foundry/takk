@@ -13,6 +13,8 @@ export const STARTUP_RETRY_MS = 1_000
 export const STARTUP_ATTEMPTS = 30
 /** How long failed checks before the first answer still read as "connecting" rather than offline. */
 export const CONNECT_GRACE_MS = 10_000
+/** The failure message of a project with no credential yet; connect.ts throws it. */
+export const NO_CREDENTIAL = 'no board credential'
 /** What the first answer cost, for a log line that says where startup time went. */
 export type Connected = { afterMs: number; checks: number; lastFailure: string | undefined }
 export type Notice = { id: number; claimed?: boolean }
@@ -30,7 +32,7 @@ export interface WakeEnv {
   isCurrent(): Promise<boolean>
   now(): number
   /** Persist the status for the band. */
-  publish(status: { open: number; answered: number; isOffline: boolean; isConnecting?: boolean }): Promise<void>
+  publish(status: { open: number; answered: number; isOffline: boolean; isConnecting?: boolean; isNew?: boolean }): Promise<void>
   /** Reserve a wake without acknowledging the notice. */
   claim(ids: number[]): Promise<boolean>
   release(ids: number[]): Promise<void>
@@ -97,6 +99,12 @@ export class Waker {
       this.notBefore = this.env.now() + (startup ? STARTUP_RETRY_MS : backoffMs(this.hasAnswered ? this.failures : this.failures - STARTUP_ATTEMPTS))
       // Before the first answer the board is not known yet, not offline: show
       // that until a retry has failed too.
+      // A project that has never used the board has no credential yet: the first board tool
+      // call registers it. That is a state to name, not a connection that is slow or offline.
+      if (!this.hasAnswered && this.lastFailure === NO_CREDENTIAL) {
+        if (await this.current()) await this.env.publish({ open: 0, answered: 0, isOffline: false, isNew: true })
+        return
+      }
       const isConnecting = !this.hasAnswered && this.env.now() - firstCheckAt < CONNECT_GRACE_MS
       if (await this.current()) await this.env.publish(isConnecting ? { ...this.last, isOffline: false, isConnecting } : { ...this.last, isOffline: true })
       return

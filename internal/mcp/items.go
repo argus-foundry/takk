@@ -40,8 +40,11 @@ func addItemTools(server toolServer, service *board.Service) {
 		"Use decision for a choice that determines how work proceeds, fyi for information, action for a concrete human step, and todo for future work. "+
 		"For an action, set fields.blocking to true when work is stuck now or false when the step can wait. Command and trigger fields describe steps or conditions. "+
 		"For a decision with distinct choices, put 2–4 structured choices in fields.options.options with id, label, summary, upside and downside. "+
-		"Set fields.options.recommended to an option id and fields.options.reason to the reason for recommending it. Keep the body focused on the situation. "+bodyGuidance,
+		"Set fields.options.recommended to an option id and fields.options.reason to the reason for recommending it. "+
+		`Example: {"kind":"decision","subject":"Ship the migration tonight?","body":"...","fields":{"options":{"options":[{"id":"ship","label":"Ship tonight","summary":"Runs at 22:00","upside":"Done early","downside":"Little time to watch it"},{"id":"wait","label":"Wait until Monday","summary":"Runs with the team online","upside":"Safer","downside":"Two more days"}],"recommended":"wait","reason":"We can watch it."}}}. `+
+		"A plain array under fields.options, with fields.recommended and fields.reason beside it, is also accepted. Keep the body focused on the situation. "+bodyGuidance,
 		func(ctx context.Context, cred board.Credential, in postInput) (board.Item, error) {
+			normalizeOptions(in.Fields)
 			return service.Post(ctx, cred, in.BoardID, in.PostInput)
 		})
 	addTool(server, "board_list", "List current items, counts, and the event cursor for the selected or specified board. "+
@@ -54,6 +57,7 @@ func addItemTools(server toolServer, service *board.Service) {
 		"Field keys omitted from the patch are preserved. To clear structured options, send fields.options as null. "+
 		"Material edits can mark an item unread. "+bodyGuidance,
 		func(ctx context.Context, cred board.Credential, in updateInput) (board.Item, error) {
+			normalizeOptions(in.Fields)
 			return service.Update(ctx, cred, in.ItemID, in.Revision, in.UpdateInput)
 		})
 	addTool(server, "board_resolve", "Apply an allowed transition to an item using its current revision. Use done for a completed action or todo, "+

@@ -1,0 +1,171 @@
+## MODIFIED Requirements
+
+### Requirement: Open Decide in the desktop browser pane
+
+When the owner has turned on the desktop browser pane in Settings, the session draws on the Claude desktop app and its built-in browser MCP server is connected, the open action (bare `/takk`, `/takk open` and the band's view-board action) SHALL obtain a one-use review link from the CLI without opening a browser, using `open --print --pane`, which prints a link only while the setting is on and SHALL open it in the browser pane through the server's `preview_start` tool. The mod SHALL hold the link only in memory and SHALL NOT place it in the band, a toast, a command reply, the transcript or a log. The mod SHALL NOT treat a successful `preview_start` as success. It SHALL require the pane's tab-listing tool before opening anything, reuse an already open Decide tab on the same origin instead of opening another, and find the new tab among the listed tabs by any id spelling, allowing for a short delay before it is listed, and wait up to about ten seconds for the tab's one-use ticket to leave its address bar and for the page to render. A tab that does not get there SHALL be closed, or blanked if it cannot be closed, so no live ticket stays in the pane, and the mod SHALL fall back to the CLI's own open path. When the mod falls back after the pane was wanted, the reply SHALL say briefly and in non-secret terms why the pane was not used, and the mod SHALL log that reason without the link; a pane that is simply off SHALL fall back without comment. The pane lives in a side panel the person controls, so no tool can bring it on screen: when the tab list says the pane is hidden or not open, the mod SHALL leave Decide open in the pane, SHALL NOT open the external browser, and SHALL reply that Decide is open in the Browser pane and to press Cmd+Shift+B (Ctrl+Shift+B on Windows) to show it; the external browser is for real failures only (the page did not load, the tab is gone or the link is refused). The mod SHALL log the sentence the browser ended its tab list with (links removed). When the page does not load, the mod SHALL log, before closing the tab, each request's path and status and the first console lines, with every link reduced to its path. The link the pane receives SHALL point at the managed server's own loopback address (`localhost` with the server's real port), never the preferred domain name and whether or not a domain, a proxy or the server's own certificate is configured (a certificate keeps the scheme, at the same loopback name), because the pane blocks a domain page's subresources; the one-use ticket and session apply at that origin exactly as at the preferred one, and the external browser keeps the preferred origin. The mod SHALL refuse any pane link that is not at a host the pane loads local pages from (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost` or `*.test`, a rule inferred from the pane blocking other hosts' subresources) before it touches the browser, fall back with a reason that the CLI is older than the plugin, log the refused host name (never the path or ticket), and never show that link. When the tab list says the browser is not open (`browserOpen` false), the pane counts as not open. The mod SHALL read the tab list from pretty-printed or lightly wrapped JSON text, SHALL treat any object that names a tab id as a tab, and SHALL read a tab's address from any field that names a URL (for example `url` or `tabUrl`). The mod SHALL treat the tab as closed only after three consecutive tab listings without it, SHALL follow the tab if the pane renumbers it by finding the one new Decide tab by address, and SHALL ignore a second press of the same open while one is running. When it gives up because the tab was closed or the page did not load, the mod SHALL log the same masked structure plus the masked format of the id it looked for and the ids it saw. When no new tab can be found, the mod SHALL also log the masked structure of the browser's replies (key names, types, lengths and id formats, never a URL, ticket, title or tab content). The reply SHALL claim success only after that check and SHALL tell the person to press Cmd+Shift+B to show the pane. If any step fails, including the setting being off or unreadable (which SHALL mean off and SHALL NOT touch the browser server), a missing desktop surface, an unavailable browser server, a refused or failed call or a CLI failure, the mod SHALL fall back to the CLI's own open path. Terminal-only sessions SHALL use the CLI open path unchanged.
+
+#### Scenario: Open in the desktop app
+
+- **WHEN** the human runs `/takk` in a desktop session whose browser server is connected and the setting is on
+- **THEN** the mod calls `preview_start` with the review link from the CLI and replies that Decide opened in the browser pane, without the link
+
+#### Scenario: The browser pane cannot be used
+
+- **WHEN** the browser server is missing, refuses the call or returns an error
+- **THEN** the mod runs the CLI open path and reports its outcome without the link
+
+#### Scenario: Terminal session
+
+- **WHEN** the session has only the terminal surface
+- **THEN** the mod runs the CLI open path and never calls the browser server
+
+#### Scenario: The setting is off or cannot be read
+
+- **WHEN** the setting is off (the default) or the CLI cannot read it
+- **THEN** the mod opens Decide in the external browser through the CLI open path and never connects to or calls the browser server
+
+#### Scenario: The tab never loads
+
+- **WHEN** the pane tab keeps the ticket in its address bar or never draws past its loading placeholder for the whole wait
+- **THEN** the mod closes the tab, opens Decide in the external browser, and reports only that outcome
+
+#### Scenario: A Decide tab is already open
+
+- **WHEN** the pane already shows a Decide tab on the same origin
+- **THEN** the mod navigates that tab to the fresh link and opens no new tab
+
+#### Scenario: The pane cannot be verified
+
+- **WHEN** the browser server does not offer the tab-listing tool or it fails
+- **THEN** the mod opens no pane tab and uses the external browser
+
+#### Scenario: The pane falls back
+
+- **WHEN** the pane was turned on but the page did not load
+- **THEN** the reply says the desktop pane could not be opened and why, in words with no link or ticket, and the same reason is logged
+
+#### Scenario: Tab ids are not numbers
+
+- **WHEN** the browser server names tabs with non-numeric ids
+- **THEN** the mod still finds, verifies and cleans up the tab
+
+#### Scenario: The new tab is listed late
+
+- **WHEN** the new tab appears in the tab list a moment after `preview_start` returns
+- **THEN** the mod finds it and opens the pane
+
+#### Scenario: The pane renumbers the tab
+
+- **WHEN** the tab's id changes after the ticket redirect
+- **THEN** the mod follows the new id and still verifies and opens the pane
+
+#### Scenario: The tab is really gone
+
+- **WHEN** three consecutive tab listings do not include the tab
+- **THEN** the mod falls back, says the tab was closed, and logs the masked tab-list structure and id formats
+
+#### Scenario: Two presses of the same open
+
+- **WHEN** a second press arrives while the first open is still running
+- **THEN** the second does nothing and only one fallback message appears
+
+#### Scenario: The browser names the address tabUrl
+
+- **WHEN** the tab list is pretty-printed JSON whose tabs carry letter-only ids and a `tabUrl` field
+- **THEN** the mod reads every tab, finds or reuses the Decide tab by address, and opens the pane
+
+#### Scenario: The pane is hidden
+
+- **WHEN** the page loads in the pane but the tab list says the pane is hidden
+- **THEN** the reply says Decide is open in the Browser pane and to press Cmd+Shift+B, and the external browser does not open
+
+#### Scenario: The page never loads
+
+- **WHEN** the ticket stays in the address bar for ten seconds
+- **THEN** the mod logs each request path with its status and the first console lines before closing the tab, with no host, query or fragment
+
+#### Scenario: The pane link uses the loopback address
+
+- **WHEN** the pane setting is on and the preferred origin is the domain
+- **THEN** `open --print --pane` prints a link at `http://localhost:<server port>/decide` whose ticket signs in at that origin, while `open --print` keeps the domain link
+
+#### Scenario: The browser reports it is not open
+
+- **WHEN** the tab list's `browserOpen` is false
+- **THEN** the mod treats the pane as not open, gives the same reply as for a hidden pane, and does not open the external browser
+
+#### Scenario: A domain is configured
+
+- **WHEN** the preferred origin is the domain, or the server has its own certificate
+- **THEN** the pane link is still at `localhost` with the server's port
+
+#### Scenario: An older CLI returns the domain link
+
+- **WHEN** the CLI prints a link that is not at a loopback host
+- **THEN** the mod falls back to the external browser, says the CLI is older than the plugin and to update takk, never calls the browser server, and shows no link
+
+#### Scenario: A local-development name
+
+- **WHEN** the CLI's link is at a `*.localhost` or `*.test` host
+- **THEN** the mod opens it in the pane
+
+### Requirement: Claude Code idle wake
+
+The Claude Code plugin SHALL bundle MCP configuration, board skills and a mod with a counts band, inline pane and `/takk` commands. Bare `/takk` and `/takk open` SHALL open Decide, `/takk status` SHALL show the item snapshot, and the band SHALL show a clickable view-board action that runs the same open path while the board is reachable and the plugin is enabled. Until the first board check answers, the band SHALL show a neutral "connecting…" in place of the counts and SHALL NOT show the offline badge; until then the mod SHALL retry about once a second, so connecting ends within about a second of the board being ready, and the board counts as offline only after ten seconds of failed checks, or after any failure once a check has answered. A start that takes more than five seconds SHALL log how long it took, how many checks it needed and the last failure's message, without any URL or credential. A project that has no board credential yet (the first board tool call registers one) SHALL show a neutral "not set up for this project yet" in place of the counts, never connecting or offline, and the mod SHALL pick up the board as soon as the credential exists. The view-board action SHALL stay available while connecting and while not set up. The mod SHALL use bounded single-flight polling and backoff. It SHALL coalesce wakes, fence stale callbacks after restart or reload, and submit a fixed fetch hint only at an idle, empty composer with no modal or queued human input. Wake attempts MUST NOT acknowledge feedback or include human-authored prompt text.
+
+The service SHALL persist wake claims scoped to the notice recipient and board. A claim SHALL survive restarts and remain separate from acknowledgment. A mod that knows its hint did not enter the session SHALL be able to release its own claim. An uncertain attempt SHALL leave its claim in place and its notice pending for the next pull.
+
+#### Scenario: The human is typing when an answer arrives
+
+- **WHEN** A poll returns a pending answer while the composer contains input
+- **THEN** The mod preserves the input and waits until the composer can safely receive a fixed hint
+
+#### Scenario: One answer is polled repeatedly
+
+- **WHEN** A pending notice stays unacknowledged across several polls
+- **THEN** The mod wakes the session at most once for that notice ID and leaves acknowledgment to the agent
+
+#### Scenario: A reload races a poll
+
+- **WHEN** An old poll returns after a new mod instance starts
+- **THEN** The stale callback cannot submit a hint and the answer remains recoverable
+
+#### Scenario: The host reports that it is waiting for the human
+
+- **WHEN** The composer is empty but the host reports a dialog or other required input
+- **THEN** The mod keeps feedback pending and does not submit a hint
+
+#### Scenario: Two mod instances race to wake the same recipient
+
+- **WHEN** Both instances poll the same pending notice and claim it before submitting a hint
+- **THEN** At most one instance can claim the notice and the original notice remains pending until the recipient acknowledges it
+
+#### Scenario: The human runs the open command
+
+- **WHEN** the human runs `/takk`, `/takk open` or presses the band's view-board action
+- **THEN** the mod opens Decide through the CLI or, in the desktop app, its browser pane, reports only whether Decide opened, and never shows or logs the review link.
+
+#### Scenario: The board is unreachable or the plugin is disabled
+
+- **WHEN** the band renders while the board is unreachable or the plugin is disabled
+- **THEN** it shows no view-board action.
+
+#### Scenario: A fresh session before the board answers
+
+- **WHEN** a session starts and no board check has answered yet
+- **THEN** the band shows a dimmed connecting state and the view-board action, with no counts and no offline badge
+
+#### Scenario: A slow first start
+
+- **WHEN** the early checks fail and a later one succeeds within ten seconds
+- **THEN** the band never shows the offline badge and shows counts within about a second of the board being ready
+
+#### Scenario: The board stays unreachable
+
+- **WHEN** every check fails for ten seconds
+- **THEN** the band shows the offline badge and keeps retrying
+
+#### Scenario: A project with no credential yet
+
+- **WHEN** the board check fails because the project has no board credential, however long it has been
+- **THEN** the band shows "not set up for this project yet" and the view-board action, with no counts, no connecting and no offline badge

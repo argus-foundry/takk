@@ -3,7 +3,7 @@
 // (see the rename checklist in the README). Each `$` helper is a top-level
 // function declaration, which is what `claude plugin validate` follows.
 import type { Hook } from 'claude-code'
-import { projectName, type Poll } from './wake'
+import { NO_CREDENTIAL, projectName, type Poll } from './wake'
 
 type Engine = Parameters<Hook<'session.start'>>[0]
 
@@ -108,7 +108,7 @@ export async function request(
 
 export async function connect($: Engine): Promise<Connection> {
   const token = await findToken($)
-  if (!token) throw new Error('no board credential')
+  if (!token) throw new Error(NO_CREDENTIAL)
   const { base, wake } = await preferences($)
   const board = (await request($, base, token, 'POST', '/boards/resolve', {})) as { id?: unknown }
   if (typeof board.id !== 'number') throw new Error('board did not resolve')

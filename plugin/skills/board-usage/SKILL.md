@@ -34,7 +34,18 @@ Use a custom kind only for what its guidance says. If a post is rejected because
 - Body: the situation first, in plain words. State what you observed and what is blocked. Skip implementation detail the human does not need.
 - Give 2 to 4 options. Each needs a short label and what happens if it is chosen, including the main downside.
 - Name one recommended option and give the one-line reason. Do not hedge.
-- Use the option fields the kind defines (`board_kinds` shows them) so the human can choose with one click.
+- Put the options in `fields.options`, an object (not an array) with the choices under `options`, so the human can choose with one click:
+
+```json
+{"kind": "decision", "subject": "Ship the migration tonight?", "body": "The migration is ready; the team is offline until Monday.",
+ "fields": {"options": {
+   "options": [
+     {"id": "ship", "label": "Ship tonight", "summary": "Runs at 22:00", "upside": "Done early", "downside": "Little time to watch it"},
+     {"id": "wait", "label": "Wait until Monday", "summary": "Runs with the team online", "upside": "Safer", "downside": "Two more days"}],
+   "recommended": "wait", "reason": "We can watch it."}}}
+```
+
+Each `id` is lowercase letters, digits and hyphens (not `other`), each `label` is required, 2 to 4 options, and `recommended` is one of the ids. `board_kinds` shows this shape on the options field. A rejection names the property that is wrong.
 
 One decision per item. Several unrelated questions are several items.
 
