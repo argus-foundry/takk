@@ -53,6 +53,7 @@ async function desktop(browser) {
   const lastRow = await nav.locator(".rail-row").last().boundingBox(), box = await toggle.boundingBox(), rail = await page.locator("#rail").boundingBox();
   assert.ok(box.y > lastRow.y + lastRow.height, "the switch sits below the boards");
   assert.ok(box.y + box.height <= rail.y + rail.height, "the switch stays inside the rail");
+  assert.ok(rail.y + rail.height - (box.y + box.height) < 40, `the switch is pinned to the bottom of the rail, not under the board list (gap ${rail.y + rail.height - (box.y + box.height)}, rail ${rail.height}, last row bottom ${lastRow.y + lastRow.height - rail.y})`);
   assert.equal(await row(nav, "Quiet board").count(), 0);
   await toggle.focus();
   await page.keyboard.press("Space");

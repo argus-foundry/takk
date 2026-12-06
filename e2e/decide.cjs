@@ -50,6 +50,7 @@ async function main() {
     }
     await button("Review queued").click();
     await page.getByRole("heading", { name: "Queued responses" }).waitFor();
+    await page.getByText(/Answers you.ve chosen but not sent yet/).waitFor();
     await button("← Keep reviewing boards").click();
 
     const submissions = [];

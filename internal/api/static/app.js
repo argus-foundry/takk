@@ -942,7 +942,7 @@
     main.append(card);
   }
   function renderReview(main){
-    const heading=el('section','lede');heading.append(el('h1','','Queued responses'));main.append(heading);
+    const heading=el('section','lede');heading.append(el('h1','','Queued responses'),el('p','subtle queued-explainer','Answers you’ve chosen but not sent yet. Agents see them when you press Submit. Change one on its board, or clear it to leave the item open.'));main.append(heading);
     main.append(button('← Keep reviewing boards',()=>{screen='browse';render();}));
     const groups=new Map();for(const r of queued()){if(!groups.has(r.role))groups.set(r.role,[]);groups.get(r.role).push(r);}
     for(const [role,items]of groups){

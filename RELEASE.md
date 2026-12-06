@@ -99,6 +99,11 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.8
+
+- Decide: the "Show empty boards" switch now sits at the bottom of the boards sidebar, above the footer bar, instead of directly under a short board list.
+- Decide: the Queued responses page now says what it is: answers you have chosen but not sent yet, which agents see when you press Submit, and which you can change on their board or clear to leave the item open. No plugin change; no action for embedding hosts or REST clients.
+
 ### v0.14.7
 
 - Claude desktop pane: Decide now opens in the pane at the server's loopback address (`http://localhost:<port>`) instead of `takk.board`. The pane blocked every style and script of the domain page, so Decide showed unstyled and never signed in; the loopback address loads fully. Your own browser still uses the domain. The one-use link and its session work at that address the same way. When the browser's tab list says it is not open, the pane counts as not open. The Claude Code plugin manifest version is now 0.3.7. No action for embedding hosts or REST clients.
