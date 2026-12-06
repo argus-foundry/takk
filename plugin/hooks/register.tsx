@@ -9,7 +9,7 @@ import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 import type { Status } from '../types'
 import { PRODUCT, cliPath, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
-import { isDecideTab, mask, pageRendered, shapeOf, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
+import { isDecideTab, mask, pageRendered, assetReport, paneVisibility, trailingNote, type PaneVisibility, shapeOf, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
 import { POLL_MS, STARTUP_RETRY_MS, Waker, type WakeEnv } from './wake'
 
 type Engine = Parameters<Hook<'session.start'>>[0]
@@ -157,13 +157,13 @@ const PANE_OPENED = 'Opened Decide in the Browser pane. Press ⇧⌘B if you do 
 const PANE_OFF = /turned off in Settings/
 
 /** Either the pane opened (`text`), or why it did not. A missing `reason` means the pane was not wanted (terminal session, setting off). Reasons never contain the link. */
-type PaneResult = { text: string } | { reason: string | undefined }
+type PaneResult = { text: string } | { hidden: PaneVisibility } | { reason: string | undefined }
 
 
 /** Calls one browser tool and keeps only what the opener reads; the raw result, which can repeat the link, goes no further. */
 async function browserCall($: Engine, server: string, tool: string, args?: Record<string, unknown>) {
   const result = await $.mcp.call(server, tool, args)
-  return { isError: result.isError, text: textOf(result), tabs: tabsOf(result), tabId: tabIdOf(result), shape: shapeOf(result) }
+  return { isError: result.isError, text: textOf(result), tabs: tabsOf(result), tabId: tabIdOf(result), shape: shapeOf(result), visibility: paneVisibility(result), note: trailingNote(result) }
 }
 
 /** Closes a pane tab that may hold an unconsumed ticket, or blanks it when it cannot be closed. */
@@ -181,7 +181,7 @@ async function wipeTab($: Engine, server: string, tab: TabRef): Promise<void> {
   }
 }
 
-type TabCheck = { state: 'loaded' | 'waiting' | 'missing'; tab: TabRef; shape: string; ids: string; count: number; pageShape: string }
+type TabCheck = { state: 'loaded' | 'waiting' | 'missing'; tab: TabRef; visibility: PaneVisibility | undefined; note: string; shape: string; ids: string; count: number; pageShape: string }
 
 /**
  * Looks at the pane tab once. The tab is found by the id we stored, else (the
@@ -194,7 +194,7 @@ async function checkTab($: Engine, server: string, ref: TabRef, link: string, kn
   const listed = await browserCall($, server, 'tabs_context')
   const fresh = listed.tabs.filter(t => !known.has(t.id))
   const tab = listed.tabs.find(t => t.id === ref.id) ?? (fresh.filter(t => isDecideTab(t.url, link)).length === 1 ? fresh.find(t => isDecideTab(t.url, link)) : undefined) ?? (fresh.length === 1 ? fresh[0] : undefined)
-  const seen = { shape: listed.shape, ids: listed.tabs.map(t => mask(t.id)).join(','), count: listed.tabs.length }
+  const seen = { visibility: listed.visibility, note: listed.note, shape: listed.shape, ids: listed.tabs.map(t => mask(t.id)).join(','), count: listed.tabs.length }
   if (!tab) return { state: 'missing', tab: ref, pageShape, ...seen }
   if (!ticketConsumed(tab.url)) return { state: 'waiting', tab, pageShape, ...seen }
   const page = await browserCall($, server, 'get_page_text', { tabId: tab.raw })
@@ -273,7 +273,14 @@ async function openInPane($: Engine): Promise<PaneResult> {
     let misses = 0
     for (let i = 0; i < VERIFY_TRIES; i++) {
       check = await checkTab($, server, current, url, known, check?.pageShape ?? '')
-      if (check.state === 'loaded') return { text: PANE_OPENED }
+      if (check.state === 'loaded') {
+        // The tab is real, but the pane lives in a side panel the user controls: a tool cannot
+        // bring it on screen. Log the sentence the browser ended its tab list with (no link), so
+        // its wording can be matched, and do not claim success while it says the pane is not shown.
+        await safe(async () => $.ui.log(`${PRODUCT}: pane visibility: ${check!.visibility ?? 'unknown'}; browser said: ${check!.note || '(nothing after the tab list)'}`))
+        if (check.visibility === 'hidden' || check.visibility === 'not-open') return { hidden: check.visibility }
+        return { text: PANE_OPENED }
+      }
       if (check.state === 'missing') {
         // One missing listing is not a closed tab: the list can lag or the tab be renumbered.
         misses += 1
@@ -288,6 +295,12 @@ async function openInPane($: Engine): Promise<PaneResult> {
       }
       await $.clock.sleep(VERIFY_EVERY_MS)
     }
+    // Before closing the stuck tab, ask the browser what the page's requests and console said.
+    await safe(async () => {
+      const net = await browserCall($, server, 'read_network_requests', { tabId: current.raw })
+      const con = await browserCall($, server, 'read_console_messages', { tabId: current.raw })
+      $.ui.log(`${PRODUCT}: pane page report: ${assetReport({ content: [{ type: 'text', text: net.text }] }, { content: [{ type: 'text', text: con.text }] })}`)
+    })
     await wipeTab($, server, current)
     await logPaneDiagnostics($, "the page didn't load", current, check, known)
     return { reason: "the page didn't load in 10 seconds" }
@@ -309,6 +322,11 @@ async function openDecide($: Engine, m: Mod): Promise<string | undefined> {
   try {
     const pane = await openInPane($)
     if ('text' in pane) return pane.text
+    if ('hidden' in pane) {
+      // Decide is open in the pane but nobody can see it: open the external browser too.
+      const outcome = await openExternal($)
+      return `Decide is open in the Browser pane, but the pane is ${pane.hidden === 'hidden' ? 'hidden' : 'not showing'}; press ⇧⌘B to see it. ${outcome}`
+    }
     const outcome = await openExternal($)
     if (pane.reason === undefined) return outcome
     const why = pane.reason

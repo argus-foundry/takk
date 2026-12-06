@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.6
+
+- Claude Code: the desktop browser pane no longer reports success while the pane is hidden. No tool can bring the pane on screen, so when the browser's tab list says it is hidden or not open, the reply says Decide is open in the pane, to press ⇧⌘B, and also opens your browser. The sentence the browser reported is logged. When the page never loads in the pane (ticket stuck in the address bar), the log now lists each request's path and status and the first console lines, with links reduced to paths, before the tab is closed, so the cause can be read. The Claude Code plugin manifest version is now 0.3.6. No action for embedding hosts or REST clients.
+
 ### v0.14.5
 
 - Claude Code: the desktop browser pane could not read the browser's tab list, so it never found its new tab or reused an open Decide tab. The browser names each tab's address `tabUrl`, and the reader only looked for `url`. It now reads the address from any URL-like field, keeps tabs it can identify by id even with no readable address, and reads JSON that has a line before or after it. The diagnostics log now keeps the browser's field names and masks only values. The Claude Code plugin manifest version is now 0.3.5. No action for embedding hosts or REST clients.
