@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -219,5 +220,35 @@ func TestMCPConnectionRecoversFromARejectedCredential(t *testing.T) {
 	_, same, err := mcpConnection(mcp.WithRejectedSecret(ctx, again))
 	if err != nil || same != again {
 		t.Fatalf("foreign credential: changed = %v, %v", same != again, err)
+	}
+}
+
+// Starting a session registers the project credential, so the band finds the board
+// before the agent's first tool call; a second start reuses it.
+func TestSessionStartRegistersTheProjectCredential(t *testing.T) {
+	h := newCredentialHarness(t)
+	if _, err := os.Stat(tokenFilePath(h.cfg, h.project)); err == nil {
+		t.Fatal("the harness project already has a credential")
+	}
+	origin, secret, err := mcpStartConnection(t.Context())
+	if err != nil || origin != "http://"+h.cfg.Address() || !h.authenticates(t, secret) || h.fileSecret(t) != secret {
+		t.Fatalf("start = %q, %v; want a registered, stored credential", origin, err)
+	}
+	again, _, err := mcpStartConnection(t.Context())
+	if err != nil || again != origin {
+		t.Fatalf("second start = %q, %v", again, err)
+	}
+}
+
+// With no server, starting a session fails soft: no credential, an unavailable error
+// the first tool call can retry.
+func TestSessionStartWithoutAServerRegistersNothing(t *testing.T) {
+	h := newCredentialHarness(t)
+	h.server.Close()
+	if _, _, err := mcpStartConnection(t.Context()); !errors.Is(err, mcp.ErrServerUnavailable) {
+		t.Fatalf("err = %v, want server unavailable", err)
+	}
+	if _, err := os.Stat(tokenFilePath(h.cfg, h.project)); err == nil {
+		t.Fatal("a credential was written with no server")
 	}
 }
