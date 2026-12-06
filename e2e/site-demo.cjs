@@ -146,6 +146,7 @@ async function phone(browser) {
   // Out of order: answer the decision first, then go back for the action.
   await frame.locator("#drawer-trigger").click();
   await expectStep(demo, "board-1");
+  await eventually(async () => assert.match(await frame.locator(".demo-tip").textContent(), /^Choose Setup/), "tip inside the board list");
   await frame.locator('#phone-nav .rail-row[data-role="2"]').click();
   await expectStep(demo, "board-1");
   await frame.getByRole("tab", { name: /^Decisions/ }).click();
@@ -155,6 +156,7 @@ async function phone(browser) {
   await shot(page, "phone-2-back");
   await frame.locator("#drawer-trigger").click();
   await expectStep(demo, "board-1");
+  await eventually(async () => assert.match(await frame.locator(".demo-tip").textContent(), /^Choose Setup/), "tip inside the board list");
   await shot(page, "phone-3-drawer");
   await frame.locator('#phone-nav .rail-row[data-role="1"]').click();
   // Decide keeps the tab you were on, so the tour asks for Actions first.
@@ -177,6 +179,19 @@ async function phone(browser) {
   await page.getByRole("button", { name: "Try it again" }).click();
   await expectStep(demo, "done");
   assert.equal(await frame.locator("html").getAttribute("data-theme"), "prism");
+
+  // In order this time: the tip on the list button gives way to one on the row.
+  await frame.locator('#decision-1 [data-response="done"]').click();
+  await expectStep(demo, "board-2");
+  await settled(demo);
+  assert.match(await frame.locator(".demo-tip").textContent(), /^Now open the Appearance board/);
+  await frame.locator("#drawer-trigger").click();
+  await eventually(async () => assert.match(await frame.locator(".demo-tip").textContent(), /^Choose Appearance/), "tip on the Appearance row");
+  // The list clips what overflows it, so the tip on its last row must fit inside.
+  await eventually(async () => assert.ok(await frame.locator("#drawer").evaluate(drawer => {
+    const box = drawer.getBoundingClientRect(), tip = drawer.querySelector(".demo-tip")?.getBoundingClientRect();
+    return !!tip && tip.top >= box.top - 1 && tip.bottom <= box.bottom + 1;
+  }), "inside"), "the tip is cut off by the board list");
   assert.deepEqual(demo.errors, []);
   await page.close();
 }

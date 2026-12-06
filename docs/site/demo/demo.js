@@ -168,9 +168,11 @@
     const inDialog = node.closest('dialog[open]');
     const toolbar = $('#main .toolbar');
     const stuck = toolbar && getComputedStyle(toolbar).position === 'sticky' ? toolbar.offsetHeight : 0;
-    const bandTop = inDialog ? 8 : Math.max(8, ($('header.bar')?.getBoundingClientRect().bottom || 0) + stuck + 8);
+    // A dialog clips what overflows it, so the tip stays inside its box.
+    const box = inDialog?.getBoundingClientRect();
+    const bandTop = box ? box.top + 8 : Math.max(8, ($('header.bar')?.getBoundingClientRect().bottom || 0) + stuck + 8);
     const queueTop = $('#queue')?.getBoundingClientRect().top || innerHeight;
-    const bandBottom = inDialog || node.closest('#queue') ? innerHeight - 8 : Math.min(innerHeight, queueTop) - 8;
+    const bandBottom = box ? box.bottom - 8 : node.closest('#queue') ? innerHeight - 8 : Math.min(innerHeight, queueTop) - 8;
     if (key !== lastStep) {
       lastStep = key; tell('step', { step: key });
       // Bring a new target into view by scrolling the board inside this frame
@@ -182,8 +184,12 @@
         scroller?.scrollBy({ top: r.top - bandTop - Math.max(16, (bandBottom - bandTop - r.height) / 3), behavior: reduce ? 'auto' : 'smooth' });
       }
     }
-    if (tip.dataset.step !== next.key) {
+    // Steps can share a key (the board-2 step names the list button, then the
+    // row inside the list), so compare the wording too.
+    const wording = next.text + '\n' + (next.detail || '');
+    if (tip.dataset.step !== next.key || tip.dataset.wording !== wording) {
       tip.dataset.step = next.key;
+      tip.dataset.wording = wording;
       tip.replaceChildren(next.text);
       if (next.detail) tip.append(Object.assign(document.createElement('small'), { textContent: next.detail }));
     }
@@ -191,7 +197,7 @@
     if (tip.parentNode !== layer) layer.append(tip);
     const r = node.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 12;
     const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
-    const low = node.closest('header.bar, #queue') ? 8 : bandTop, high = (node.closest('header.bar') ? innerHeight - 8 : bandBottom) - h;
+    const low = !box && node.closest('header.bar, #queue') ? 8 : bandTop, high = (node.closest('header.bar') ? innerHeight - 8 : bandBottom) - h;
     let side = r.bottom + gap <= high ? 'below' : r.top - gap - h >= low ? 'above' : r.top > high ? 'above' : 'below';
     if (node.matches('.rail-row') && r.right + gap + w <= innerWidth - 8) side = 'right';
     let left, top;
