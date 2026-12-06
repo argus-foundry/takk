@@ -210,7 +210,7 @@ async function phone(browser) {
 async function narrow(browser) {
   // A narrow desktop pane: the tab bar is in the page flow here, so whatever follows it must start
   // at or below its bottom edge (a leftover sticky `top` once pushed the bar over the first card).
-  for (const [position, width] of [500, 600, 700, 850].entries()) {
+  for (const [position, width] of [600, 700, 800, 900].entries()) {
     const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: "reduce" });
     const page = await context.newPage();
     page.on("pageerror", error => { throw error; });
@@ -225,6 +225,30 @@ async function narrow(browser) {
       }
       await page.evaluate(() => window.scrollTo(0, 0));
     };
+    // Mid widths keep the desktop controls: the header menu stays unfolded and the footer keeps
+    // every button, and nothing in the header or footer overlaps or runs off the page.
+    assert.equal(await page.getByRole("button", { name: "Menu" }).isVisible().catch(() => false), false, `no phone menu at ${width}px`);
+    for (const id of ["#settings-link", "#help-open", "#tally"]) assert.ok(await page.locator(id).isVisible(), `${id} is visible at ${width}px`);
+    for (const id of ["#copy", "#review", "#submit", "#submit-close"]) assert.ok(await page.locator(id).isVisible(), `${id} is visible at ${width}px`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no horizontal scroll at ${width}px`);
+    const apart = async (selector, what) => {
+      const boxes = [];
+      for (const node of await page.locator(selector).all()) if (await node.isVisible()) boxes.push(await node.boundingBox());
+      for (let a = 0; a < boxes.length; a++) {
+        assert.ok(boxes[a].x >= -0.5 && boxes[a].x + boxes[a].width <= width + 0.5, `${what} item ${a} fits the width at ${width}px`);
+        for (let b = a + 1; b < boxes.length; b++) {
+          const overlap = boxes[a].x < boxes[b].x + boxes[b].width - 0.5 && boxes[b].x < boxes[a].x + boxes[a].width - 0.5 && boxes[a].y < boxes[b].y + boxes[b].height - 0.5 && boxes[b].y < boxes[a].y + boxes[a].height - 0.5;
+          assert.ok(!overlap, `${what} items ${a} and ${b} overlap at ${width}px`);
+        }
+      }
+    };
+    const covered = await page.evaluate(() => {
+      const bar = document.querySelector(".bar").getBoundingClientRect(), title = document.querySelector(".lede h1").getBoundingClientRect();
+      return bar.bottom - title.top;
+    });
+    assert.ok(covered <= 0.5, `the header covers the board title by ${covered}px at ${width}px`);
+    await apart(".bar-in > *", "the header");
+    await apart("#queue-actions > *", "the footer buttons");
     const tabs = page.getByRole("tab");
     for (let index = 0; index < await tabs.count(); index++) {
       await tabs.nth(index).click();

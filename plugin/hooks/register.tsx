@@ -330,9 +330,10 @@ async function openDecide($: Engine, m: Mod): Promise<string | undefined> {
     const pane = await openInPane($)
     if ('text' in pane) return pane.text
     if ('hidden' in pane) {
-      // Decide is open in the pane but nobody can see it: open the external browser too.
-      const outcome = await openExternal($)
-      return `Decide is open in the Browser pane, but the pane is ${pane.hidden === 'hidden' ? 'hidden' : 'not showing'}; press ⇧⌘B to see it. ${outcome}`
+      // Decide is open in the pane but the person cannot see it yet. No tool can show the pane,
+      // so say how; the external browser stays for real failures only.
+      const { platform } = await $.session.info()
+      return `Decide is open in the Browser pane; press ${platform === 'macos' ? '⇧⌘B' : 'Ctrl+Shift+B'} to show it.`
     }
     const outcome = await openExternal($)
     if (pane.reason === undefined) return outcome
@@ -442,13 +443,15 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     return (
       <Box>
-        {s.isConnecting ? (
+        {s.isNew ? (
+          <Text dimColor>{PRODUCT} board: not set up for this project yet</Text>
+        ) : s.isConnecting ? (
           <Text dimColor>{PRODUCT} board: connecting…</Text>
         ) : (
           <Text dimColor>{PRODUCT} board: {s.open} open</Text>
         )}
-        {s.isConnecting ? null : <Text dimColor> • </Text>}
-        {s.isConnecting ? null : (
+        {s.isConnecting || s.isNew ? null : <Text dimColor> • </Text>}
+        {s.isConnecting || s.isNew ? null : (
           <Text color={s.answered > 0 ? 'warning' : undefined} bold={s.answered > 0}>
             {s.answered} answered
           </Text>

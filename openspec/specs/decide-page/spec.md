@@ -47,7 +47,7 @@ The service SHALL serve a data-free `/decide` shell independently of agent clien
 
 ### Requirement: Kind-driven review controls
 
-The page SHALL display authorized fields and response actions using each item's pinned kind definition. Presets SHALL use dedicated cards. Structured decisions SHALL show selectable options, summaries, upsides, downsides, recommendations and an alternate choice with any configured required note. Free-text decisions SHALL require a note. Taking recommendations SHALL affect only eligible undecided cards on the selected board. FYIs SHALL offer Comment, Dismiss and Comment and dismiss where permitted. A non-whitespace FYI comment SHALL queue Comment and clearing the text SHALL remove the implicit comment when there are no saved annotations. Actions and todos SHALL show applicable blocking, trigger and work state metadata and their permitted comment and work controls. A todo start SHALL leave the item open.
+The page SHALL display authorized fields and response actions using each item's pinned kind definition. Presets SHALL use dedicated cards. Structured decisions SHALL show selectable options, summaries, upsides, downsides, recommendations and an alternate choice with any configured required note. Free-text decisions SHALL require a note. The page SHALL NOT offer a bulk action that picks every recommendation; each recommended option is chosen on its own card. FYIs SHALL offer Comment, Dismiss and Comment and dismiss where permitted. A non-whitespace FYI comment SHALL queue Comment and clearing the text SHALL remove the implicit comment when there are no saved annotations. Actions and todos SHALL show applicable blocking, trigger and work state metadata and their permitted comment and work controls. A todo start SHALL leave the item open.
 
 Custom kinds SHALL render labeled fields and authorized transitions, including a generic fallback for unsupported optional display hints. The page SHALL render user text as text nodes, supporting paragraphs, lists, bold, inline code and safe links. Command and trigger fields SHALL stay descriptive. HTTP(S) references SHALL exclude surrounding punctuation and SHALL remain plain text inside code spans. Copy path SHALL be available for renderable local paths and preserve the literal path.
 
@@ -65,6 +65,11 @@ Custom kinds SHALL render labeled fields and authorized transitions, including a
 
 - **WHEN** a human queues and submits an authorized start with trigger information
 - **THEN** the item stays open, retains its trigger and displays its started state
+
+#### Scenario: No bulk recommendation button
+
+- **WHEN** a board has several undecided decisions with recommendations
+- **THEN** the page shows no "Take the recommendations" button and the Shift+R shortcut does nothing, while pressing R on a focused card still picks that card's recommended option
 
 ### Requirement: Recoverable review
 
@@ -177,7 +182,7 @@ The page SHALL offer a shortcut sheet and the reference board, tab and card keyb
 
 ### Requirement: Phone review controls
 
-At widths through 600 CSS pixels the page SHALL keep its footer outside the board scrollport. The footer SHALL show a full-width Submit (N) action alongside the overflow button when responses are queued. The overflow sheet SHALL contain the other applicable queue actions and the deferred toggle when available. With an empty queue the footer SHALL show Nothing queued and SHALL offer overflow while an applicable action remains, including Hide deferred after the last deferred item is restored. Opening the sheet SHALL move focus inside, and backdrop, Escape and selecting an action SHALL close it and restore focus when the overflow button is available. At 360 and 390 CSS pixels the four preset labels and two-digit counts SHALL fit without clipping or horizontal scrolling when viewing those presets. Zero visual badges SHALL be hidden on phone and their accessible counts retained.
+At widths through 480 CSS pixels the page SHALL keep its footer outside the board scrollport. The footer SHALL show a full-width Submit (N) action alongside the overflow button when responses are queued. The overflow sheet SHALL contain the other applicable queue actions and the deferred toggle when available. With an empty queue the footer SHALL show Nothing queued and SHALL offer overflow while an applicable action remains, including Hide deferred after the last deferred item is restored. Opening the sheet SHALL move focus inside, and backdrop, Escape and selecting an action SHALL close it and restore focus when the overflow button is available. At 360 and 390 CSS pixels the four preset labels and two-digit counts SHALL fit without clipping or horizontal scrolling when viewing those presets. Zero visual badges SHALL be hidden on phone and their accessible counts retained.
 
 #### Scenario: Show deferred with an empty queue
 
@@ -373,7 +378,7 @@ At narrow widths, where the toolbar sits in the page flow instead of sticking, w
 
 ### Requirement: Narrow header menu
 
-At widths through 600 CSS pixels the header SHALL keep the product name and the board pager and SHALL fold the queued and board totals, the return link when one is configured, the settings link and the keyboard shortcuts button into one "Menu" button at the end of the header. Choosing the button SHALL open a panel that holds those controls with their usual labels and move focus into it. Escape, tabbing past either end, tapping outside or choosing an item SHALL close the panel, and Escape or closing the shortcuts dialog SHALL return focus to the button. Wider layouts SHALL keep every control in the header and show no menu button. Resizing across the breakpoint SHALL move the controls without losing them.
+At widths through 480 CSS pixels the header SHALL keep the product name and the board pager and SHALL fold the queued and board totals, the return link when one is configured, the settings link and the keyboard shortcuts button into one "Menu" button at the end of the header. Choosing the button SHALL open a panel that holds those controls with their usual labels and move focus into it. Escape, tabbing past either end, tapping outside or choosing an item SHALL close the panel, and Escape or closing the shortcuts dialog SHALL return focus to the button. Wider layouts, including pane widths of 600 to 900 pixels, SHALL keep every control in the header (wrapping rather than overlapping or clipping) and show no menu button, and SHALL keep every queue control in the footer. The sticky header SHALL NOT cover the board title. Resizing across the breakpoint SHALL move the controls without losing them.
 
 #### Scenario: Open the phone header menu
 
@@ -383,6 +388,6 @@ At widths through 600 CSS pixels the header SHALL keep the product name and the 
 
 #### Scenario: Wide header
 
-- **WHEN** the window is wider than 600 pixels
+- **WHEN** the window is wider than 480 pixels
 - **THEN** the totals, return link, Settings and Keyboard shortcuts show in the header and no Menu button shows
 

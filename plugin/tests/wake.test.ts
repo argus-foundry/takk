@@ -164,6 +164,18 @@ test('before the first answer failures are connecting for the grace period, then
   expect(log.published.at(-1)).toEqual({ open: 3, answered: 0, isOffline: false })
 })
 
+test('a project with no credential yet is named as new, never connecting or offline, and connects once registered', async () => {
+  const { waker, log } = harness({ polls: [new Error('no board credential'), new Error('no board credential'), answered()] })
+  await waker.tick()
+  expect(log.published.at(-1)).toEqual({ open: 0, answered: 0, isOffline: false, isNew: true })
+  log.clock += CONNECT_GRACE_MS * 3 // far past the connecting grace period
+  await waker.tick()
+  expect(log.published.at(-1)).toEqual({ open: 0, answered: 0, isOffline: false, isNew: true })
+  log.clock += STARTUP_RETRY_MS
+  await waker.tick()
+  expect(log.published.at(-1)).toEqual({ open: 3, answered: 0, isOffline: false })
+})
+
 /** Ticks once a second, as the mod's startup timer does, until the board answers; returns when. */
 async function connectedAt(readyAtMs: number) {
   const log = { published: [] as { isOffline: boolean; isConnecting?: boolean }[], clock: 0, connected: undefined as { afterMs: number; checks: number; lastFailure: string | undefined } | undefined }

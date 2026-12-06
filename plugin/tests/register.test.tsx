@@ -27,6 +27,16 @@ test('the band says connecting, with no counts and no offline badge, before the 
   await ui.unmount()
 })
 
+test('the band says the project is not set up yet, not connecting or offline, and still offers the link', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 0, answered: 0, isOffline: false, isNew: true }, version: 1 } }))
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /not set up/ }))?.text).toBe('takk board: not set up for this project yet')
+  expect(await ui.find({ type: 'Text', text: /connecting|offline|open|answered/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Button', text: /^view takk board$/ })).toBeTruthy()
+  expect(await ui.findAll({ type: 'Text', text: /^ • $/ })).toHaveLength(1)
+  await ui.unmount()
+})
+
 test('the band shows counts once the board answered, never connecting', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 2, answered: 1, isOffline: false, isConnecting: false }, version: 1 } }))
   const ui = await $.ui.mount(BAND)
@@ -233,6 +243,7 @@ const OPENED = 'Opened Decide in the Browser pane. Press ⇧⌘B if you do not s
 type Tab = { tabId: number | string; url: string; title: string }
 type Opts = {
   surfaces?: string[]
+  platform?: string
   /** How the pane's browser behaves for the tab Decide opens. */
   pane?: 'loads' | 'stuck' | 'blank' | 'missing' | 'noTabTools' | 'startError' | 'startThrows' | 'noTabId' | 'closeFails' | 'tabClosed' | 'stringIds' | 'lateTab' | 'neverListed' | 'renumbered' | 'tabUrlKey'
   existing?: Tab[]
@@ -265,6 +276,7 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
   })
   on('clock.sleep', () => ({ value: undefined }))
   on('session.surfaces', () => ({ value: opts.surfaces ?? ['terminal', 'desktop'] }))
+  on('session.info', () => ({ value: { platform: opts.platform ?? 'macos' } }))
   on('mcp.connect', (_: unknown, e: { server: string }) => {
     connects.push(e.server)
     return pane === 'missing'
@@ -560,11 +572,11 @@ test('an open Decide tab is reused when the browser names its address tabUrl', a
   expect(s.calls.find(c => c.tool === 'navigate')?.args.tabId).toBe('abcd')
 })
 
-test('a hidden pane is not reported as success: the pane tab stays, the browser opens too, and the wording is logged', async ($, on) => {
+test('a hidden pane says how to show it, keeps the pane tab, does not open the external browser, and logs the wording', async ($, on) => {
   const s = desktopSession($, on, { pane: 'loads', note: `Browser pane: hidden. Page 'My private inbox' at ${LINK} ticket=SECRETTICKET` })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
-  expect(text).toBe('Decide is open in the Browser pane, but the pane is hidden; press ⇧⌘B to see it. Opened Decide in your browser.')
-  expect(s.runs).toEqual([PRINT, EXTERNAL])
+  expect(text).toBe('Decide is open in the Browser pane; press ⇧⌘B to show it.')
+  expect(s.runs).toEqual([PRINT])
   expect(s.logs).toEqual(['takk: pane visibility: hidden; browser said: Browser pane: hidden. Page … at url …'])
   expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
 })
@@ -572,15 +584,15 @@ test('a hidden pane is not reported as success: the pane tab stays, the browser 
 test('browserOpen false in the tab list means the pane is not open, whatever the sentence says', async ($, on) => {
   const s = desktopSession($, on, { pane: 'loads', jsonExtra: { browserOpen: false } })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
-  expect(text).toContain('the pane is not showing')
-  expect(s.runs).toEqual([PRINT, EXTERNAL])
+  expect(text).toBe('Decide is open in the Browser pane; press ⇧⌘B to show it.')
+  expect(s.runs).toEqual([PRINT])
 })
 
 test('a pane that is not open is treated like a hidden one', async ($, on) => {
   const s = desktopSession($, on, { pane: 'loads', note: 'The Browser pane is not open.' })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
-  expect(text).toContain('the pane is not showing')
-  expect(s.runs).toEqual([PRINT, EXTERNAL])
+  expect(text).toBe('Decide is open in the Browser pane; press ⇧⌘B to show it.')
+  expect(s.runs).toEqual([PRINT])
 })
 
 for (const [note, seen] of [['Browser pane: displayed.', 'displayed'], ['Something else entirely.', 'unknown']] as const) {
@@ -621,4 +633,10 @@ test('a *.localhost or *.test host is allowed for the pane', async ($, on) => {
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(text).not.toContain('older than this plugin')
   expect(s.connects.length).toBeGreaterThan(0)
+})
+
+test('on Windows the hidden-pane hint names Ctrl+Shift+B', async ($, on) => {
+  desktopSession($, on, { pane: 'loads', note: 'Browser pane: hidden.', platform: 'windows' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe('Decide is open in the Browser pane; press Ctrl+Shift+B to show it.')
 })
