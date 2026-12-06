@@ -35,9 +35,10 @@
     const parts = [...scene.querySelectorAll('.dm-card, .term-body > p, .t-band')];
     parts.forEach((part, i) => part.style.setProperty('--i', i));
   }
+  const all = document.querySelectorAll('.scene, .swarm'); // .swarm sets its own order inline
   document.documentElement.classList.add('motion');
   const seen = new IntersectionObserver(entries => {
     for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); }
   }, { threshold: 0.35 });
-  scenes.forEach(scene => seen.observe(scene));
+  all.forEach(scene => seen.observe(scene));
 })();
