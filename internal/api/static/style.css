@@ -403,7 +403,7 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
   .opt:not(.recommended) { grid-template-columns: auto minmax(0, 1fr); }
   section.decision { padding: var(--phone-card-space); }
   .toolbar .spacer { display: none; }
-  .toolbar { position: relative; z-index: 5; box-shadow: none; }
+  .toolbar { position: relative; top: auto; z-index: 5; box-shadow: none; }
   .tabs { width: 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tabs .btn { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 6px; gap: 4px; }
   .trade { grid-template-columns: 68px minmax(0, 1fr); }
