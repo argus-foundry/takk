@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.7
+
+- Claude desktop pane: Decide now opens in the pane at the server's loopback address (`http://localhost:<port>`) instead of `takk.board`. The pane blocked every style and script of the domain page, so Decide showed unstyled and never signed in; the loopback address loads fully. Your own browser still uses the domain. The one-use link and its session work at that address the same way. When the browser's tab list says it is not open, the pane counts as not open. The Claude Code plugin manifest version is now 0.3.7. No action for embedding hosts or REST clients.
+
 ### v0.14.6
 
 - Claude Code: the desktop browser pane no longer reports success while the pane is hidden. No tool can bring the pane on screen, so when the browser's tab list says it is hidden or not open, the reply says Decide is open in the pane, to press ⇧⌘B, and also opens your browser. The sentence the browser reported is logged. When the page never loads in the pane (ticket stuck in the address bar), the log now lists each request's path and status and the first console lines, with links reduced to paths, before the tab is closed, so the cause can be read. The Claude Code plugin manifest version is now 0.3.6. No action for embedding hosts or REST clients.

@@ -84,7 +84,7 @@ func openCommand(ctx context.Context, args []string, out, errOut io.Writer, open
 			return err
 		}
 	}
-	link, err := setup.reviewLink(ctx)
+	link, err := setup.reviewLinkAt(ctx, *pane)
 	if err != nil {
 		return err
 	}

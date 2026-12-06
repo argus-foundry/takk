@@ -238,6 +238,8 @@ type Opts = {
   existing?: Tab[]
   /** The sentence the browser ends its tab list with. */
   note?: string
+  /** Extra top-level fields in the tab list's JSON. */
+  jsonExtra?: Record<string, unknown>
   printed?: { exitCode: number; stdout: string; stderr?: string }
   printThrows?: boolean
 }
@@ -282,6 +284,7 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
         // The shape Aaron's desktop app answers with: pretty-printed JSON in a text block,
         // letter-only tab ids, and the address under `tabUrl` rather than `url`.
         if (pane === 'tabUrlKey') return reply(JSON.stringify({ activeTabId: null, tabs: tabs.map(t => ({ tabId: t.tabId, tabUrl: t.url, label: t.title })) }, null, 2))
+        if (opts.jsonExtra) return reply(JSON.stringify({ ...opts.jsonExtra, tabs: tabs.map(t => ({ ...t, url: t.url })) }))
         return reply(opts.note === undefined ? { tabs: tabs.map(t => ({ ...t, url: t.url })) } : `${JSON.stringify({ tabs: tabs.map(t => ({ ...t, url: t.url })) }, null, 2)}\n\n${opts.note}`)
       case 'preview_start':
         if (pane === 'startThrows') throw new Error(`cannot open ${LINK}`)
@@ -564,6 +567,13 @@ test('a hidden pane is not reported as success: the pane tab stays, the browser 
   expect(s.runs).toEqual([PRINT, EXTERNAL])
   expect(s.logs).toEqual(['takk: pane visibility: hidden; browser said: Browser pane: hidden. Page … at url …'])
   expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
+})
+
+test('browserOpen false in the tab list means the pane is not open, whatever the sentence says', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'loads', jsonExtra: { browserOpen: false } })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toContain('the pane is not showing')
+  expect(s.runs).toEqual([PRINT, EXTERNAL])
 })
 
 test('a pane that is not open is treated like a hidden one', async ($, on) => {

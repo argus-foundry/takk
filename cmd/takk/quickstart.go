@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -188,11 +189,19 @@ type quickstartSetup struct {
 }
 
 func (setup quickstartSetup) reviewLink(ctx context.Context) (string, error) {
+	return setup.reviewLinkAt(ctx, false)
+}
+
+// reviewLinkAt mints the one-use link. With loopback it points at the server's
+// own loopback address instead of the preferred review origin: the Claude
+// desktop browser pane blocks subresources of the puma-dev domain, so it needs
+// the plain local address. The same server and one-use ticket apply.
+func (setup quickstartSetup) reviewLinkAt(ctx context.Context, loopback bool) (string, error) {
 	cfg, err := config.LoadFor(setup.cfg.DataDir)
 	if err != nil {
 		return "", err
 	}
-	return localReviewLink(ctx, cfg, setup.boardIDs, setup.focus)
+	return localReviewLinkAt(ctx, cfg, setup.boardIDs, setup.focus, loopback)
 }
 
 func prepareQuickstart(ctx context.Context, dir, project string, out io.Writer, demoEnabled bool) (quickstartSetup, error) {
@@ -273,6 +282,24 @@ func prepareQuickstart(ctx context.Context, dir, project string, out io.Writer, 
 }
 
 func localReviewLink(ctx context.Context, cfg config.Config, ids []int64, focus int64) (string, error) {
+	return localReviewLinkAt(ctx, cfg, ids, focus, false)
+}
+
+// loopbackOrigin is the address the managed server listens on, spelled
+// `localhost` (a name the server accepts as a browser origin) with the real
+// port. Servers with TLS keep their own address.
+func loopbackOrigin(cfg config.Config, record serverRecord) string {
+	if cfg.TLSCertFile != "" {
+		return cfg.LocalURL()
+	}
+	origin, err := url.Parse(record.Origin)
+	if err != nil || origin.Scheme != "http" || origin.Port() == "" {
+		return cfg.LocalURL()
+	}
+	return "http://" + net.JoinHostPort("localhost", origin.Port())
+}
+
+func localReviewLinkAt(ctx context.Context, cfg config.Config, ids []int64, focus int64, loopback bool) (string, error) {
 	token, err := localReviewerToken(cfg)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -293,7 +320,11 @@ func localReviewLink(ctx context.Context, cfg config.Config, ids []int64, focus 
 		return "", err
 	}
 	defer closeDB()
-	return mintLocalReview(ctx, s, record, cfg.ReviewOrigin(), board.Bearer(token), ids, focus)
+	origin := cfg.ReviewOrigin()
+	if loopback {
+		origin = loopbackOrigin(cfg, record)
+	}
+	return mintLocalReview(ctx, s, record, origin, board.Bearer(token), ids, focus)
 }
 
 func mintLocalReview(ctx context.Context, s *board.Service, record serverRecord, publicOrigin string, human board.Credential, ids []int64, focus int64) (string, error) {

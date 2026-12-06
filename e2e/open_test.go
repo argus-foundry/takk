@@ -122,6 +122,37 @@ func TestOpenPrintStartsServerAndMintsOneUseLink(t *testing.T) {
 	if err != nil || !strings.HasPrefix(paneLink, "http") || paneLink == link || strings.Count(paneLink, "\n") != 0 {
 		t.Fatalf("--pane with the setting on = %q, %v", paneLink, err)
 	}
+	// The pane link uses the loopback address (the pane blocks the domain's
+	// subresources), on the server's real port, and signs in there.
+	paneURL, err := url.Parse(paneLink)
+	check(t, err)
+	paneTicket, err := url.ParseQuery(paneURL.Fragment)
+	check(t, err)
+	if paneURL.Scheme != "http" || paneURL.Host != net.JoinHostPort("localhost", fmt.Sprint(port)) || paneURL.Path != "/decide" || len(paneTicket.Get("ticket")) != 43 {
+		t.Fatalf("pane link = %q, want http://localhost:%d/decide with a ticket", paneLink, port)
+	}
+	paneJar, err := cookiejar.New(nil)
+	check(t, err)
+	paneClient := &http.Client{Jar: paneJar, Timeout: 5 * time.Second}
+	paneOrigin := fmt.Sprintf("http://localhost:%d", port)
+	paneReq, err := http.NewRequestWithContext(t.Context(), http.MethodPost, paneOrigin+"/api/v1/human-sessions", strings.NewReader(fmt.Sprintf(`{"ticket":%q}`, paneTicket.Get("ticket"))))
+	check(t, err)
+	paneReq.Header.Set("Content-Type", "application/json")
+	paneReq.Header.Set("Origin", paneOrigin)
+	paneRes, err := paneClient.Do(paneReq)
+	check(t, err)
+	paneRes.Body.Close()
+	if paneRes.StatusCode != http.StatusCreated {
+		t.Fatalf("pane ticket exchange at the loopback origin = %d", paneRes.StatusCode)
+	}
+	sessionReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, paneOrigin+"/api/v1/human-sessions/current", nil)
+	check(t, err)
+	sessionRes, err := paneClient.Do(sessionReq)
+	check(t, err)
+	sessionRes.Body.Close()
+	if sessionRes.StatusCode != http.StatusOK {
+		t.Fatalf("session cookie not accepted at the loopback origin = %d", sessionRes.StatusCode)
+	}
 	if out, err := run("open", "--pane", dataFlag); err == nil || out != "" {
 		t.Fatalf("--pane without --print = %q, %v; want failure and no output", out, err)
 	}
