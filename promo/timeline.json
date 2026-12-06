@@ -1,0 +1,210 @@
+{
+  "title": "Takk promo",
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "total": 92.5,
+  "story": {
+    "native": [
+      320,
+      180
+    ],
+    "scale": 6
+  },
+  "scenes": [
+    {
+      "id": "desk",
+      "start": 0.0,
+      "end": 6.0,
+      "what": "overhead: worker bent over keyboard across three CRTs, slow push-in"
+    },
+    {
+      "id": "cubicle",
+      "start": 6.0,
+      "end": 11.0,
+      "what": "pull back to a sea of cubicles, one worker"
+    },
+    {
+      "id": "screens",
+      "start": 11.0,
+      "end": 23.0,
+      "what": "over the shoulder: three monitors, red ? popups pile up, typing intensifies"
+    },
+    {
+      "id": "crt",
+      "start": 23.0,
+      "end": 28.0,
+      "what": "monitor floods with falling digits, boxed AGENTS STALLED, macro zoom"
+    },
+    {
+      "id": "fly",
+      "start": 28.0,
+      "end": 33.5,
+      "what": "tunnel of glyph walls, speed, white flash at the end"
+    },
+    {
+      "id": "loft",
+      "start": 33.5,
+      "end": 41.0,
+      "what": "other side: board glows green, cards pour out of an old computer"
+    },
+    {
+      "id": "walk",
+      "start": 39.8,
+      "end": 39.8,
+      "what": "(removed)"
+    },
+    {
+      "id": "zoom",
+      "start": 39.8,
+      "end": 41.0,
+      "what": "camera pushes into the board while it dissolves to the pixel Decide board"
+    },
+    {
+      "id": "pixboard",
+      "start": 41.0,
+      "end": 50.5,
+      "what": "pixel Decide board assembles, a decision is answered and submitted, the agent wakes; then pixelize into the real board"
+    },
+    {
+      "id": "real",
+      "start": 50.5,
+      "end": 86.5,
+      "what": "REAL Decide board, 1080p screen capture with injected motion"
+    },
+    {
+      "id": "endcard",
+      "start": 86.5,
+      "end": 92.5,
+      "what": "Argus eye logo, Another tool from Argus Foundry"
+    }
+  ],
+  "events": {
+    "typing_bursts": [
+      [
+        0.4,
+        2.2
+      ],
+      [
+        3.0,
+        5.4
+      ],
+      [
+        6.2,
+        8.0
+      ],
+      [
+        11.2,
+        14.0
+      ],
+      [
+        14.6,
+        18.0
+      ],
+      [
+        18.4,
+        23.0
+      ]
+    ],
+    "popup_blips": [
+      12.0,
+      13.6,
+      15.0,
+      16.2,
+      17.2,
+      18.1,
+      18.9,
+      19.6,
+      20.2,
+      20.8,
+      21.3,
+      21.8,
+      22.2,
+      22.6
+    ],
+    "code_flood": 23.4,
+    "box_appear": 24.4,
+    "glass_break": 27.6,
+    "fly_start": 28.0,
+    "flash": 32.9,
+    "loft_hum_start": 33.5,
+    "cards_fly": [
+      34.4,
+      35.2,
+      36.0,
+      36.8,
+      37.5,
+      38.2,
+      38.9,
+      39.5
+    ],
+    "footsteps": [],
+    "zoom_whoosh": 39.8,
+    "pixelize": [
+      49.7,
+      50.5
+    ],
+    "endcard_sting": 86.7,
+    "pix_events": [
+      {
+        "t": 41.3,
+        "type": "board_snap"
+      },
+      {
+        "t": 44.7,
+        "type": "click"
+      },
+      {
+        "t": 45.5,
+        "type": "type_note"
+      },
+      {
+        "t": 47.9,
+        "type": "click"
+      },
+      {
+        "t": 48.0,
+        "type": "submit"
+      },
+      {
+        "t": 48.4,
+        "type": "agent_inset"
+      }
+    ]
+  },
+  "real_events_file": "out/real_events.json",
+  "real_events_default": [
+    {
+      "t": 1.0,
+      "type": "board_snap"
+    },
+    {
+      "t": 6.0,
+      "type": "click"
+    },
+    {
+      "t": 8.5,
+      "type": "type_note"
+    },
+    {
+      "t": 13.0,
+      "type": "click"
+    },
+    {
+      "t": 17.0,
+      "type": "submit"
+    },
+    {
+      "t": 18.0,
+      "type": "fold"
+    },
+    {
+      "t": 22.0,
+      "type": "agent_inset"
+    },
+    {
+      "t": 26.0,
+      "type": "all_clear"
+    }
+  ]
+}

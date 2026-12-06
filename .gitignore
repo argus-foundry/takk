@@ -1,2 +1,6 @@
 /bin/
 .Codex/worktree/
+/promo/out/
+/promo/run/
+/promo/takk
+/promo/node_modules/

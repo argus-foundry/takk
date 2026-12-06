@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block;image-rendering:pixelated}</style>
+<canvas id="c" width="320" height="180"></canvas>
+<script src="lib.js"></script>
+<script src="sprites.js"></script>
+<script src="scenes.js"></script>
+<script>
+const S = mk(W, H), sx = S.getContext('2d');
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const SCENES = { desk: sceneDesk, cubicle: sceneCubicle, screens: sceneScreens, phone: scenePhone, crt: sceneCrt, fly: sceneFly, loft: sceneLoft, walk: sceneWalk, zoom: sceneZoom, pixboard: scenePixBoard, endcard: sceneEnd };
+const STYLE = {
+  desk: { grade: '#9ad8b0', vig: [2.2, .3], dip: 0 }, cubicle: { grade: '#9ad8b0', vig: [1.2, .55], dip: .25 }, screens: { grade: '#a8e0b8', vig: [1.6, .5], dip: .25 },
+  phone: { grade: '#b0e0c0', vig: [1.4, .5], dip: .25 }, crt: { vig: [.8, .7] }, fly: {}, loft: { vig: [1.2, .55] }, walk: { vig: [1, .6], dip: 0 }, zoom: { vig: [1, .6] }, pixboard: { vig: [1, .7] }, endcard: { vig: [1.2, .6] },
+};
+
+const CAPTIONS = [
+  { a: 1.2, b: 5.8, text: 'YOU RUN A LOT OF AI AGENTS.' },
+  { a: 6.6, b: 10.8, text: 'EACH ONE WORKS ON ITS OWN TASK.' },
+  { a: 12.2, b: 16.6, text: 'EVERY ONE HAS QUESTIONS FOR YOU.' },
+  { a: 17.0, b: 22.8, text: 'THEY ALL ASK AT ONCE. YOU FALL BEHIND.' },
+  { a: 24.9, b: 27.6, text: 'TAKK GIVES THEM ONE PLACE TO ASK.' },
+  { a: 28.4, b: 32.6, text: 'STEP INTO THE TAKK BOARD.' },
+  { a: 34.6, b: 40.8, text: 'EVERY QUESTION LANDS ON ONE BOARD.' },
+  { a: 41.3, b: 44.3, text: 'DECISIONS, FYIS, ACTIONS AND TODOS.' },
+  { a: 44.8, b: 47.8, text: 'PICK AN ANSWER. ADD A NOTE.' },
+  { a: 48.2, b: 51.2, text: 'THE ANSWER WAKES THE AGENT.' },
+];
+function captions(g) {
+  for (const c of CAPTIONS) {
+    if (g < c.a || g > c.b) continue;
+    const n = Math.min(c.text.length, Math.floor((g - c.a) * 24) + 1), fade = clamp((c.b - g) / .4), s = c.text.slice(0, n);
+    ctx.globalAlpha = fade; const x0 = 160 - ptw(c.text) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x0 - 5, 159, ptw(c.text) + 10, 13);
+    pt(ctx, s, x0 + 1, 163, '#000'); pt(ctx, s, x0, 162, '#d8ffe8'); ctx.globalAlpha = 1;
+  }
+}
+function sceneAt(g) {
+  if (g >= 50.5 && g < 86.5) return TL.scenes.find(s => s.id === 'pixboard');
+  return TL.scenes.find(s => g >= s.start && g < s.end) || TL.scenes[TL.scenes.length - 1];
+}
+window.seek = function (g) {
+  const sc = sceneAt(g), t = g - sc.start, st = STYLE[sc.id] || {};
+  sx.setTransform(1, 0, 0, 1, 0, 0); sx.globalAlpha = 1; sx.clearRect(0, 0, W, H);
+  const cam = SCENES[sc.id](sx, t, g) || {};
+  ctx.globalAlpha = 1; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  present(ctx, S, cam);
+  if (cam.ui > 0) {
+    const ui = cached('uiTmp', () => mk(W, H)), ux = ui.getContext('2d'); ux.clearRect(0, 0, W, H); pixelDecide(ux, 0);
+    const m = cam.ui;
+    for (let by = 0; by < H; by += 4) for (let bx = 0; bx < W; bx += 4) if (hr(bx, by, 5) < m) ctx.drawImage(ui, bx, by, 4, 4, bx, by, 4, 4);
+  }
+  if (cam.glitch) glitchRows(ctx, Math.floor(g * 30), cam.glitch);
+  if (st.grade) grade(ctx, st.grade);
+  if (st.vig) vignette(ctx, st.vig[0], st.vig[1]);
+  grain(ctx, Math.floor(g * 30));
+  if (st.dip && t < st.dip) { const a = 1 - t / st.dip; ctx.fillStyle = '#000'; for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (a > BAY[y & 3][xx & 3]) ctx.fillRect(xx, y, 1, 1); }
+  captions(g);
+  if (g < .7) { ctx.fillStyle = `rgba(0,0,0,${1 - g / .7})`; ctx.fillRect(0, 0, W, H); }
+  if (sc.id === 'endcard' && g > 91.7) { ctx.fillStyle = `rgba(0,0,0,${(g - 91.7) / .8})`; ctx.fillRect(0, 0, W, H); }
+  if (sc.id === 'endcard' && t < .3) { ctx.fillStyle = `rgba(0,0,0,${1 - t / .3})`; ctx.fillRect(0, 0, W, H); }
+  return true;
+};
+window.ready = true;
+</script>
