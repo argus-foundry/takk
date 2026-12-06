@@ -44,7 +44,7 @@ func TestTurnedOffKindIsHiddenAndRejected(t *testing.T) {
 		}
 	}
 	_, err := s.Post(ctx, agent, b.ID, board.PostInput{Kind: "todo", Subject: "Later"})
-	if !errors.Is(err, board.ErrInvalid) || !strings.Contains(err.Error(), "turned off in Settings > Kinds") {
+	if !errors.Is(err, board.ErrInvalid) || !strings.Contains(err.Error(), "turned off in Settings > Item types") {
 		t.Fatalf("post of turned-off kind: %v", err)
 	}
 	if got := must(s.ConfiguredKinds(ctx, admin, team.ID)); !slices.Equal(got, []string{"todo", "fyi"}) {
@@ -214,7 +214,7 @@ func TestLastKindStaysOn(t *testing.T) {
 		must(s.SetKindEnabled(ctx, key, false))
 	}
 	_, err := s.SetKindEnabled(ctx, "todo", false)
-	if !errors.Is(err, board.ErrInvalid) || !strings.Contains(err.Error(), "At least one kind must stay on.") {
+	if !errors.Is(err, board.ErrInvalid) || !strings.Contains(err.Error(), "At least one type must stay on.") {
 		t.Fatalf("turn off last kind: %v", err)
 	}
 	if setting, _ := settingFor(t, s, "todo"); !setting.Enabled {

@@ -3,6 +3,7 @@ package board_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,7 +173,7 @@ func TestGettingStartedArchivesWhenFinished(t *testing.T) {
 			t.Fatalf("%s %s: %+v", action, choice, result)
 		}
 	}
-	for _, choice := range []string{"yes", "localhost", "project", "allow", "keep", "wait", "browser"} {
+	for _, choice := range []string{"yes", "localhost", "project", "allow", "wait", "browser"} {
 		respond(must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "decision"})).Items[0], "answer", choice)
 		must(s.AdvanceOnboarding(ctx, preferences, func(p board.SetupPreferences) error {
 			preferences = p
@@ -183,6 +184,26 @@ func TestGettingStartedArchivesWhenFinished(t *testing.T) {
 		}
 	}
 	must(s.Post(ctx, agent, 0, board.PostInput{Kind: "fyi", Subject: "First real post"}))
+	if fyis := must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "fyi"})).Items; len(fyis) != 0 {
+		t.Fatalf("completion card appeared before the theme card closed: %+v", fyis)
+	}
+	themeCard := func() []board.Item {
+		return must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "action"})).Items
+	}
+	if cards := themeCard(); len(cards) != 1 || !strings.HasPrefix(cards[0].Subject, "Open Settings and try a different theme") {
+		t.Fatalf("theme card = %+v", cards)
+	}
+	advance := func(theme string) {
+		t.Helper()
+		preferences.Theme = theme
+		must(s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }))
+	}
+	advance("sparse") // the first pass records the starting theme
+	advance("sparse")
+	if fyis := must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "fyi"})).Items; len(fyis) != 0 {
+		t.Fatalf("completion card appeared with the theme unchanged: %+v", fyis)
+	}
+	advance("prism")
 	done := must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "fyi"})).Items
 	if len(done) != 1 || done[0].Subject != "You're set up" {
 		t.Fatalf("completion card = %+v", done)
@@ -206,5 +227,38 @@ func TestDemoBoardIsArchivable(t *testing.T) {
 	}
 	if got := must(s.ArchiveBoard(ctx, human, demo.ID)); !got.Archived {
 		t.Fatalf("demo archive = %+v", got)
+	}
+}
+
+func TestThemeCardMarkedDoneStillCompletesWalkthrough(t *testing.T) {
+	ctx := t.Context()
+	s, _, agent, _ := fixture(t, board.ProjectMode)
+	human := reviewerToken(t, s, "reviewer")
+	setup := must(s.PrepareOnboarding(ctx, human))
+	preferences := config.Defaults("").OnboardingPreferences(false)
+	for _, choice := range []string{"yes", "localhost", "choose", "wait", "browser"} {
+		item := must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "decision"})).Items[0]
+		must(s.Resolve(ctx, human, setup.ID, board.Response{ActionID: "a" + choice, ItemID: item.ID, ExpectedRevision: item.Revision, Action: "answer", Choice: choice}))
+		must(s.AdvanceOnboarding(ctx, preferences, func(p board.SetupPreferences) error { preferences = p; return nil }))
+	}
+	if preferences.Mode != board.ProjectMode || !preferences.AllowOverride {
+		t.Fatalf("Allow agents to choose saved mode %q, override %v", preferences.Mode, preferences.AllowOverride)
+	}
+	must(s.Post(ctx, agent, 0, board.PostInput{Kind: "fyi", Subject: "First real post"}))
+	var theme board.Item
+	for _, item := range must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "action"})).Items {
+		if !item.Terminal {
+			theme = item
+		}
+	}
+	if !strings.HasPrefix(theme.Subject, "Open Settings and try a different theme") {
+		t.Fatalf("open action = %+v", theme)
+	}
+	if r := must(s.Resolve(ctx, human, setup.ID, board.Response{ActionID: "theme-done", ItemID: theme.ID, ExpectedRevision: theme.Revision, Action: "done"})); r.Outcome != "resolved" {
+		t.Fatalf("mark done: %+v", r)
+	}
+	must(s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }))
+	if done := must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "fyi"})).Items; len(done) != 1 || done[0].Subject != "You're set up" {
+		t.Fatalf("completion card = %+v", done)
 	}
 }

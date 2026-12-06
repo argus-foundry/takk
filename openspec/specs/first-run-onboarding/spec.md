@@ -16,21 +16,37 @@ First run SHALL show a sample board and a pinned decision titled “Set up your 
 
 ### Requirement: Sequential preferences
 
-The system SHALL present address, default board routing (project, session, named), board override, enabled and custom item kinds, idle Claude wake, and whether to open the board in the Claude desktop app's browser pane in that order. The desktop pane card SHALL state plainly that Claude can operate the board as the human in that pane, SHALL apply only to the Claude desktop app, and SHALL recommend leaving it off. Each card SHALL explain the setting, identify its current default and recommend an option. The next decision SHALL appear after the last answer. The system SHALL persist preferences to config.toml and apply settings live where possible.
+The system SHALL present address, default board routing, board override, idle Claude wake, and whether to open the board in the Claude desktop app's browser pane in that order. Routing SHALL offer Per repo (agents started in the same repo share a board, recommended), Per session (each agent has its own board, with a note that it suits workflows with a coordinating agent) and Allow agents to choose. Allow agents to choose SHALL save Per repo with board overrides on, SHALL say that an agent that does not choose posts to its repo's board, and SHALL skip the override card. The override card SHALL follow the other two routing answers, and its option to let agents switch boards SHALL say that this includes telling them which board to use and letting them select it. The wake card's second option SHALL be "Wait until I message it" and SHALL say the agent stays idle until the human sends it a message. The desktop pane card SHALL apply only to the Claude desktop app, SHALL NOT repeat the operate-as-you warning that Settings carries, SHALL describe the in-app pane as a way to see the decision board inside Claude desktop itself, SHALL mark opening in the person's own browser as the default, and SHALL NOT recommend either option. Item types SHALL NOT be an onboarding card; they are managed in Settings. Each card SHALL explain the setting and identify its current default. The next decision SHALL appear after the last answer. The system SHALL persist preferences to config.toml and apply settings live where possible.
 
 #### Scenario: Answer a preference
 
 - **WHEN** the operator submits a valid choice
 - **THEN** the preference is persisted and the next card appears.
 
+#### Scenario: Agents choose their board
+
+- **WHEN** the operator answers Allow agents to choose on the routing card
+- **THEN** `board.mode` is saved as `project` and `board.allow_override` as true
+- **AND** the next card is the wake card, not the override card.
+
+#### Scenario: Fixed routing still asks about overrides
+
+- **WHEN** the operator answers Per repo or Per session on the routing card
+- **THEN** the override card appears next.
+
 #### Scenario: Decide about the desktop pane
 
 - **WHEN** the operator reaches the desktop pane card
-- **THEN** the card explains the risk, recommends opening the board in their own browser, and saves the choice to `setup.desktop_pane`, defaulting to off
+- **THEN** both options are presented as fine answers with no recommendation and no reason line, opening in their own browser is labelled the default, and the choice is saved to `setup.desktop_pane`, defaulting to off.
+
+#### Scenario: A 1.0 kinds card is open at upgrade
+
+- **WHEN** the board was waiting on the retired item kinds card and the operator answers it
+- **THEN** the walkthrough continues with the wake card and the answer is not applied.
 
 ### Requirement: Local and proxied origins
 
-The address decision SHALL offer only Lazy localhost (`http://takk.localhost:7337`) and Sexy domain (`https://takk.board`). Choosing the domain SHALL write the listener port to the user-owned puma-dev mapping and post one todo for each missing prerequisite. Each todo SHALL show its exact command on its own copyable line. The system SHALL poll each prerequisite independently and automatically resolve its todo when the check passes. The next preference card SHALL appear while the address setup is pending. The server SHALL never execute sudo or edit system resolvers or launch agents. A static note SHALL warn if the ending appears on the IANA root list. After all prerequisite checks pass and the HTTPS health endpoint confirms the current listener, the system SHALL post an FYI linking to `https://takk.board` and activate the preferred address for links and the plugin. The plugin's board pane SHALL show its configured origin as a browser entry address. Browser origin and cookie checks SHALL continue to support the loopback address and both local hostnames.
+The address decision SHALL offer only Lazy localhost (`http://takk.localhost:7337`) and Sexy domain (`https://takk.board`). The Sexy domain option SHALL keep `https://takk.board` visible and say that it requires setting up puma-dev, which takes a few minutes, but makes the board easy to find in the browser. Choosing the domain SHALL write the listener port to the user-owned puma-dev mapping and post one todo for each missing prerequisite. Each todo SHALL show its exact command on its own copyable line. The system SHALL poll each prerequisite independently and automatically resolve its todo when the check passes. The next preference card SHALL appear while the address setup is pending. The server SHALL never execute sudo or edit system resolvers or launch agents. A static note SHALL warn if the ending appears on the IANA root list. After all prerequisite checks pass and the HTTPS health endpoint confirms the current listener, the system SHALL post an FYI linking to `https://takk.board` and activate the preferred address for links and the plugin. The plugin's board pane SHALL show its configured origin as a browser entry address. Browser origin and cookie checks SHALL continue to support the loopback address and both local hostnames.
 
 #### Scenario: Only missing steps become todos
 
@@ -57,12 +73,12 @@ The address decision SHALL offer only Lazy localhost (`http://takk.localhost:733
 
 ### Requirement: Confirm the first agent post
 
-The walkthrough SHALL finish with an action titled “Open Claude and ask it to add something to your board.” and offer a copyable example prompt. The system SHALL resolve the action and show a short completion FYI when an agent posts a real item after the action appears. Demo and system posts SHALL never count.
+The walkthrough SHALL show an action titled “Open Claude and ask it to add something to your board.” and offer a copyable example prompt. The system SHALL resolve the action and move on to the theme action when an agent posts a real item after the action appears. Demo and system posts SHALL never count.
 
 #### Scenario: Claude posts the first real item
 
-- **WHEN** an agent posts an item after the final action appears
-- **THEN** the final action resolves and the completion FYI appears.
+- **WHEN** an agent posts an item after the first-post action appears
+- **THEN** the first-post action resolves and the theme action appears.
 
 ### Requirement: Offer persistent service in preferences
 
@@ -91,10 +107,29 @@ Onboarding SHALL obtain choice metadata and apply shared preferences using the s
 
 ### Requirement: Archive Getting started when finished
 
-When the walkthrough is complete and the human closes the last open card on the Getting started board, the service SHALL archive that board and record a board event. Open domain setup todos SHALL keep the board active. The demo board and the Getting started board SHALL otherwise be ordinary archivable boards.
+When the walkthrough is complete and the human closes the last open card on the Getting started board, the service SHALL archive that board and record a board event. The walkthrough is complete when the theme action has closed and the “You're set up” FYI has been posted. Open domain setup todos SHALL keep the board active. The demo board and the Getting started board SHALL otherwise be ordinary archivable boards.
 
 #### Scenario: Human reads the completion FYI
 
-- **WHEN** an agent's first post has completed the walkthrough and the human dismisses the completion FYI
+- **WHEN** the theme action has closed and the human dismisses the “You're set up” FYI
 - **THEN** the Getting started board is archived
+
+### Requirement: Try a different theme
+
+After the first agent post, the walkthrough SHALL show an action titled “Open Settings and try a different theme.” The system SHALL record the saved theme when it first sees the card, resolve the card when the saved theme differs, and then post a short “You're set up” FYI. The human SHALL also be able to mark this card done, which posts the same FYI; no other onboarding action is completable by the human.
+
+#### Scenario: The theme changes
+
+- **WHEN** the owner saves a different theme in Settings while the card is open
+- **THEN** the card resolves and the “You're set up” FYI appears.
+
+#### Scenario: The human skips the theme
+
+- **WHEN** the human marks the theme card done without changing the theme
+- **THEN** the card resolves and the “You're set up” FYI appears.
+
+#### Scenario: The theme is unchanged
+
+- **WHEN** the card is open and the saved theme has not changed
+- **THEN** the card stays open and no completion FYI is posted.
 

@@ -136,11 +136,11 @@ func TestDesktopPaneSettingDefaultsOffAndRidesOnboarding(t *testing.T) {
 		Recommended string                `json:"recommended"`
 		Options     []struct{ ID string } `json:"options"`
 	}
-	if err := json.Unmarshal(card.Fields["options"], &options); err != nil || options.Recommended != "browser" || len(options.Options) != 2 {
+	if err := json.Unmarshal(card.Fields["options"], &options); err != nil || options.Recommended != "" || len(options.Options) != 2 {
 		t.Fatalf("card = %+v, %v", options, err)
 	}
-	if !strings.Contains(card.Body, "operate the board as you") {
-		t.Fatalf("the card must state the risk: %q", card.Body)
+	if strings.Contains(card.Body, "operate the board as you") {
+		t.Fatalf("the onboarding card carries its own body; the warning stays in Settings: %q", card.Body)
 	}
 	preferences := cfg.OnboardingPreferences(false)
 	if changes := OnboardingChanges(cfg, preferences); changes["setup.desktop_pane"] != nil {

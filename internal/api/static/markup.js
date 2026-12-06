@@ -3,7 +3,7 @@ globalThis.BoardDecisions = (() => {
     if(typeof draft?.note!=='string')return 'Enter a note before submitting.';
     if(new TextEncoder().encode(draft.note).length>4096)return 'Shorten this note to 4 KiB or less.';
     const transition=item.transitions?.find(t=>t.key===(item.kind==='decision'&&draft.choice?'answer':draft.action));
-    if(item.setup&&['named','choose'].includes(draft.choice)&&!draft.note.trim())return 'Enter the preference details before submitting.';
+    if(item.setup&&draft.choice==='named'&&!draft.note.trim())return 'Enter the preference details before submitting.';
     const options=item.fields?.[transition?.options_field]||item.structured;
     const needsNote=draft.choice==='other'||!!(draft.choice&&options?.require_alternate_note&&draft.choice!==options.recommended);
     if(!draft.note.trim()&&(needsNote||(transition?.require_feedback||transition?.feedback==='comment')&&!(draft.annotations||[]).length)){

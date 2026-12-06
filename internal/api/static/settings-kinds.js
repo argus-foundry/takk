@@ -1,10 +1,10 @@
 'use strict';
 
-// The Kinds section of Settings. Each change applies immediately through
+// The Item types section of Settings. Each change applies immediately through
 // /settings/kinds, independently of the page's Save button.
 window.SettingsKinds = (() => {
-  const intro = 'Kinds are the categories agents file items under. Agents receive each kind’s guidance when they start a session. Changes here apply right away.';
-  const deleteEffect = 'Agents can no longer post it and it is removed from every board. Existing items keep their kind and can still be answered and closed.';
+  const intro = 'Item types are the categories agents file items under. Agents receive each type’s guidance when they start a session. Changes here apply right away.';
+  const deleteEffect = 'Agents can no longer post it and it is removed from every board. Existing items keep their type and can still be answered and closed.';
   let kinds = [];
   let csrf;
   let section;
@@ -26,7 +26,7 @@ window.SettingsKinds = (() => {
   }
 
   function message(error) {
-    return String(error?.message || error).replace(/^invalid board operation: /, '').replace(/^board operation forbidden$/, 'This kind cannot be changed here.');
+    return String(error?.message || error).replace(/^invalid board operation: /, '').replace(/^board operation forbidden$/, 'This type cannot be changed here.');
   }
 
   function idFor(key, part) {
@@ -121,7 +121,7 @@ window.SettingsKinds = (() => {
       const remove = button('', 'btn ghost kind-delete', () => confirmDelete(row, setting, remove));
       remove.dataset.control = 'delete';
       remove.setAttribute('aria-label', 'Delete ' + setting.label);
-      remove.title = 'Delete kind';
+      remove.title = 'Delete type';
       remove.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6 1.5h4l.5 1.5H14v1.5H2V3h3.5L6 1.5zM3.5 5.5h9l-.7 9H4.2l-.7-9zm3 1.5v6h1V7h-1zm2.5 0v6h1V7h-1z"/></svg>';
       tools.append(remove);
     }
@@ -141,7 +141,7 @@ window.SettingsKinds = (() => {
 
     if (setting.origin === 'host') {
       guidance.readOnly = true;
-      const note = element('p', 'subtle kind-note', 'The host app manages this kind, so it cannot be changed here.');
+      const note = element('p', 'subtle kind-note', 'The host app manages this type, so it cannot be changed here.');
       note.id = idFor(setting.key, 'note');
       guidance.setAttribute('aria-describedby', note.id);
       row.append(note, error);
@@ -197,7 +197,7 @@ window.SettingsKinds = (() => {
       confirm.remove();
       trigger.focus();
     });
-    const remove = button('Delete kind', 'btn kind-danger', async () => {
+    const remove = button('Delete type', 'btn kind-danger', async () => {
       remove.disabled = cancel.disabled = true;
       try {
         await request('/' + setting.key, 'DELETE');
@@ -223,14 +223,14 @@ window.SettingsKinds = (() => {
 
   function addForm() {
     const wrap = element('div', 'kind-add');
-    const open = button('Add kind', 'btn kind-add-open', () => {
+    const open = button('Add type', 'btn kind-add-open', () => {
       fieldset.hidden = false;
       open.hidden = true;
       labelInput.focus();
     });
     const fieldset = element('fieldset', 'kind-add-form');
     fieldset.hidden = true;
-    fieldset.append(element('legend', '', 'Add kind'));
+    fieldset.append(element('legend', '', 'Add type'));
     const field = (text, input, help) => {
       const box = element('div', 'kind-field');
       const label = element('label', '', text);
@@ -270,7 +270,7 @@ window.SettingsKinds = (() => {
       keyEdited = false;
       error.hidden = true;
     };
-    const submit = button('Add kind', 'btn primary', async () => {
+    const submit = button('Add type', 'btn primary', async () => {
       submit.disabled = true;
       try {
         const setting = await request('', 'POST', { label: labelInput.value, key: keyInput.value, guidance: guidance.value });
@@ -315,7 +315,7 @@ window.SettingsKinds = (() => {
   function build() {
     section = element('section', 'decision settings-group kinds-group');
     section.id = 'settings-kinds';
-    const heading = element('h2', '', 'Kinds');
+    const heading = element('h2', '', 'Item types');
     heading.id = 'kinds-heading';
     section.setAttribute('aria-labelledby', heading.id);
     notice = element('p', 'kind-notice subtle');

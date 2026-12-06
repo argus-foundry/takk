@@ -87,7 +87,6 @@ func TestOnboardingServiceDecision(t *testing.T) {
 			answer("Where should your board", "localhost")
 			answer("Which board should agents", "project")
 			answer("Can agents switch boards", "allow")
-			answer("Which item kinds", "keep")
 			answer("Should an answer wake Claude", "wait")
 			answer("Open the board inside the Claude desktop app", "browser")
 			if tc.offer {

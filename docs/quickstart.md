@@ -5,7 +5,7 @@
 With the board plugin enabled, run its quickstart skill (`/takk:quickstart`).
 It uses the CLI on PATH, builds it from a local checkout, or installs the
 latest version with Go. It registers the current project and a local reviewer,
-starts the service, and opens Decide. During first-run setup, a card asks whether the Claude desktop app should open the board in its built-in browser pane. Claude can operate the board as you there, so the recommended answer is to keep using your own browser.
+starts the service, and opens Decide. During first-run setup, a card asks whether the Claude desktop app should open the board in its built-in browser pane. Your own browser is the default. In the pane Claude can operate the board as you, which [Settings](settings.md#claude-desktop-browser-pane) explains.
 
 Quickstart offers a one-time approval for the board MCP tools in Claude
 Code. The same offer appears when a terminal checkout installs the plugin
@@ -138,7 +138,7 @@ the answer. A second pull after acknowledgment should show no pending notice.
   restart the service to verify reconnect and catch-up, and repeat alongside
   the Thanx managed plugin. Watch for duplicate wakes.
 - **Browser Decide.** Repeat the headless checks in the operator's browser.
-  Confirm custom kinds show their labels, generic fields and actions, and
+  Confirm custom types show their labels, generic fields and actions, and
   markup-like text displays literally. Edit one of two queued items from
   the agent before submitting and check that the valid answer succeeds
   while the conflicting draft keeps its note. Drop the response after the

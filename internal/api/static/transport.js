@@ -19,6 +19,9 @@ globalThis.DecideAPI = (() => {
     return body;
   }
 
+  // The optional onboarding action a person may mark done; other setup actions close on their own.
+  const THEME_CARD = 'Open Settings and try a different theme.';
+
   function item(raw, definition, setup = raw.author_principal === 'board-setup') {
     const fields = raw.fields || {};
     const kind = definition?.key === raw.kind ? definition : null;
@@ -32,7 +35,7 @@ globalThis.DecideAPI = (() => {
       trigger_pending: fields.trigger_pending,
       command: fields.command,
       resolution_note: raw.note,
-      transitions: (kind?.transitions || []).filter(t => t.from === raw.state && t.roles.includes('human') && (!setup || !['start', 'done', 'dropped'].includes(t.key))),
+      transitions: (kind?.transitions || []).filter(t => t.from === raw.state && t.roles.includes('human') && (!setup || t.key === 'done' && raw.subject === THEME_CARD || !['start', 'done', 'dropped'].includes(t.key))),
     };
   }
 
