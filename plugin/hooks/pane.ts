@@ -239,12 +239,23 @@ export function assetReport(network: Result, consoleResult: Result): string {
   return `requests: ${requests.length ? requests.join(' | ') : '(none read)'}; console: ${messages.length ? messages.join(' | ') : '(none read)'}`
 }
 
-/** True when the link points at this machine's loopback address, the only place the pane can load Decide from. */
-export function isLoopbackLink(link: string): boolean {
+/**
+ * The host a link points at, only when it is one the pane loads Decide's
+ * styles and scripts from: loopback (`localhost`, `127.0.0.1`, `[::1]`) or a
+ * local-development name (`*.localhost`, `*.test`). That rule is inferred from
+ * the pane blocking the subresources of other hosts, not read from the app.
+ */
+export function paneHost(link: string): { host: string; allowed: boolean } | undefined {
   try {
     const { protocol, hostname } = new URL(link)
-    return /^https?:$/.test(protocol) && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+    if (!/^https?:$/.test(protocol)) return undefined
+    return { host: hostname, allowed: ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || /\.(localhost|test)$/.test(hostname) }
   } catch {
-    return false
+    return undefined
   }
+}
+
+/** True when the pane can load the link's page with its styles and scripts. */
+export function isLoopbackLink(link: string): boolean {
+  return paneHost(link)?.allowed === true
 }
