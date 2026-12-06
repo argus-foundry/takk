@@ -27,8 +27,8 @@ has a kind:
 - **Action:** a step only you can take, such as granting access.
 - **Todo:** future work the agent is tracking.
 
+You open Decide, the review page, and work through the queue. Pick an option,
 add a note or defer an item, then submit. Your answers go back to
-take the recommendation or defer an item, then submit. Your answers go back to
 the agents that asked. In Claude Code, an idle session wakes up and picks the
 answer up. Other agents find it the next time they check.
 
