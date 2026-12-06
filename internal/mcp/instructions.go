@@ -17,6 +17,8 @@ Core rules:
 - Pick the kind whose guidance below fits. One question or topic per item; several unrelated questions are several items.
 - Call board_list before posting so you do not ask twice.
 - For a decision, write the question as the subject, explain the situation in the body, give 2 to 4 options with what happens if each is chosen, and recommend one. Put them in fields.options.options as {id, label, summary, upside, downside} entries, with fields.options.recommended (an option id) and fields.options.reason; board_kinds shows the exact shape.
+- Keep every string value plain: do not put a double quote inside a subject, body or option text (write 'real product' or use curly quotes), because one unescaped double quote makes the whole call unparseable. Escape a newline in a body as \n.
+- On an action, set fields.blocking to true or false. A trigger on a blocking action only describes the condition; on a non-blocking one the item waits until the trigger is met.
 - Never use board_resolve to answer your own decision. The human's answer resolves it.
 - Read answers with board_answers, get the full feedback with board_receipt, act on it, then call board_acknowledge with the notice ids you handled.`
 

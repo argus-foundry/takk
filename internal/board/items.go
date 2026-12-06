@@ -69,8 +69,20 @@ func setAttention(i *Item, k Kind) {
 }
 
 func validItemContent(subject, body string) bool {
-	return validText(subject, 240, true) && !strings.ContainsFunc(subject, unicode.IsControl) &&
-		validText(body, 64*1024, false)
+	return itemContentProblem(subject, body) == ""
+}
+
+// itemContentProblem says which of subject and body is wrong and what is expected, or "" when both are fine.
+func itemContentProblem(subject, body string) string {
+	switch {
+	case strings.TrimSpace(subject) == "":
+		return "subject is required: one line of text, at most 240 bytes"
+	case !validText(subject, 240, true) || strings.ContainsFunc(subject, unicode.IsControl):
+		return "subject must be one line of valid text (no newlines or control characters), at most 240 bytes; put detail in body"
+	case !validText(body, 64*1024, false):
+		return "body must be valid text of at most 65536 bytes"
+	}
+	return ""
 }
 
 func (s *Service) Post(ctx context.Context, cred Credential, boardID int64, input PostInput) (Item, error) {
@@ -88,8 +100,11 @@ func (s *Service) Post(ctx context.Context, cred Credential, boardID int64, inpu
 }
 
 func (s *Service) postOnBoard(ctx context.Context, tx *sql.Tx, a access, b boardRecord, input PostInput) (Item, error) {
-	if !validItemContent(input.Subject, input.Body) || !validKindKey(input.Kind) {
-		return Item{}, ErrInvalid
+	if !validKindKey(input.Kind) {
+		return Item{}, fmt.Errorf("%w: kind %q is not a valid kind key; use board_kinds to list the kinds", ErrInvalid, input.Kind)
+	}
+	if problem := itemContentProblem(input.Subject, input.Body); problem != "" {
+		return Item{}, fmt.Errorf("%w: %s", ErrInvalid, problem)
 	}
 	k, err := s.enabledKind(ctx, tx, b, input.Kind)
 	if err != nil {
@@ -119,7 +134,9 @@ func (s *Service) postOnBoard(ctx context.Context, tx *sql.Tx, a access, b board
 		}
 	}
 	fields := mergeFields(nil, input.Fields)
-	if (k.Key == "action" || k.Key == "todo") && fieldString(fields, "trigger") != "" && fields["trigger_pending"] == nil {
+	// A trigger on an item that is not blocking means "wait for this condition". On a blocking action
+	// the work is stuck now, so the trigger is only a description and the item is not made to wait.
+	if (k.Key == "action" || k.Key == "todo") && fieldString(fields, "trigger") != "" && fields["trigger_pending"] == nil && !fieldBool(fields, "blocking") {
 		fields["trigger_pending"] = json.RawMessage("true")
 	}
 	// A null value is allowed only as an explicit removal on update.
@@ -191,7 +208,7 @@ func checkPatch(a access, k Kind, patch map[string]json.RawMessage) error {
 			}
 		}
 		if !known {
-			return fmt.Errorf("%w: unknown field %s", ErrInvalid, key)
+			return unknownFieldError(k, key)
 		}
 	}
 	return nil
@@ -349,8 +366,8 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		if input.Body != nil {
 			body = *input.Body
 		}
-		if !validItemContent(subject, body) {
-			return Item{}, ErrInvalid
+		if problem := itemContentProblem(subject, body); problem != "" {
+			return Item{}, fmt.Errorf("%w: %s", ErrInvalid, problem)
 		}
 		if err := s.validateFields(ctx, tx, k, i.BoardID, fields); err != nil {
 			return Item{}, err

@@ -7,7 +7,8 @@ import (
 	"github.com/argus-foundry/takk/internal/board"
 )
 
-const bodyGuidance = "Format the body for scanning. Open with one short sentence naming the ask or outcome, leave a blank line, then use one fact per \"- **Label:** detail\" bullet. Indent sub-bullets two spaces and use numbered lists for ordered steps. Give each link its own bullet."
+const bodyGuidance = "Write every string value as plain text with no double quotes inside it (use single or curly quotes), because one unescaped double quote makes the whole call unparseable. " +
+	"Format the body for scanning. Open with one short sentence naming the ask or outcome, leave a blank line, then use one fact per \"- **Label:** detail\" bullet. Indent sub-bullets two spaces and use numbered lists for ordered steps. Give each link its own bullet."
 
 type postInput struct {
 	BoardID int64 `json:"board_id,omitempty" jsonschema:"Use the current board selection or default when omitted."`
@@ -38,7 +39,7 @@ type listInput struct {
 func addItemTools(server toolServer, service *board.Service) {
 	addTool(server, "board_post", "Post an item for human attention or future work. Use board_kinds to discover the kinds and their fields. "+
 		"Use decision for a choice that determines how work proceeds, fyi for information, action for a concrete human step, and todo for future work. "+
-		"For an action, set fields.blocking to true when work is stuck now or false when the step can wait. Command and trigger fields describe steps or conditions. "+
+		"For an action, set fields.blocking to true when work is stuck now or false when the step can wait. fields.command holds a command to run and fields.trigger a condition; a trigger on a blocking action is only a description, and on a non-blocking action or a todo the item waits until the trigger is met. "+
 		"For a decision with distinct choices, put 2–4 structured choices in fields.options.options with id, label, summary, upside and downside. "+
 		"Set fields.options.recommended to an option id and fields.options.reason to the reason for recommending it. "+
 		`Example: {"kind":"decision","subject":"Ship the migration tonight?","body":"...","fields":{"options":{"options":[{"id":"ship","label":"Ship tonight","summary":"Runs at 22:00","upside":"Done early","downside":"Little time to watch it"},{"id":"wait","label":"Wait until Monday","summary":"Runs with the team online","upside":"Safer","downside":"Two more days"}],"recommended":"wait","reason":"We can watch it."}}}. `+
