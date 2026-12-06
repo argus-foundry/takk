@@ -105,6 +105,16 @@
   // Keys that would open a note, Something else, annotations or a deferral.
   const blockedKeys = new Set(['n', 'a', 'e', 'd', 'c', '3', '4', '5', '6', '7', '8', '9']);
   window.addEventListener('keydown', event => {
+    // Cmd+Enter (or Ctrl+Enter) always submits here. Decide lets a focused,
+    // collapsed card take Enter first, which is where focus lands after you
+    // pick an option, and Shift adds Submit and close, which the demo hides.
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.isComposing) {
+      const submit = document.getElementById('submit');
+      if (!document.querySelector('dialog[open]') && submit && !submit.disabled) {
+        event.preventDefault(); event.stopImmediatePropagation(); submit.click();
+      }
+      return;
+    }
     if (event.target.closest?.('input, textarea, [contenteditable="true"]')) return;
     if (blockedKeys.has(event.key.toLowerCase()) && !event.metaKey && !event.ctrlKey) event.stopImmediatePropagation();
   }, true);
@@ -113,7 +123,11 @@
   // shows now, so it follows a visitor who clicks ahead or goes back.
   const $ = selector => document.querySelector(selector);
   const phone = matchMedia('(max-width: 850px)');
-  let touring = true, tip = null, target = null, frame = 0, lastStep = '';
+  let touring = true, tip = null, target = null, frame = 0, lastStep = '', hovered = null;
+  // Decide's own tooltip (#tip) stays hidden while the pointer or focus is on
+  // the element the tour tip points at, so only one tip shows (demo.css).
+  const overTarget = () => document.documentElement.toggleAttribute('data-demo-over', !!hovered?.closest?.('.demo-target'));
+  for (const type of ['pointerover', 'focusin']) addEventListener(type, event => { hovered = event.target; overTarget(); }, true);
 
   function queued(board) {
     const dot = $(`#desktop-nav .rail-row[data-role="${board}"] .queued-dot`) || $(`#phone-nav .rail-row[data-role="${board}"] .queued-dot`);
@@ -156,6 +170,7 @@
       target?.classList.remove('demo-target');
       target = node;
       node?.classList.add('demo-target');
+      overTarget();
     }
     const key = node ? next.key : '';
     const blocked = $('dialog[open]:not(#drawer)');
@@ -234,6 +249,7 @@
 
   // Called by the site page around the frame.
   globalThis.TakkDemo = {
+    sent: () => ({ ...accepted }),
     skipTour() { touring = false; schedule(); },
     setTheme(id) {
       // Cross-fade the colours (demo.css). A view transition would be smoother

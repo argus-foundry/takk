@@ -1,6 +1,7 @@
 // Plays the product site's "try the board" demo (docs/site/demo) in Chromium:
-// the happy path on a desktop, a visitor going out of order on a phone with
-// reduced motion, Skip tour, and Try it again.
+// the happy path on a desktop, each board submitted on its own from the
+// keyboard, a visitor going out of order on a phone with reduced motion, Skip
+// tour, and Try it again.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -46,7 +47,7 @@ async function open(browser, options) {
 // The tip inside the frame names the step it points at.
 async function expectStep({ frame }, step) {
   await eventually(async () => {
-    assert.equal(await frame.locator(".demo-tip").getAttribute("data-step"), step);
+    assert.equal(await frame.locator(".demo-tip").getAttribute("data-step"), step, "tour step");
     if (step) assert.equal(await frame.locator(".demo-tip").getAttribute("data-show"), "");
   }, "tour step " + step);
 }
@@ -196,10 +197,69 @@ async function phone(browser) {
   await page.close();
 }
 
+// Decide's own hover tooltip, as the visitor sees it.
+async function boardTooltip(frame) {
+  return frame.locator("#tip").evaluate(node => node.dataset.show === "true" && getComputedStyle(node).visibility === "visible" ? node.textContent : "");
+}
+
+// Another way through: board 2 first, each board submitted on its own with the
+// keyboard, Decide's tooltips giving way to the tour, and the frame's name.
+async function otherRoute(browser) {
+  const demo = await open(browser, { viewport: { width: 1280, height: 860 } });
+  const { page, stage, frame } = demo;
+
+  // The frame is named for screen readers without a title, which browsers
+  // also show as a hover tooltip over the whole board.
+  assert.equal(await page.locator(".demo-frame").getAttribute("title"), null);
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+  const named = nodes.filter(node => node.role?.value === "Iframe").map(node => node.name?.value);
+  assert.deepEqual(named, ["Takk demo: the real board with two made-up items to answer"]);
+
+  // Only the tour's tip shows over its target; other buttons keep their tooltips.
+  await expectStep(demo, "done");
+  await frame.locator('#decision-1 [data-response="done"]').hover();
+  await page.waitForTimeout(800);
+  assert.equal(await boardTooltip(frame), "", "the board's tooltip shows over the tour's target");
+  await frame.locator("#help-open").hover();
+  await eventually(async () => assert.match(await boardTooltip(frame), /Keyboard shortcuts/), "tooltip away from the tour's target");
+
+  await frame.locator('#desktop-nav .rail-row[data-role="2"]').click();
+  await frame.getByRole("tab", { name: /^Decisions/ }).click();
+  await frame.locator('#decision-2 .opt:has(input[value="springtime"]) .opt-label').click();
+  await settled(demo);
+  // Picking an option moves focus to its card, which Decide would open on Enter.
+  assert.equal(await frame.locator("#decision-2").evaluate(card => card.contains(document.activeElement)), true);
+  await page.keyboard.press("Meta+Enter");
+  const board = page.frames().find(f => f.url().includes("/demo/decide.html"));
+  await eventually(async () => assert.equal((await board.evaluate(() => TakkDemo.sent())).choice, "springtime"), "board 2 sent on its own");
+  assert.equal(await stage.getAttribute("data-phase"), "board");
+  await expectStep(demo, "board-1");
+
+  // Decide ignores the rail until it has refreshed after the submit.
+  await eventually(async () => {
+    await frame.locator('#desktop-nav .rail-row[data-role="1"]').click();
+    assert.equal(await frame.locator("#main .hero-stat[data-board]").getAttribute("data-board"), "1");
+  }, "back to Setup");
+  await expectStep(demo, "tab-action");
+  await frame.getByRole("tab", { name: /^Actions/ }).click();
+  await frame.locator('#decision-1 [data-response="done"]').click();
+  await settled(demo);
+  await expectStep(demo, "submit");
+  await frame.locator("#submit").hover();
+  await page.waitForTimeout(800);
+  assert.equal(await boardTooltip(frame), "", "the board's tooltip shows over Submit");
+  await page.keyboard.press("Control+Enter");
+  await expectFinale(demo, "springtime", 30000);
+  assert.deepEqual(demo.errors, []);
+  await page.close();
+}
+
 async function main() {
   const browser = await chromium.launch({ executablePath: fixture.executablePath || undefined, timeout: 10_000 });
   try {
     await desktop(browser);
+    await otherRoute(browser);
     await phone(browser);
   } finally {
     await browser.close();

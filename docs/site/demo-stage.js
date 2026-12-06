@@ -96,9 +96,33 @@
     }
   }
 
+  // Start the finale once both answers are in, whichever way they were sent
+  // (one Submit, a Submit per board, either order, the keyboard). Every
+  // message from the frame rechecks what its fake server has accepted, so a
+  // missed or partial message cannot leave the demo on "Answers sent".
+  function check(message) {
+    if (finale) return;
+    const sent = demo()?.sent?.() || message;
+    if (sent?.done && sent.choice) void play(sent);
+  }
+
   async function play(sent) {
     const id = run;
     finale = true;
+    try {
+      await finish(sent, id);
+    } catch (error) {
+      // Never strand the visitor: show the result and the way out.
+      console.error('Demo finale failed:', error);
+      if (id !== run) return;
+      demo()?.setTheme(sent.choice);
+      panes.hidden = true; fx.hidden = true;
+      stage.dataset.phase = 'end';
+      end.hidden = false;
+    }
+  }
+
+  async function finish(sent, id) {
     skip.hidden = true;
     await wait(900);
     if (id !== run) return;
@@ -217,7 +241,7 @@
   addEventListener('message', event => {
     if (event.source !== frame.contentWindow || event.data?.source !== 'takk-demo') return;
     stage.dataset.step = event.data.step ?? stage.dataset.step ?? '';
-    if (event.data.event === 'sent' && event.data.done && event.data.choice && !finale) void play(event.data);
+    check(event.data.event === 'sent' ? event.data : null);
   });
   end.querySelector('button').addEventListener('click', reset);
   skip.addEventListener('click', () => {

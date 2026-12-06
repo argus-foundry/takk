@@ -33,6 +33,9 @@
 }
 @media (forced-colors: active) { .demo-tip { border: 2px solid CanvasText; } }
 
+/* One tip at a time: Decide's own tooltip gives way over the tour's target. */
+[data-demo-over] #tip { visibility: hidden !important; }
+
 /* The live theme switch at the end of the demo. */
 @media (prefers-reduced-motion: no-preference) {
   .demo-theming, .demo-theming *, .demo-theming *::before, .demo-theming *::after {
