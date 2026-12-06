@@ -348,19 +348,11 @@ function sceneZoom(S, t, g) {
 function sceneEnd(S, t, g) {
   R(S, 0, 0, W, H, '#020604');
   for (let c = 0; c < 40; c++) { const col = c * 8 + 3, head = (t * (10 + hr(c, 1) * 14) + hr(c, 2) * 200) % 260 - 20; for (let k = 0; k < 8; k++) { const y = head - k * 8; if (y < -8 || y > H) continue; pt(S, String(Math.floor(hr(c, k, Math.floor(t * 4)) * 10)), col, y, `rgba(40,200,100,${.35 - k * .04})`); } }
-  const a = clamp((t - .4) / .6);
-  // eye: argus logo, drawn from the Argus favicon (green gradient eye)
-  const ex = 160, ey = 62;
-  if (a > 0) {
-    glow(S, ex, ey, 50, GREEN, .25 * a, .8);
-    poly(S, [[ex - 34, ey], [ex - 18, ey - 14], [ex, ey - 19], [ex + 18, ey - 14], [ex + 34, ey], [ex + 18, ey + 14], [ex, ey + 19], [ex - 18, ey + 14]], '#34d399');
-    poly(S, [[ex - 30, ey], [ex - 16, ey - 11], [ex, ey - 15], [ex + 16, ey - 11], [ex + 30, ey]], '#6ee7b7', .5);
-    disc(S, ex, ey, 13, 13, '#064e3b'); disc(S, ex, ey, 8, 8, '#34d399'); R(S, ex - 3, ey - 5, 3, 3, '#fff');
-  }
+  // text only: the wordmark and its two lines, centred as one block (y 59 to 122 of 180)
   const sub = ['ANOTHER TOOL FROM ARGUS FOUNDRY', 'WORKS WITH ARGUS / TERMINAL AGENTS / CLAUDE DESKTOP'];
-  const tk = 'TAKK', n1 = Math.floor(clamp((t - 1.0) / .6) * tk.length);
-  if (n1 > 0) ptc(S, tk.slice(0, n1), 160, 98, '#f5f5f5', 5);
-  const n2 = Math.floor(clamp((t - 1.8) / .9) * sub[0].length); if (n2 > 0) pt(S, sub[0].slice(0, n2), 160 - ptw(sub[0]) / 2, 140, '#a7f3d0', 1);
-  const n3 = Math.floor(clamp((t - 2.6) / 1.2) * sub[1].length); if (n3 > 0) pt(S, sub[1].slice(0, n3), 160 - ptw(sub[1]) / 2, 154, '#6b8a7a', 1);
+  const tk = 'TAKK', n1 = Math.floor(clamp((t - .4) / .6) * tk.length);
+  if (n1 > 0) ptc(S, tk.slice(0, n1), 160, 59, '#f5f5f5', 5);
+  const n2 = Math.floor(clamp((t - 1.2) / .9) * sub[0].length); if (n2 > 0) pt(S, sub[0].slice(0, n2), 160 - ptw(sub[0]) / 2, 101, '#a7f3d0', 1);
+  const n3 = Math.floor(clamp((t - 2.0) / 1.2) * sub[1].length); if (n3 > 0) pt(S, sub[1].slice(0, n3), 160 - ptw(sub[1]) / 2, 115, '#6b8a7a', 1);
   return {};
 }
