@@ -100,6 +100,13 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.1.2
+
+**Fix: the Decide action bar stays at the bottom of the screen on devices with safe-area insets.** On a landscape iPhone Duo-class device the bar floated about three-quarters of the way down with an empty band beneath it, the sticky header went missing and the last card's text ran behind the bar. The cause was the safe-area insets being padded onto the page root; they are now padded into the header and the bar. No API, MCP, CLI or `embed` change.
+
+- **Embedding hosts:** no action. Decide's assets change only in `style.css`.
+- No plugin change.
+
 ### v1.1.1
 
 **Decision option ids can be uppercase.** A decision with options `A` and `B` now posts. Ids are kept and matched exactly as posted, and `other` is still reserved in any case. A post that sets `require_alternate_note` without `recommended` is now told so. Plugin 1.0.1 carries the updated board-usage skill. A host that checks option ids itself must widen its own rule.
