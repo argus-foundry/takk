@@ -238,3 +238,13 @@ export function assetReport(network: Result, consoleResult: Result): string {
   const messages = lines(consoleResult).map(line => scrub(line.replace(/https?:\/\/[^\s"'<>)]+/g, link => { try { return new URL(link).pathname } catch { return 'url' } })).slice(0, 120)).slice(0, 6)
   return `requests: ${requests.length ? requests.join(' | ') : '(none read)'}; console: ${messages.length ? messages.join(' | ') : '(none read)'}`
 }
+
+/** True when the link points at this machine's loopback address, the only place the pane can load Decide from. */
+export function isLoopbackLink(link: string): boolean {
+  try {
+    const { protocol, hostname } = new URL(link)
+    return /^https?:$/.test(protocol) && ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+  } catch {
+    return false
+  }
+}

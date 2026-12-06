@@ -85,7 +85,12 @@ func TestLoopbackOriginUsesLocalhostAndTheServersPort(t *testing.T) {
 	if got := loopbackOrigin(cfg, serverRecord{Origin: "http://127.0.0.1:7337"}); got != "http://localhost:7337" {
 		t.Errorf("with the domain active, loopbackOrigin = %q, want the loopback address", got)
 	}
-	if got := loopbackOrigin(cfg, serverRecord{Origin: "not a url"}); got != cfg.LocalURL() {
-		t.Errorf("unparsable record = %q, want %q", got, cfg.LocalURL())
+	// A server with its own certificate is still reached at the loopback name, never the domain.
+	cfg.TLSCertFile = "cert.pem"
+	if got := loopbackOrigin(cfg, serverRecord{Origin: "https://127.0.0.1:7337"}); got != "https://localhost:7337" {
+		t.Errorf("with TLS, loopbackOrigin = %q, want https://localhost:7337", got)
+	}
+	if got := loopbackOrigin(cfg, serverRecord{Origin: "https://takk.board"}); got != "https://localhost:9999" {
+		t.Errorf("a record with no port falls back to the configured port, got %q", got)
 	}
 }

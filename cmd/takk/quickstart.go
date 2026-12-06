@@ -287,16 +287,20 @@ func localReviewLink(ctx context.Context, cfg config.Config, ids []int64, focus 
 
 // loopbackOrigin is the address the managed server listens on, spelled
 // `localhost` (a name the server accepts as a browser origin) with the real
-// port. Servers with TLS keep their own address.
+// port, whatever domain or proxy is configured: the pane must never be sent to
+// the domain. A server with its own certificate is reached over https at the
+// same loopback name.
 func loopbackOrigin(cfg config.Config, record serverRecord) string {
+	scheme, port := "http", strconv.Itoa(cfg.Port)
+	if origin, err := url.Parse(record.Origin); err == nil && origin.Port() != "" {
+		scheme, port = origin.Scheme, origin.Port()
+	}
 	if cfg.TLSCertFile != "" {
-		return cfg.LocalURL()
+		scheme = "https"
+	} else if scheme != "http" && scheme != "https" {
+		scheme = "http"
 	}
-	origin, err := url.Parse(record.Origin)
-	if err != nil || origin.Scheme != "http" || origin.Port() == "" {
-		return cfg.LocalURL()
-	}
-	return "http://" + net.JoinHostPort("localhost", origin.Port())
+	return scheme + "://" + net.JoinHostPort("localhost", port)
 }
 
 func localReviewLinkAt(ctx context.Context, cfg config.Config, ids []int64, focus int64, loopback bool) (string, error) {
