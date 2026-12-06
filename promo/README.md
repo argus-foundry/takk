@@ -51,9 +51,11 @@ make build
 TAKK_BIN=bin/takk NODE_PATH=/path/to/node_modules node promo/screenshots/shots.mjs
 ```
 
-`shots.mjs` starts a demo server per theme (Prism for dark, Sparse for light) with fake boards and agents from `board/seed.mjs`. It never reads your own board data. It writes WebP files to `docs/site/img/`: Decide, the kind tabs, queued responses and a phone.
+`shots.mjs` starts a demo server per theme (Prism for dark, Sparse for light) with fake boards and agents from `board/seed.mjs`. It never reads your own board data. It writes WebP files to `docs/site/img/`: Decide on a desktop window and on a phone.
 
 The Claude desktop app shots come from real captures of the app, which can't be scripted. `NODE_PATH=/path/to/node_modules node promo/screenshots/desktop-crops.mjs /path/to/captures` crops them: it rebuilds the chat column from the prompt, the agent's summary, the status band and the composer, so tool-use notes and debug lines stay off the page, and cuts the four theme tiles from the Decide pane.
+
+The Argus shots (`argus-tabs.webp`, `argus-decide.webp`) come from Argus's own test server (`cmd/argus-test-server` in the Argus repository), seeded with the same fake boards and run on loopback with an in-memory database. They are not scripted here, because the server lives in the Argus repository.
 
 To check the site itself, run `NODE_PATH=/path/to/node_modules node promo/screenshots/site-check.mjs`. It serves `docs/` on loopback and takes desktop and phone screenshots in dark and light, in `promo/out/site/`. It fails on a console error, a missing image, a broken local link or a page that scrolls sideways. Links to the rendered docs (`quickstart.html` and the like) are skipped, because they exist only once GitHub Pages renders the Markdown.
 

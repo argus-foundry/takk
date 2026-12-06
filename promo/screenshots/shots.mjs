@@ -46,25 +46,10 @@ async function run(theme, scheme, suffix) {
     // Decide on a desktop window, untouched.
     await save(await page.screenshot(), "decide-" + suffix, 2000);
 
-    // Kind tabs: the FYI tab of the same board.
-    await page.locator("[role=tab]", { hasText: "FYIs" }).first().click();
-    await page.waitForTimeout(500);
-    await save(await page.screenshot({ clip: { x: 408, y: 0, width: 1032, height: 620 } }), "kinds-" + suffix, 1400);
-    await page.locator("[role=tab]", { hasText: "Decisions" }).first().click();
-
     // Phone.
     await resize(390, 844);
     await save(await page.screenshot(), "phone-" + suffix, 780);
 
-    // Queued responses: answer two decisions, then open the review sheet.
-    await resize(1440, 900);
-    await page.click(`#decision-${demo.items.ship.id} .opt[data-choice="1"]`);
-    await page.waitForTimeout(500);
-    await page.click(`#decision-${demo.items.copy.id} .opt[data-choice="2"]`);
-    await page.waitForTimeout(500);
-    await page.click("#review");
-    await page.waitForTimeout(800);
-    await save(await page.screenshot(), "queued-" + suffix, 2000);
   } finally {
     await browser.close();
     demo.stop();

@@ -1,4 +1,4 @@
-// Adds a Copy button to each code block. The page works without it.
+// Adds a Copy button to each code block, and plays the illustrations once they scroll into view. The page works without it.
 'use strict';
 (() => {
   if (!navigator.clipboard) return;
@@ -25,4 +25,19 @@
     });
     block.append(button, status);
   }
+})();
+
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  const scenes = document.querySelectorAll('.scene');
+  for (const scene of scenes) {
+    // Number the parts in reading order: left to right, then the band under the terminal.
+    const parts = [...scene.querySelectorAll('.dm-card, .term-body > p, .t-band')];
+    parts.forEach((part, i) => part.style.setProperty('--i', i));
+  }
+  document.documentElement.classList.add('motion');
+  const seen = new IntersectionObserver(entries => {
+    for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); }
+  }, { threshold: 0.35 });
+  scenes.forEach(scene => seen.observe(scene));
 })();

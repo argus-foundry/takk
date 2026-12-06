@@ -43,58 +43,59 @@
         <a class="btn" href="#how">See how it works</a>
       </div>
       <div class="video-frame">
-        <video controls playsinline preload="metadata" poster="site/video/takk-promo-poster.jpg" aria-describedby="video-note" width="1280" height="720">
+        <video controls playsinline preload="metadata" poster="site/video/takk-promo-poster.jpg" width="1280" height="720">
           <source src="site/video/takk-promo.mp4" type="video/mp4">
           <p>Your browser cannot play this video. <a href="site/video/takk-promo.mp4">Download the Takk promo (MP4)</a>.</p>
         </video>
       </div>
-      <p class="video-note" id="video-note">With music. The captions are part of the picture. The second half shows the real Decide page.</p>
     </div>
   </div>
-
-  <section id="problem" aria-labelledby="problem-title">
-    <div class="wrap">
-      <div class="section-head">
-        <h2 id="problem-title">Your agents are only as fast as your attention</h2>
-        <p>Agents can run for hours on large pieces of work. The trouble is what happens when they need you.</p>
-      </div>
-      <ul class="pains">
-        <li><strong>It waits, and you don’t notice</strong><p>An agent stops to ask a question, and an hour passes before you look.</p></li>
-        <li><strong>It buries the question</strong><p>Or it keeps going and leaves its question somewhere in a long transcript.</p></li>
-        <li><strong>You scroll the coordinator</strong><p>A coordinating agent runs a dozen sub-agents, and you scroll up and up through its output to find what you missed.</p></li>
-      </ul>
-      <p class="callout">The more agents you run, the more your day turns into answering their questions as their manager. Takk is for people who plan carefully, then want agents to carry the plan out for hours without being supervised.</p>
-    </div>
-  </section>
 
   <section id="how" aria-labelledby="how-title">
     <div class="wrap">
       <div class="section-head">
         <h2 id="how-title">How it works</h2>
-        <p>Agents post to a local board instead of asking in chat. You work through the queue when it suits you, and your answers go back to the agents that asked.</p>
+        <p>When an agent needs you, it posts to the board and keeps working.</p>
       </div>
-      <ol class="steps">
-        <li>
-          <h3>Agents post</h3>
-          <p>They call MCP tools such as <code>board_post</code>. A skill teaches them which kind to use and how to word a decision.</p>
-        </li>
-        <li>
-          <h3>Each item has a kind</h3>
-          <p>A choice only you can make, something to know, a step only you can take, or future work.</p>
-          <ul class="kinds" aria-label="Built-in kinds">
-            <li class="k-decision">Decision</li><li class="k-fyi">FYI</li><li class="k-action">Action</li><li class="k-todo">Todo</li>
-          </ul>
-        </li>
-        <li>
-          <h3>You decide</h3>
-          <p>Open Decide, the review page. Pick an option, add a note or defer an item, then submit.</p>
-        </li>
-        <li>
-          <h3>Answers flow back</h3>
-          <p>An idle Claude Code session wakes up and picks the answer up. Other agents find it the next time they check.</p>
-        </li>
-      </ol>
-      <p class="callout">While it waits, the agent keeps working on whatever your answer does not block.</p>
+      <div class="scene">
+        <figure class="term" aria-label="A Claude Code session posting a decision to the board">
+          <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>payments — claude</span></div>
+          <div class="term-body">
+            <p class="t-user">&gt; Move the payments services onto the new key store</p>
+            <p class="t-say"><b>●</b> Four of six services are moved. The old TypeSafe key is still live in the other two.</p>
+            <p class="t-say"><b>●</b> Rotating it now could briefly interrupt the classifier. Waiting leaves it live until the sprint ends. That’s your call, so I’ll put it on the board and carry on.</p>
+            <p class="t-tool"><b>●</b> takk · board_post <span class="t-dim">(MCP)</span></p>
+            <p class="t-out">└ Posted decision #22 to Takk demo</p>
+            <p class="t-say"><b>●</b> Moving on to the billing service while that’s open.</p>
+          </div>
+          <p class="t-band" aria-label="Status band">takk board: 1 open • 0 answered • <u>view takk board</u></p>
+        </figure>
+        <div class="scene-arrow" aria-hidden="true"></div>
+        <figure class="dmock" aria-label="The same decision on the board, in Decide">
+          <div class="dm-card">
+            <p class="dm-head"><span class="dm-id">Decision #22</span> <span class="dm-pill">Open</span></p>
+            <p class="dm-title">[Demo] Rotate the TypeSafe key now or after this sprint?</p>
+            <div class="dm-opt rec">
+              <span class="dm-radio" aria-hidden="true"></span>
+              <div>
+                <p class="dm-opt-title">Rotate now <span class="dm-badge">Recommended</span></p>
+                <p class="dm-sub">Rotate the key today</p>
+                <p class="dm-pro"><span>+ Upside</span> Closes the window immediately</p>
+                <p class="dm-con"><span>− Downside</span> Small chance of a brief classifier outage</p>
+              </div>
+            </div>
+            <div class="dm-opt">
+              <span class="dm-radio" aria-hidden="true"></span>
+              <div>
+                <p class="dm-opt-title">Rotate after sprint</p>
+                <p class="dm-sub">Wait until the current sprint wraps</p>
+                <p class="dm-pro"><span>+ Upside</span> No risk of disrupting in-flight work</p>
+                <p class="dm-con"><span>− Downside</span> Leaves the old key live a few more days</p>
+              </div>
+            </div>
+          </div>
+        </figure>
+      </div>
     </div>
   </section>
 
@@ -108,8 +109,7 @@
       <div class="feature">
         <div class="feature-text">
           <h3>Decide: every board in one place</h3>
-          <p>The rail lists your boards with their decision, FYI, action and todo counts. A decision shows its options, the upside and downside of each, and the option the agent recommends, with its reason.</p>
-          <p>Boards with nothing open fold away, so you only see what needs you.</p>
+          <p>Every board, with counts by kind. A decision shows its options, their upsides and downsides, and what the agent recommends.</p>
         </div>
         <figure class="shot">
           <picture>
@@ -120,44 +120,59 @@
         </figure>
       </div>
 
-      <div class="feature flip">
+      <div class="feature-wide">
         <div class="feature-text">
-          <h3>Kinds you choose</h3>
-          <p>Each board has a tab per kind. Decision, FYI, Action and Todo are built in. In Settings you can turn kinds off, add your own and write when agents should use each one.</p>
-          <p>Agents receive that guidance when their session starts, so they post the right kind without being told.</p>
+          <h3>When you decide, the agent finishes the job</h3>
+          <p>Submit your answer and an idle Claude Code session wakes up, reads it and carries on.</p>
         </div>
-        <figure class="shot">
-          <picture>
-            <source media="(prefers-color-scheme: light)" srcset="site/img/kinds-light.webp">
-            <img src="site/img/kinds-dark.webp" width="1400" height="841" loading="lazy" decoding="async"
-              alt="A board’s kind tabs for Decisions, FYIs, Actions and Todos, with the FYIs tab open on a card reporting that 214 checkout tests passed, with Comment and Dismiss buttons.">
-          </picture>
-        </figure>
-      </div>
-
-      <div class="feature">
-        <div class="feature-text">
-          <h3>Answers queue until you submit</h3>
-          <p>Your choices wait in a queue you can review, change or clear. Submit sends them all at once.</p>
-          <ul>
-            <li>The agent reads your answer, acts, then acknowledges it.</li>
-            <li>An answer stays in the agent’s inbox until it does, so a restart loses nothing.</li>
-          </ul>
+        <div class="scene flip">
+          <figure class="dmock" aria-label="The decision in Decide with Rotate now picked, a note added and Submit pressed">
+            <div class="dm-card">
+              <p class="dm-head"><span class="dm-id">Decision #22</span> <span class="dm-pill done">Queued</span></p>
+              <p class="dm-title">[Demo] Rotate the TypeSafe key now or after this sprint?</p>
+            <div class="dm-opt rec picked">
+              <span class="dm-radio" aria-hidden="true"></span>
+              <div>
+                <p class="dm-opt-title">Rotate now <span class="dm-badge">Recommended</span></p>
+                <p class="dm-sub">Rotate the key today</p>
+                <p class="dm-pro"><span>+ Upside</span> Closes the window immediately</p>
+                <p class="dm-con"><span>− Downside</span> Small chance of a brief classifier outage</p>
+              </div>
+            </div>
+            <div class="dm-opt">
+              <span class="dm-radio" aria-hidden="true"></span>
+              <div>
+                <p class="dm-opt-title">Rotate after sprint</p>
+                <p class="dm-sub">Wait until the current sprint wraps</p>
+                <p class="dm-pro"><span>+ Upside</span> No risk of disrupting in-flight work</p>
+                <p class="dm-con"><span>− Downside</span> Leaves the old key live a few more days</p>
+              </div>
+            </div>
+              <p class="dm-note"><span>Note</span> Before the 3pm deploy, please.</p>
+              <p class="dm-submit"><span>Submit</span></p>
+            </div>
+          </figure>
+          <div class="scene-arrow" aria-hidden="true"></div>
+          <figure class="term" aria-label="The same Claude Code session waking up with the answer and finishing the work">
+            <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>payments — claude</span></div>
+            <div class="term-body">
+              <p class="t-user t-wake">&gt; New answers are waiting on the board. Call board_answers to read them, act on them, then acknowledge each handled notice with board_acknowledge.</p>
+              <p class="t-tool"><b>●</b> takk · board_answers <span class="t-dim">(MCP)</span></p>
+              <p class="t-out">└ #22 Rotate now · note: “Before the 3pm deploy, please.”</p>
+              <p class="t-tool"><b>●</b> Bash(scripts/rotate-key typesafe --revoke-old)</p>
+              <p class="t-out">└ Rotated in classifier and billing. Old key revoked.</p>
+              <p class="t-tool"><b>●</b> takk · board_acknowledge <span class="t-dim">(MCP)</span></p>
+              <p class="t-say"><b>●</b> Done: the key is rotated ahead of the 3pm deploy. Back to the billing service.</p>
+            </div>
+            <p class="t-band" aria-label="Status band">takk board: 0 open • 1 answered • <u>view takk board</u></p>
+          </figure>
         </div>
-        <figure class="shot">
-          <picture>
-            <source media="(prefers-color-scheme: light)" srcset="site/img/queued-light.webp">
-            <img src="site/img/queued-dark.webp" width="2000" height="1250" loading="lazy" decoding="async"
-              alt="The Queued responses page listing two answers on the Checkout redesign board, each with Edit on board and Clear queued response buttons, and a Submit button at the bottom.">
-          </picture>
-        </figure>
       </div>
 
       <div class="feature-wide">
         <div class="feature-text">
           <h3>Beside your chat in the Claude desktop app</h3>
-          <p>Decide can open in the app’s built-in browser pane, next to the conversation. Above the prompt, the status band shows open and answered counts with a <strong>view takk board</strong> link, and <code>/takk</code> opens Decide.</p>
-          <p class="note">The pane is off by default: in it, Claude can operate the board as you, including answering your decisions. Turn it on in Settings if you want that.</p>
+          <p>Decide opens in the app’s browser pane beside your chat, and the status band above the prompt counts what’s open and answered. The pane is opt-in, because Claude can answer as you there.</p>
         </div>
         <figure class="shot window">
           <img src="site/img/desktop-pane-wide.webp" width="2200" height="1227" loading="lazy" decoding="async"
@@ -198,17 +213,27 @@
         </ul>
       </div>
 
-      <div class="grid-2">
-        <div class="card">
-          <h3>Claude Code and Codex</h3>
-          <p><strong>Claude Code:</strong> the plugin adds the MCP server and skills, the status band, <code>/takk</code> to open Decide, and the wake-up: an idle session picks up your answer as soon as you submit.</p>
-          <p><strong>Codex:</strong> the same MCP tools and skills. There is no wake-up, so Codex checks for answers at the end of a turn. <a href="codex.html">Codex setup</a>.</p>
-        </div>
-        <div class="card">
+      <div class="feature-wide">
+        <div class="feature-text">
           <h3>Local, and built into Argus</h3>
-          <p>Takk runs as a single local service with a SQLite database. Nothing leaves your machine unless you host it yourself.</p>
-          <p>Argus embeds Takk and shows it as Decide inside the app.</p>
+          <p>Takk is one local service with a SQLite database, so nothing leaves your machine. Argus has it built in: the Decide tab counts what’s waiting and opens Decide.</p>
         </div>
+        <div class="argus-stack">
+          <figure class="shot window strip">
+            <img src="site/img/argus-tabs.webp" width="1600" height="98" loading="lazy" decoding="async"
+              alt="The Argus tab bar: Tasks, Projects, Decide with a badge of 5 waiting items, New and Settings.">
+          </figure>
+          <figure class="shot window">
+            <img src="site/img/argus-decide.webp" width="2000" height="1250" loading="lazy" decoding="async"
+              alt="Decide opened from Argus, with a Back to Argus button. The rail lists boards for the checkout-redesign, data-migration and docs-sweep work, and the open decision asks whether to ship the new checkout behind a flag.">
+          </figure>
+        </div>
+      </div>
+
+      <div class="card solo">
+        <h3>Claude Code and Codex</h3>
+        <p><strong>Claude Code:</strong> the plugin adds the MCP server and skills, the status band, <code>/takk</code> to open Decide, and the wake-up when you answer.</p>
+        <p><strong>Codex:</strong> the same MCP tools and skills. There is no wake-up, so Codex checks for answers at the end of a turn. <a href="codex.html">Codex setup</a>.</p>
       </div>
     </div>
   </section>
