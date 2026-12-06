@@ -58,6 +58,8 @@ func TestOptionsErrorsNameTheProperty(t *testing.T) {
 		"bad recommend": {args{"options": []args{{"id": "a", "label": "A"}, {"id": "b", "label": "B"}}, "recommended": "c"}, `fields.options.recommended "c" is not one of the option ids`},
 		"extra key":     {args{"options": []args{{"id": "a", "label": "A"}, {"id": "b", "label": "B"}}, "choices": 1}, "fields.options.choices is not a property"},
 		"wrong type":    {"text", `fields.options must be an object`},
+		"reserved id":   {args{"options": []args{{"id": "Other", "label": "A"}, {"id": "b", "label": "B"}}}, `fields.options.options[0].id "Other"`},
+		"note rule":     {args{"options": []args{{"id": "a", "label": "A"}, {"id": "b", "label": "B"}}, "require_alternate_note": true}, "fields.options.require_alternate_note needs fields.options.recommended"},
 	} {
 		result := call(t, session, "board_post", args{"kind": "decision", "subject": name, "body": "Body.", "fields": args{"options": c.options}})
 		requireError(t, result, c.want)

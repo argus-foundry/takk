@@ -99,7 +99,12 @@ type Options struct {
 }
 
 var kindPart = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,39}$`)
-var optionKey = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+var optionKey = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,39}$`)
+
+// validOptionID reports whether id can name a decision option. "other" is the free-form answer.
+func validOptionID(id string) bool {
+	return optionKey.MatchString(id) && !strings.EqualFold(id, "other")
+}
 
 // ValidCustomKindKey reports whether key is a namespaced custom kind key,
 // such as "host/task".
@@ -445,7 +450,7 @@ func (s *Service) ItemKind(ctx context.Context, cred Credential, itemID int64) (
 }
 
 // OptionsShape is the exact value of a decision's options field, for agents.
-const OptionsShape = `An object, not an array: {"options": [{"id": "ship", "label": "Ship now", "summary": "what happens", "upside": "...", "downside": "..."}, ...2 to 4 options], "recommended": "ship", "reason": "why"}. Each id is lowercase letters, digits and hyphens (not "other"); label is required; recommended must be one of the ids.`
+const OptionsShape = `An object, not an array: {"options": [{"id": "ship", "label": "Ship now", "summary": "what happens", "upside": "...", "downside": "..."}, ...2 to 4 options], "recommended": "ship", "reason": "why"}. Each id is up to 40 letters, digits and hyphens, starting with a letter or digit (not "other"); label is required; recommended must be one of the ids.`
 
 // optionsProblem says exactly what is wrong with an options value and what is expected.
 func optionsProblem(raw json.RawMessage) string {
@@ -488,9 +493,9 @@ func optionsProblem(raw json.RawMessage) string {
 		}
 		switch {
 		case opt.ID == "":
-			return where + ".id is required (lowercase letters, digits and hyphens, up to 40 characters)"
-		case !optionKey.MatchString(opt.ID) || opt.ID == "other":
-			return fmt.Sprintf(`%s.id %q must be lowercase letters, digits and hyphens, up to 40 characters, and not "other"`, where, opt.ID)
+			return where + ".id is required (letters, digits and hyphens, up to 40 characters)"
+		case !validOptionID(opt.ID):
+			return fmt.Sprintf(`%s.id %q must be letters, digits and hyphens, start with a letter or digit, be at most 40 characters, and not be "other"`, where, opt.ID)
 		case seen[opt.ID]:
 			return fmt.Sprintf("%s.id %q is used twice", where, opt.ID)
 		case strings.TrimSpace(opt.Label) == "":
@@ -511,6 +516,11 @@ func optionsProblem(raw json.RawMessage) string {
 	_ = json.Unmarshal(shape["reason"], &reason)
 	if recommended != "" && !seen[recommended] {
 		return fmt.Sprintf("fields.options.recommended %q is not one of the option ids", recommended)
+	}
+	var alternateNote bool
+	_ = json.Unmarshal(shape["require_alternate_note"], &alternateNote)
+	if alternateNote && recommended == "" {
+		return "fields.options.require_alternate_note needs fields.options.recommended"
 	}
 	if !textOK(reason, 400, true) {
 		return "fields.options.reason must be at most 400 characters"
@@ -533,7 +543,7 @@ func parseOptions(raw json.RawMessage) (Options, error) {
 		return utf8.ValidString(value) && utf8.RuneCountInString(value) <= limit && !strings.ContainsFunc(value, func(r rune) bool { return unicode.IsControl(r) && (!multiline || r != '\n') })
 	}
 	for _, opt := range structure.Options {
-		if !optionKey.MatchString(opt.ID) || opt.ID == "other" || seen[opt.ID] || strings.TrimSpace(opt.Label) == "" ||
+		if !validOptionID(opt.ID) || seen[opt.ID] || strings.TrimSpace(opt.Label) == "" ||
 			!textOK(opt.Label, 80, false) || !textOK(opt.Summary, 400, false) || !textOK(opt.Upside, 400, false) || !textOK(opt.Downside, 400, false) {
 			return structure, ErrInvalid
 		}
