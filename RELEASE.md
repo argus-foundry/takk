@@ -101,7 +101,9 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ### v0.14.13
 
-- Decide: the Decisions/FYIs/Actions/Todos pill bar no longer sits on a dark rectangular block with a hard top border; the pills float on the page. A soft blurred backdrop with a faded edge appears only while the bar is stuck over scrolled content. No plugin change; no action for embedding hosts or REST clients.
+- Decide: the Decisions/FYIs/Actions/Todos pill bar no longer sits on a dark rectangular block with a hard top border; the pills float on the page. A soft blurred backdrop with a faded edge appears only while the bar is stuck over scrolled content.
+- MCP: the project credential is now registered when a session starts, not at the agent's first board tool call, so the Claude Code band shows the board within about a second (measured: credential present 0.08s after start; before, only after the first tool call, 18s in one run). It is fail-soft: with no server it retries about once a second for two minutes, then the first tool call registers as before. Every project directory where Claude starts a session now gets a credential and project agent in the local database.
+- No plugin change; no action for embedding hosts or REST clients.
 
 ### v0.14.12
 

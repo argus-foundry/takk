@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/config"
@@ -18,12 +19,38 @@ func runMCP(ctx context.Context) error {
 	if mcp.IsDisabled(os.Getenv) {
 		return mcp.ServeDisabled(ctx, &sdk.StdioTransport{})
 	}
-	return mcp.Proxy(ctx, mcpConnection, mcpExistingConnection, &sdk.StdioTransport{})
+	go registerEagerly(ctx)
+	return mcp.Proxy(ctx, mcpConnection, mcpStartConnection, &sdk.StdioTransport{})
 }
 
-// mcpExistingConnection resolves an existing credential without registering
-// the project, so starting a session has no side effects.
-func mcpExistingConnection(context.Context) (string, string, error) {
+const (
+	eagerRetry  = time.Second
+	eagerWindow = 2 * time.Minute
+)
+
+// registerEagerly registers this project's credential as the session starts, so the
+// plugin's band finds the board without waiting for the agent's first tool call. It is
+// fail-soft: while the server is not up it retries about once a second for two minutes,
+// and any other failure ends it quietly; the first tool call then registers as before.
+func registerEagerly(ctx context.Context) {
+	deadline := time.Now().Add(eagerWindow)
+	for {
+		_, _, err := mcpConnection(ctx)
+		if err == nil || !errors.Is(err, mcp.ErrServerUnavailable) || time.Now().After(deadline) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(eagerRetry):
+		}
+	}
+}
+
+// mcpStartConnection resolves the credential for the session's initialize. A project
+// with none yet is registered here (once the server is up); when that fails the caller
+// falls back to the core rules and the first tool call tries again.
+func mcpStartConnection(ctx context.Context) (string, string, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return "", "", err
@@ -33,6 +60,12 @@ func mcpExistingConnection(context.Context) (string, string, error) {
 		return "", "", err
 	}
 	secret, err := resolveToken(cfg, os.Getenv, cwd)
+	if errors.Is(err, errProjectCredentialMissing) {
+		project := mcpProjectName(cwd)
+		if secret, err = bootstrapMCPCredential(ctx, cfg, mcpOrigin(cfg), project); err == nil {
+			bootstrapped.Store(project, secret)
+		}
+	}
 	if err != nil {
 		return "", "", err
 	}
