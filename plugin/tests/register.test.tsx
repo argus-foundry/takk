@@ -609,6 +609,16 @@ test('a link at the domain (an older CLI) is refused before the pane is touched,
   expect(text).toBe(FELL_BACK('the takk CLI is older than this plugin and gave a link the pane cannot load; update takk'))
   expect(s.calls).toEqual([])
   expect(s.connects).toEqual([])
+  expect(s.logs[0]).toBe('takk: refused a pane link at host takk.board: the pane only loads local hosts (localhost, 127.0.0.1, *.localhost, *.test)')
+  expect(s.logs).toHaveLength(2)
+  expect(text).not.toContain('takk.board')
   expect(`${text}${s.logs.join('')}`).not.toContain('SECRET')
-  expect(`${text}${s.logs.join('')}`).not.toContain('takk.board')
+  expect(`${text}${s.logs.join('')}`).not.toContain('decide')
+})
+
+test('a *.localhost or *.test host is allowed for the pane', async ($, on) => {
+  const s = desktopSession($, on, { printed: { exitCode: 0, stdout: 'http://takk.localhost:7337/decide#ticket=SECRETTICKET\n' } })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).not.toContain('older than this plugin')
+  expect(s.connects.length).toBeGreaterThan(0)
 })

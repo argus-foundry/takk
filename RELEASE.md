@@ -99,6 +99,10 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v0.14.10
+
+- Claude desktop pane: the plugin now accepts a pane link at `localhost`, `127.0.0.1`, `*.localhost` or `*.test`, the hosts the pane loads styles and scripts from (inferred from `takk.test` loading and `takk.board` being blocked). When it refuses another host it logs the host name (never the path or ticket). The CLI still mints the pane link at `localhost` with the server's port. The Claude Code plugin manifest version is now 0.3.9. No action for embedding hosts or REST clients.
+
 ### v0.14.9
 
 - Claude desktop pane: the pane link is now always at `localhost` with the server's real port, even with a domain, a proxy or a server certificate configured. The plugin also refuses a pane link at any other host before it touches the browser, and says the takk CLI is older than the plugin: after updating only the plugin, the older `takk` binary still hands out the `takk.board` link, which the pane cannot load. Update the binary (rerun the quickstart skill or `go install`) and restart the server. The Claude Code plugin manifest version is now 0.3.8. No action for embedding hosts or REST clients.
