@@ -52,6 +52,7 @@ func TestMCPCommand(t *testing.T) {
 	t.Setenv(prefix+"PORT", strconv.Itoa(server.Listener.Addr().(*net.TCPAddr).Port))
 	t.Setenv(prefix+"LISTEN_ADDRESS", "127.0.0.1")
 	t.Setenv(prefix+"CONFIG", "")
+	t.Setenv(prefix+"PLUGIN_DISABLED", "") // a host such as Argus may set it in the test environment
 	t.Setenv("TEST_MCP_COMMAND", "1")
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestMCPCommandProcess$")
 	client := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil)
@@ -102,7 +103,7 @@ func uninitializedProject(t *testing.T, domain bool) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 	prefix := brand.EnvPrefix()
-	for _, name := range []string{"DATA_DIR", "CONFIG", "TOKEN", "TOKEN_FILE", "PORT", "LISTEN_ADDRESS"} {
+	for _, name := range []string{"DATA_DIR", "CONFIG", "TOKEN", "TOKEN_FILE", "PORT", "LISTEN_ADDRESS", "PLUGIN_DISABLED"} {
 		t.Setenv(prefix+name, "")
 	}
 	t.Setenv("TEST_MCP_COMMAND", "1")
