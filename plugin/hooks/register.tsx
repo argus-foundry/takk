@@ -150,14 +150,11 @@ const VERIFY_TRIES = 10
 const MISSES_BEFORE_CLOSED = 3
 const VERIFY_EVERY_MS = 1000
 
-/** What the person sees when the pane tab loaded; Decide cannot reveal the pane itself. */
-const PANE_OPENED = 'Opened Decide in the Browser pane. Press ⇧⌘B if you do not see it.'
-
 /** What `open --print --pane` says when Settings leaves the pane off: not a failure, so nothing to explain. */
 const PANE_OFF = /turned off in Settings/
 
 /** Either the pane opened (`text`), or why it did not. A missing `reason` means the pane was not wanted (terminal session, setting off). Reasons never contain the link. */
-type PaneResult = { text: string } | { hidden: PaneVisibility } | { reason: string | undefined }
+type PaneResult = { opened: true } | { hidden: PaneVisibility } | { reason: string | undefined }
 
 
 /** Calls one browser tool and keeps only what the opener reads; the raw result, which can repeat the link, goes no further. */
@@ -204,7 +201,7 @@ async function checkTab($: Engine, server: string, ref: TabRef, link: string, kn
 /** One masked line (key names, types and id formats only) saying what the opener saw when it gave up. */
 async function logPaneDiagnostics($: Engine, why: string, ref: TabRef, check: TabCheck | undefined, known: ReadonlySet<string>): Promise<void> {
   const seen = check ? `tabs_context=${check.shape}; parsed ${check.count} tabs with ids [${check.ids}]; page=${check.pageShape}` : 'no check ran'
-  await safe(async () => $.ui.log(`${PRODUCT}: pane diagnostics (${why}): looked for id ${mask(ref.id)}; ${known.size} tabs known before; ${seen}`))
+  await safe(async () => $.ui.log(`${PRODUCT}: pane diagnostics (${why}): looked for id ${mask(ref.id)}; ${known.size} tabs known before; ${seen}`, { to: 'debug' }))
 }
 
 /**
@@ -237,7 +234,7 @@ async function openInPane($: Engine): Promise<PaneResult> {
     // else means an older CLI that does not know the pane: refuse it before opening anything.
     if (!isLoopbackLink(url)) {
       // A hostname is not a secret; the ticket and path stay out of the log.
-      await safe(async () => $.ui.log(`${PRODUCT}: refused a pane link at host ${paneHost(url)?.host ?? '(unreadable)'}: the pane only loads local hosts (localhost, 127.0.0.1, *.localhost, *.test)`))
+      await safe(async () => $.ui.log(`${PRODUCT}: refused a pane link at host ${paneHost(url)?.host ?? '(unreadable)'}: the pane only loads local hosts (localhost, 127.0.0.1, *.localhost, *.test)`, { to: 'debug' }))
       return { reason: 'the takk CLI is older than this plugin and gave a link the pane cannot load; update takk' }
     }
     let server: string | undefined
@@ -269,7 +266,7 @@ async function openInPane($: Engine): Promise<PaneResult> {
       }
       if (tab === undefined) {
         // Masked structure only: no URL, ticket, title or tab content.
-        await safe(async () => $.ui.log(`${PRODUCT}: pane diagnostics: preview_start=${started.shape}; tabs_context=${listed.shape}; parsed ${listed.tabs.length} tabs, ${known.size} known before`))
+        await safe(async () => $.ui.log(`${PRODUCT}: pane diagnostics: preview_start=${started.shape}; tabs_context=${listed.shape}; parsed ${listed.tabs.length} tabs, ${known.size} known before`, { to: 'debug' }))
       }
     }
     if (tab === undefined) return { reason: 'the new tab could not be found' }
@@ -284,9 +281,9 @@ async function openInPane($: Engine): Promise<PaneResult> {
         // The tab is real, but the pane lives in a side panel the user controls: a tool cannot
         // bring it on screen. Log the sentence the browser ended its tab list with (no link), so
         // its wording can be matched, and do not claim success while it says the pane is not shown.
-        await safe(async () => $.ui.log(`${PRODUCT}: pane visibility: ${check!.visibility ?? 'unknown'}; browser said: ${check!.note || '(nothing after the tab list)'}`))
+        await safe(async () => $.ui.log(`${PRODUCT}: pane visibility: ${check!.visibility ?? 'unknown'}; browser said: ${check!.note || '(nothing after the tab list)'}`, { to: 'debug' }))
         if (check.visibility === 'hidden' || check.visibility === 'not-open') return { hidden: check.visibility }
-        return { text: PANE_OPENED }
+        return { opened: true }
       }
       if (check.state === 'missing') {
         // One missing listing is not a closed tab: the list can lag or the tab be renumbered.
@@ -306,7 +303,7 @@ async function openInPane($: Engine): Promise<PaneResult> {
     await safe(async () => {
       const net = await browserCall($, server, 'read_network_requests', { tabId: current.raw })
       const con = await browserCall($, server, 'read_console_messages', { tabId: current.raw })
-      $.ui.log(`${PRODUCT}: pane page report: ${assetReport({ content: [{ type: 'text', text: net.text }] }, { content: [{ type: 'text', text: con.text }] })}`)
+      $.ui.log(`${PRODUCT}: pane page report: ${assetReport({ content: [{ type: 'text', text: net.text }] }, { content: [{ type: 'text', text: con.text }] })}`, { to: 'debug' })
     })
     await wipeTab($, server, current)
     await logPaneDiagnostics($, "the page didn't load", current, check, known)
@@ -328,7 +325,7 @@ async function openDecide($: Engine, m: Mod): Promise<string | undefined> {
   m.isOpening = true
   try {
     const pane = await openInPane($)
-    if ('text' in pane) return pane.text
+    if ('opened' in pane) return undefined // success is silent: the pane showing Decide is the confirmation
     if ('hidden' in pane) {
       // Decide is open in the pane but the person cannot see it yet. No tool can show the pane,
       // so say how; the external browser stays for real failures only.
@@ -338,7 +335,7 @@ async function openDecide($: Engine, m: Mod): Promise<string | undefined> {
     const outcome = await openExternal($)
     if (pane.reason === undefined) return outcome
     const why = pane.reason
-    await safe(async () => $.ui.log(`${PRODUCT}: desktop pane fell back to the browser: ${why}`))
+    await safe(async () => $.ui.log(`${PRODUCT}: desktop pane fell back to the browser: ${why}`, { to: 'debug' }))
     return `Couldn't open the desktop pane (${why}); ${outcome.charAt(0).toLowerCase()}${outcome.slice(1)}`
   } finally {
     m.isOpening = false

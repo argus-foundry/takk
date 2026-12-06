@@ -47,7 +47,13 @@ Use a custom kind only for what its guidance says. If a post is rejected because
 
 Each `id` is lowercase letters, digits and hyphens (not `other`), each `label` is required, 2 to 4 options, and `recommended` is one of the ids. `board_kinds` shows this shape on the options field. A rejection names the property that is wrong.
 
+Keep every string plain. Never put a double quote inside a subject, body or option text: write `'real product'` or use curly quotes, because one unescaped double quote makes the whole call unparseable and nothing is posted.
+
 One decision per item. Several unrelated questions are several items.
+
+## Word an action
+
+Set `fields.blocking` to `true` when work is stuck until the human acts, or `false` when the step can wait. Put a command in `fields.command` and a condition in `fields.trigger`. On a blocking action the trigger only describes the condition; on a non-blocking action or a todo the item waits until the trigger is met.
 
 ## Post, update, check
 

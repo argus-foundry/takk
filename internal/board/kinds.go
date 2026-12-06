@@ -557,6 +557,41 @@ func fieldString(fields map[string]json.RawMessage, key string) string {
 	return value
 }
 
+// fieldExpectation says what a field's value must look like, for a rejection message.
+func fieldExpectation(field Field) string {
+	switch field.Type {
+	case FieldBoolean:
+		return "true or false (a JSON boolean, not a string)"
+	case FieldText:
+		max := field.MaxBytes
+		if max == 0 {
+			max = 4096
+		}
+		return fmt.Sprintf("a non-empty string of at most %d bytes", max)
+	case FieldEnum:
+		return "one of " + strings.Join(field.Values, ", ")
+	case FieldTime:
+		return "an RFC 3339 timestamp string"
+	case FieldReference:
+		return "the id of an item on this board"
+	case FieldJSON:
+		return "valid JSON"
+	}
+	return "a valid value"
+}
+
+// unknownFieldError names the rejected field and the fields the kind does take.
+func unknownFieldError(kind Kind, key string) error {
+	if len(kind.Fields) == 0 {
+		return fmt.Errorf("%w: unknown field %s: kind %s takes no fields, so leave fields out", ErrInvalid, key, kind.Key)
+	}
+	names := make([]string, 0, len(kind.Fields))
+	for _, field := range kind.Fields {
+		names = append(names, field.Key)
+	}
+	return fmt.Errorf("%w: unknown field %s for kind %s; its fields are %s", ErrInvalid, key, kind.Key, strings.Join(names, ", "))
+}
+
 func (s *Service) validateFields(ctx context.Context, tx *sql.Tx, kind Kind, boardID int64, fields map[string]json.RawMessage) error {
 	defined := map[string]bool{}
 	size := 0
@@ -566,28 +601,37 @@ func (s *Service) validateFields(ctx context.Context, tx *sql.Tx, kind Kind, boa
 		if !ok && !field.Required {
 			continue
 		}
+		if !ok && field.Required {
+			return fmt.Errorf("%w: fields.%s is required for kind %s: %s", ErrInvalid, field.Key, kind.Key, fieldExpectation(field))
+		}
 		size += len(raw)
 		valid, err := s.validField(ctx, tx, boardID, field, raw)
 		if err != nil {
 			return err
 		}
 		if !valid {
-			return fmt.Errorf("%w: invalid field %s", ErrInvalid, field.Key)
+			return fmt.Errorf("%w: invalid field %s: expected %s", ErrInvalid, field.Key, fieldExpectation(field))
 		}
 	}
 	for key := range fields {
 		if !defined[key] {
-			return fmt.Errorf("%w: unknown field %s", ErrInvalid, key)
+			return unknownFieldError(kind, key)
 		}
 	}
 	if size > 2*65536 {
-		return ErrInvalid
+		return fmt.Errorf("%w: fields are larger than 128 KB", ErrInvalid)
 	}
 	if kind.Key == "action" || kind.Key == "todo" {
 		trigger, command := fieldString(fields, "trigger"), fieldString(fields, "command")
-		if trigger != "" && strings.TrimSpace(trigger) == "" || command != "" && strings.TrimSpace(command) == "" ||
-			fieldBool(fields, "trigger_pending") && (trigger == "" || fieldBool(fields, "blocking")) {
-			return ErrInvalid
+		switch {
+		case trigger != "" && strings.TrimSpace(trigger) == "":
+			return fmt.Errorf("%w: fields.trigger must not be blank; omit it when there is no condition", ErrInvalid)
+		case command != "" && strings.TrimSpace(command) == "":
+			return fmt.Errorf("%w: fields.command must not be blank; omit it when there is no command", ErrInvalid)
+		case fieldBool(fields, "trigger_pending") && trigger == "":
+			return fmt.Errorf("%w: fields.trigger_pending is true but fields.trigger is empty; set fields.trigger to the condition being waited for", ErrInvalid)
+		case fieldBool(fields, "trigger_pending") && fieldBool(fields, "blocking"):
+			return fmt.Errorf("%w: fields.trigger_pending cannot be true on a blocking action, which is stuck now; set fields.blocking to false, or leave fields.trigger_pending out", ErrInvalid)
 		}
 	}
 	return nil

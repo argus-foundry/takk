@@ -238,7 +238,8 @@ test('a disabled plugin leaves bare /takk saying so and runs nothing', async ($,
 })
 
 const LINK = 'http://localhost:7337/decide#ticket=SECRETTICKET'
-const OPENED = 'Opened Decide in the Browser pane. Press ⇧⌘B if you do not see it.'
+// A successful open says nothing: the pane showing Decide is the confirmation.
+const OPENED = ''
 
 type Tab = { tabId: number | string; url: string; title: string }
 type Opts = {
@@ -261,7 +262,8 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
   const runs: string[][] = []
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   const toasts: string[] = []
-  const logs: string[] = []
+  const logs: string[] = [] // every ui.log line
+  const transcript: string[] = [] // the ones that would land in the chat
   const connects: string[] = []
   const tabs: Tab[] = [...(opts.existing ?? [])]
   const ID = pane === 'stringIds' ? 'tab-7a' : pane === 'tabUrlKey' ? 'qzxv' : 7
@@ -334,15 +336,16 @@ function desktopSession($: any, on: any, opts: Opts = {}) {
     if (e.argv.includes('--pane')) return { value: { ...RUN_OK, ...(opts.printed ?? { exitCode: 0, stdout: `${LINK}\n` }) } }
     return { value: RUN_OK }
   })
-  on('ui.log', (_: unknown, e: { text: string }) => {
+  on('ui.log', (_: unknown, e: { text: string; to?: string }) => {
     logs.push(e.text)
+    if (e.to !== 'debug') transcript.push(e.text)
     return { value: undefined }
   })
   on('ui.toast', (_: unknown, e: { text: string }) => {
     toasts.push(e.text)
     return { value: undefined }
   })
-  return { runs, calls, toasts, logs, connects, tabs, tools: () => calls.map(c => c.tool) }
+  return { runs, calls, toasts, logs, transcript, connects, tabs, tools: () => calls.map(c => c.tool) }
 }
 
 const PRINT = ['takk', 'open', '--print', '--pane']
@@ -359,14 +362,14 @@ test('in the desktop app /takk opens a Decide tab, waits until it loaded, and ne
   expect(text).not.toContain('SECRET')
 })
 
-test('the band view takk board action uses the pane in the desktop app and toasts no link', async ($, on) => {
+test('the band view takk board action uses the pane in the desktop app and toasts nothing', async ($, on) => {
   on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false }, version: 1 } }))
   const s = desktopSession($, on)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'view' })
   expect(s.tools()).toContain('preview_start')
   expect(s.toasts.join('\n')).not.toContain('SECRET')
-  expect(s.toasts.join('\n')).toContain('Browser pane')
+  expect(s.toasts).toEqual([])
   await ui.unmount()
 })
 
@@ -639,4 +642,41 @@ test('on Windows the hidden-pane hint names Ctrl+Shift+B', async ($, on) => {
   desktopSession($, on, { pane: 'loads', note: 'Browser pane: hidden.', platform: 'windows' })
   const { text } = await $.command.run({ command: 'takk', args: 'open' })
   expect(text).toBe('Decide is open in the Browser pane; press Ctrl+Shift+B to show it.')
+})
+
+// Nothing a pane open diagnoses may reach the chat transcript: detail goes to the debug log, and the
+// person sees at most one plain sentence, only when the pane is hidden or the open failed.
+test('a successful pane open says nothing: no command text, no toast, no transcript line, detail only in the debug log', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'loads', note: 'The Browser pane is currently displayed.' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe('')
+  expect(s.toasts).toEqual([])
+  expect(s.transcript).toEqual([])
+  expect(s.logs).toEqual(['takk: pane visibility: displayed; browser said: The Browser pane is currently displayed.'])
+})
+
+test('pressing view takk board on a displayed pane toasts nothing and logs nothing to the transcript', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false }, version: 1 } }))
+  const s = desktopSession($, on, { pane: 'loads', note: 'The Browser pane is currently displayed.' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'view' })
+  expect(s.tools()).toContain('get_page_text')
+  expect(s.toasts).toEqual([])
+  expect(s.transcript).toEqual([])
+  await ui.unmount()
+})
+
+test('a hidden pane gives exactly the one show-the-pane sentence and nothing in the transcript', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'loads', note: 'Browser pane: hidden.' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe('Decide is open in the Browser pane; press ⇧⌘B to show it.')
+  expect(s.transcript).toEqual([])
+})
+
+test('a failed open gives exactly the one fell-back sentence and keeps every diagnostic out of the transcript', async ($, on) => {
+  const s = desktopSession($, on, { pane: 'stuck' })
+  const { text } = await $.command.run({ command: 'takk', args: 'open' })
+  expect(text).toBe(FELL_BACK("the page didn't load in 10 seconds"))
+  expect(s.logs.length).toBeGreaterThan(0)
+  expect(s.transcript).toEqual([])
 })

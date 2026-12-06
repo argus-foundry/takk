@@ -1,17 +1,18 @@
 # Release guide
 
-Takk is released as the Go module `github.com/argus-foundry/takk`. A release is an annotated semantic version tag, such as `v0.9.0`, on a commit merged to `main`. There is no version file. The CLI and `embed.Version` read the version from the module build information, or from the linker flag shown below.
+Takk is released as the Go module `github.com/argus-foundry/takk`. A release is an annotated semantic version tag, such as `v1.2.0`, on a commit merged to `main`. There is no version file. The CLI and `embed.Version` read the version from the module build information, or from the linker flag shown below.
 
 Embedding hosts pin a tag in their `go.mod`. Checkout users run the scripts described in [checkout scripts and build targets](docs/scripts.md).
 
 ## Choose the version
 
-Takk is before 1.0, so:
+Takk follows semantic versioning from 1.0. The public surfaces are the REST API, the MCP tools, the CLI and the `embed` API:
 
-- **Minor (`v0.9.0`):** new features, and any change that an embedding host or REST client must act on, such as a new required option or a removed default.
-- **Patch (`v0.8.1`):** fixes and additive changes that need no action from consumers.
+- **Major (`v2.0.0`):** a breaking change to any of those surfaces, such as a removed or renamed endpoint, MCP tool, CLI command or `embed` option, or a changed meaning that a client, agent or embedding host must act on.
+- **Minor (`v1.1.0`):** new features and additive changes that need no action from consumers, such as a new endpoint, tool, option or board kind setting.
+- **Patch (`v1.0.1`):** fixes that change no public surface.
 
-The Claude Code plugin manifest in `plugin/.claude-plugin/plugin.json` has its own version. Module releases do not change it. Bump it in any release that changes `plugin/`, so installed plugins pick the change up on `claude plugin update`.
+The Claude Code plugin manifest in `plugin/.claude-plugin/plugin.json` has its own version, which read 1.0.0 at the 1.0 release. Module releases do not change it on their own. Bump it in any release that changes `plugin/`, so installed plugins pick the change up on `claude plugin update`.
 
 ## Release steps
 
@@ -98,6 +99,24 @@ Call `embed.New` with the host's data directory and board settings. Pass the ret
 On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.
 
 ## Release notes
+
+### v1.0.0
+
+**Takk 1.0.** From this release the REST API, MCP tools, CLI and `embed` API follow semantic versioning (see [Choose the version](#choose-the-version)). What is stable:
+
+- **Board kinds.** Decision, FYI, Action and Todo, with per-kind guidance, custom kinds and on/off switches in Settings, and brand-free tools (`board_post`, `board_list`, `board_update`, `board_resolve` and the rest).
+- **Decide.** The page where a human answers decisions with one click, reads FYIs and works actions and todos, on desktop and phone widths.
+- **The Claude Code plugin.** The board band, `/takk`, the skills, and the wake that returns a human's answer to an idle session. The desktop app can open Decide in its built-in browser pane.
+- **Codex support.** The board MCP server and setup for Codex ([docs/codex.md](docs/codex.md)).
+- **Argus embedding.** The `embed` package serves the board and Decide inside a host, with the Settings page and review tickets opt-in.
+- **The product site.** A one-page site under `docs/`, with the setup guides beside it.
+
+Fixes in this release:
+
+- **Plugin: no debug line in the chat when Decide opens.** Opening Decide in the desktop browser pane used to print `takk: pane visibility: displayed; browser said: ...` into the transcript every time. A successful open now says nothing at all. Only a hidden pane (press ⇧⌘B, or Ctrl+Shift+B on Windows) or a failed open shows one plain sentence. The detail that used to print is in the debug log (`claude --debug`).
+- **First board posts no longer fail.** A fresh desktop session asked for demo items made eight posts and two failed. The first was a blocking action that also carried a `trigger`: the server marked it as waiting for the trigger and then refused a waiting, blocking action with a bare `invalid board operation`. A trigger on a blocking action is now only a description, and the action needs the human's attention immediately; on a non-blocking action or a todo the trigger still means the item waits. The second was a decision whose text held an unescaped double quote (`"real product"`), so the client could not parse the call and it never reached the server; the server instructions, the `board_post` description and the board-usage skill now tell agents to keep string values free of double quotes. Every post or update rejection now names the field and what is expected (for example `fields.blocking is required for kind action: true or false`), never only `invalid board operation`.
+- **Plugin manifest 1.0.0**, so the plugin and the module both read 1.0. Run `claude plugin update` to pick up the quieter pane.
+- No action for embedding hosts or REST clients.
 
 ### v0.14.15
 
