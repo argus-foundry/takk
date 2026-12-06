@@ -194,7 +194,7 @@ h3 { font-size: 21px; font-weight: 680; letter-spacing: -.015em; }
 .code-block { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; }
 .code-block pre { flex: 1 1 auto; min-width: 0; }
 pre {
-  margin: 0; padding: 16px 18px; overflow-x: auto;
+  margin: 0; padding: 16px 18px; overflow-x: auto; white-space: pre-wrap;
   border: 1px solid var(--line); border-radius: 12px; background: var(--code-bg); color: var(--code-ink);
   font: 14.5px/1.6 var(--mono);
 }
@@ -241,6 +241,15 @@ pre {
   .steps, .doc-links { grid-template-columns: 1fr; }
   .actions .btn { flex: 1 1 100%; }
   .shot-pair { gap: 10px; }
+  .code-block { flex-direction: column; align-items: stretch; }
+  .code-block .copy { align-self: flex-end; }
+  pre { padding: 14px; font-size: 13px; }
 }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .install > *, .grid-2 > *, .feature > *, .steps > *, .pains > * { min-width: 0; }
+.nw { white-space: nowrap; }
+/* One command per line; a wrapped command indents its continuation. */
+.cmd { display: block; padding-left: 2ch; text-indent: -2ch; }
+/* Keep anchor targets clear of the sticky header. */
+section[id], #top { scroll-margin-top: 76px; }
+@media (max-width: 480px) { section[id], #top { scroll-margin-top: 104px; } }

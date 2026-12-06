@@ -45,10 +45,10 @@
       <div class="video-frame">
         <video controls playsinline preload="metadata" poster="site/video/takk-promo-poster.jpg" aria-describedby="video-note" width="1280" height="720">
           <source src="site/video/takk-promo.mp4" type="video/mp4">
-          <p>Your browser cannot play this video. <a href="site/video/takk-promo.mp4">Download the Takk promo (MP4, 13 MB)</a>.</p>
+          <p>Your browser cannot play this video. <a href="site/video/takk-promo.mp4">Download the Takk promo (MP4)</a>.</p>
         </video>
       </div>
-      <p class="video-note" id="video-note">About 100 seconds, with music. The captions are part of the picture. The last third shows the real Decide page.</p>
+      <p class="video-note" id="video-note">With music. The captions are part of the picture. The second half shows the real Decide page.</p>
     </div>
   </div>
 
@@ -202,7 +202,7 @@
         <div>
           <h3>In Claude Code</h3>
           <div class="code-block">
-            <pre><code>claude plugin install takk --marketplace argus-foundry/takk --scope user</code></pre>
+            <pre><code><span class="cmd"><span class="nw">claude plugin install takk</span> <span class="nw">--marketplace argus-foundry/takk</span> <span class="nw">--scope user</span></span></code></pre>
           </div>
           <p class="note">Then run the quickstart skill:</p>
           <div class="code-block">
@@ -212,9 +212,7 @@
         <div>
           <h3>From a checkout</h3>
           <div class="code-block">
-            <pre><code>git clone https://github.com/argus-foundry/takk
-cd takk
-./quickstart.sh</code></pre>
+            <pre><code><span class="cmd"><span class="nw">git clone</span> <span class="nw">https://github.com/argus-foundry/takk</span></span><span class="cmd">cd takk</span><span class="cmd">./quickstart.sh</span></code></pre>
           </div>
           <p class="note">Using Codex? Follow <a href="codex.html">Codex setup</a> after the service is running.</p>
         </div>

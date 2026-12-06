@@ -8,13 +8,13 @@
     button.type = 'button';
     button.className = 'copy';
     button.textContent = 'Copy';
-    button.setAttribute('aria-label', 'Copy command: ' + code.textContent.split('\n')[0]);
+    button.setAttribute('aria-label', 'Copy command: ' + code.innerText.split('\n')[0]);
     const status = document.createElement('span');
     status.className = 'visually-hidden';
     status.setAttribute('role', 'status');
     button.addEventListener('click', async () => {
       try {
-        await navigator.clipboard.writeText(code.textContent);
+        await navigator.clipboard.writeText(code.innerText.trim());
         button.textContent = 'Copied';
         status.textContent = 'Copied to the clipboard';
       } catch {
