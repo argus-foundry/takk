@@ -16,6 +16,39 @@ responses use the scoped Decide review link.
 Follow the [local trial quickstart](quickstart.md) to post a decision
 from a vanilla Claude Code session, answer in Decide and verify the wake.
 
+## Board reminder on unattended turns
+
+When a turn starts that you did not start (a background task or sub-agent
+reporting back, a scheduled wakeup, a plugin or another session sending a
+message), the mod may add one line of context for the agent: "Consider using
+the Takk board if it makes sense to do so.", followed by the reason. It never
+blocks the prompt or requires a post. It is added when:
+
+- the agent's last reply asked you something (an AskUserQuestion call, or text
+  ending with a question mark) and you have not said anything since, or
+- this is at least the 3rd turn in a row without a message from you and your
+  last one is more than 5 minutes old. This happens once until you speak again.
+
+It stays quiet if the agent posted or updated a board item since your last
+message. Change the two numbers in Settings (**Board reminder: turns** and
+**Board reminder: minutes away**) or in `config.toml`:
+
+```toml
+[hint]
+turns = 3
+away_minutes = 5
+```
+
+Each reminder is logged to the debug log and, when the file exists, to
+`server.log` in the data directory:
+
+```text
+2026-12-06T12:00:00.000Z Board hint: trigger=away session=<id> origin=task-notification turns=3 away_minutes=12
+```
+
+The rules are in `plugin/hooks/hint.ts`, which reads only the transcript, the
+time and the two numbers.
+
 ## Session identity and credentials
 
 One project is one agent principal (`agent-<project>`, session `default`) and

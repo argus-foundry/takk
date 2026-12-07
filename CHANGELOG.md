@@ -4,6 +4,10 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Claude Code agents now get a hint to consider the board when a turn starts without you, either because their last question got no reply or because you have been away for several turns. It is only a hint. Tune it with **Board reminder: turns** and **Board reminder: minutes away** in Settings.
+
 ## [1.2.2] - 2026-12-07
 
 ### Added

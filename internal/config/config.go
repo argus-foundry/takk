@@ -26,6 +26,7 @@ type Config struct {
 	TLSCertFile           string    `toml:"tls_cert_file"`
 	TLSKeyFile            string    `toml:"tls_key_file"`
 	Setup                 Setup     `toml:"setup"`
+	Hint                  Hint      `toml:"hint"`
 	KeepRunning           bool      `toml:"-" json:"-"`
 }
 
@@ -34,6 +35,12 @@ type Setup struct {
 	DomainOrigin string `toml:"domain_origin"`
 	Wake         bool   `toml:"wake"`
 	DesktopPane  bool   `toml:"desktop_pane"`
+}
+
+// Hint tunes when the Claude Code mod reminds an unattended agent of the board.
+type Hint struct {
+	Turns       int `toml:"turns"`
+	AwayMinutes int `toml:"away_minutes"`
 }
 
 type Ownership struct {

@@ -69,19 +69,63 @@ async function dataDir($: Engine): Promise<string | undefined> {
   return await readText($, `${legacy}/config.toml`) !== undefined ? legacy : current
 }
 
-async function preferences($: Engine): Promise<{ base: string; wake: boolean }> {
+async function configText($: Engine): Promise<string> {
   const directory = await dataDir($)
   const file = (await $.env.get('TAKK_CONFIG')) || (directory && `${directory}/config.toml`)
-  const config = file ? (await readText($, file)) || '' : ''
+  return file ? (await readText($, file)) || '' : ''
+}
+
+function tableOf(config: string, name: string): string {
+  return config.split(/^\s*\[(?!\[)/m).find(section => section.startsWith(`${name}]`)) || ''
+}
+
+async function preferences($: Engine): Promise<{ base: string; wake: boolean }> {
+  const config = await configText($)
   const port = (await $.env.get('TAKK_PORT')) || config.match(/^\s*port\s*=\s*(\d{1,5})\s*(?:#.*)?$/m)?.[1] || '7337'
   const local = `http://127.0.0.1:${/^\d{1,5}$/.test(port) ? port : '7337'}`
   // The Go service writes this section after the user answers. Read the
   // preferred destination from the local config before sending a credential.
-  const setup = config.split(/^\s*\[(?!\[)/m).find(section => /^setup\]/.test(section)) || ''
+  const setup = tableOf(config, 'setup')
   const domain = /^\s*address\s*=\s*"domain"[ \t]*(?:#.*)?$/m.test(setup)
     ? setup.match(/^\s*domain_origin\s*=\s*"(https:\/\/[a-z0-9-]+\.[a-z0-9-]+)"[ \t]*(?:#.*)?$/m)?.[1]
     : undefined
   return { base: domain || local, wake: !/^\s*wake\s*=\s*false\s*(?:#.*)?$/m.test(setup) }
+}
+
+/** The `hint.turns` and `hint.away_minutes` settings, with the defaults of internal/config. */
+export async function hintThresholds($: Engine): Promise<{ turns: number; awayMinutes: number }> {
+  const table = tableOf(await configText($), 'hint')
+  const read = (key: string, fallback: number) => Number(table.match(new RegExp(`^\\s*${key}\\s*=\\s*(\\d{1,6})\\s*(?:#.*)?$`, 'm'))?.[1] ?? fallback)
+  return { turns: read('turns', 3), awayMinutes: read('away_minutes', 5) }
+}
+
+/** The transcript is read from its end, in chunks under the 4 MiB limit of one read. */
+const CHUNK = 4 * 1024 * 1024 - 1024
+const CHUNKS = 4
+
+/** Reads back until `isEnough`, the start of the file or the fourth chunk. */
+export async function transcriptTail($: Engine, isEnough: (text: string) => boolean): Promise<string> {
+  const { transcriptPath } = await $.session.info()
+  if (!transcriptPath) return ''
+  let end = (await $.fs.stat(transcriptPath)).size
+  let text = ''
+  for (let i = 0; i < CHUNKS && end > 0; i++) {
+    const offset = Math.max(0, end - CHUNK)
+    text = (await $.fs.read(transcriptPath, { offset, length: end - offset })) + text
+    end = offset
+    if (isEnough(text)) break
+  }
+  return text
+}
+
+/**
+ * Adds a line to the service's server.log. It never creates the file: the
+ * service refuses a log that is not private, so only the service makes it.
+ */
+export async function appendServerLog($: Engine, line: string): Promise<void> {
+  const directory = await dataDir($)
+  if (!directory) return
+  await $.process.run(['sh', '-c', 'if [ -f "$2" ] && [ ! -L "$2" ]; then printf \'%s\\n\' "$1" >>"$2"; fi', 'sh', line, `${directory}/server.log`], { timeoutMs: 5_000 })
 }
 
 /** Mirrors resolveToken in cmd/takk/init.go. Never logged or stored. */

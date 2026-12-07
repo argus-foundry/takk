@@ -117,6 +117,15 @@ func boardText(value string) error {
 	return nil
 }
 
+func atLeast(minimum int) func(int) error {
+	return func(value int) error {
+		if value < minimum {
+			return fmt.Errorf("must be at least %d", minimum)
+		}
+		return nil
+	}
+}
+
 const (
 	connectionGroup = "Connection"
 	boardGroup      = "Board defaults"
@@ -155,6 +164,10 @@ var registry = []setting{
 		onboardingSetting{step: "wake", question: "Should an answer wake Claude?", recommended: "wake", reason: "Claude can continue when you answer, even if you leave the terminal idle.",
 			options:   []SettingOption{{"wake", "Wake Claude"}, {"wait", "Wait until I next chat with the agent"}},
 			summaries: []string{"", "The agent stays idle until you send it a message."}}),
+	field("hint.turns", boardGroup, "Board reminder: turns", "Remind an agent in Claude Code to consider the board once this many turns in a row start without a message from you. At least 1.", 3,
+		func(c *Config) *int { return &c.Hint.Turns }, atLeast(1)),
+	field("hint.away_minutes", boardGroup, "Board reminder: minutes away", "That reminder also waits until your last message is older than this many minutes.", 5,
+		func(c *Config) *int { return &c.Hint.AwayMinutes }, atLeast(0)),
 	withOnboarding(field("setup.desktop_pane", connectionGroup, "Open the board in the Claude desktop app's browser pane",
 		"Only affects the Claude desktop app. In that pane Claude can operate the board as you, including answering your decisions. Leave this off to open the board in your own browser, where Claude cannot.", false,
 		func(c *Config) *bool { return &c.Setup.DesktopPane }, nil),
