@@ -73,6 +73,9 @@ async function expectFinale({ page, stage, frame }, choice, timeout) {
   await eventually(async () => assert.equal(await stage.getAttribute("data-phase"), "end"), "end of the demo", timeout);
   assert.equal(await frame.locator("html").getAttribute("data-theme"), choice);
   assert.ok(await page.getByRole("button", { name: "Start over" }).isVisible());
+  // Nothing on the board is pointed at any more, so none of its tooltips show.
+  await page.waitForTimeout(600);
+  assert.equal(await boardTooltip(frame), "", "a board tooltip is showing at the end");
   assert.equal(await page.locator(".demo-stage canvas").count(), 0, "a leftover effects layer");
 }
 

@@ -67,6 +67,9 @@
       if (result.receipt) result.receipt.action_id = action.action_id;
       if (board === 1) Object.assign(accepted, { done: true, doneID: action.action_id });
       else Object.assign(accepted, { choice: action.choice, answerID: action.action_id });
+      // Both answered: the finale plays over the board, so its tooltips stay
+      // hidden from here on (demo.css). Start over reloads the frame.
+      if (accepted.done && accepted.choice) document.documentElement.setAttribute('data-demo-done', '');
       return result;
     });
     queueMicrotask(() => tell('sent', { ...accepted }));

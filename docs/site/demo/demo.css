@@ -34,4 +34,4 @@
 @media (forced-colors: active) { .demo-tip { border: 2px solid CanvasText; } }
 
 /* One tip at a time: Decide's own tooltip gives way over the tour's target. */
-[data-demo-over] #tip { visibility: hidden !important; }
+[data-demo-over] #tip, [data-demo-done] #tip { visibility: hidden !important; }
