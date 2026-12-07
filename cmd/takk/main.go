@@ -34,6 +34,11 @@ func main() {
 
 	switch args[0] {
 	case "serve", "token", "decide", "mcp", "init", "quickstart", "start", "status", "stop", "service", "uninstall", "demo", "claude-permissions", "open":
+		// Before run, so unit tests that call run never touch the real home.
+		if err := migrateDefaultDataDir(context.Background(), args[1:], os.Stderr); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		if err := run(args); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)

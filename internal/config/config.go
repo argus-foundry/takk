@@ -55,6 +55,31 @@ func DataDir(dir string) (string, error) {
 	if dir != "" {
 		return filepath.Abs(dir)
 	}
+	return DefaultDataDir()
+}
+
+// HomeDir is the product-owned folder in the user's home directory. It holds
+// the plugin-installed binary and the default data directory.
+func HomeDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, "."+brand.Name), nil
+}
+
+// DefaultDataDir is the data directory used without an override.
+func DefaultDataDir() (string, error) {
+	root, err := HomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, "data"), nil
+}
+
+// LegacyDataDir is the default data directory before v1.2.2, which a first
+// run moves to DefaultDataDir.
+func LegacyDataDir() (string, error) {
 	root, err := os.UserConfigDir()
 	if err != nil {
 		return "", err

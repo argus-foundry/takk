@@ -118,6 +118,24 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.2.2
+
+**Board data moves to `~/.takk/data`.** The default data directory is now `~/.takk/data` on every platform, next to the plugin's binary in `~/.takk/bin`. Previously it was `~/Library/Application Support/takk` on macOS and `~/.config/takk` on Linux. The first run of the new CLI without `--data-dir` or `TAKK_DATA_DIR` moves the old folder:
+
+- It stops the server for it, copies it, and verifies every file and the database (integrity check and row counts).
+- It keeps the old folder as `takk.moved-<date>-<time>` and prints where.
+- It points an installed LaunchAgent at the new folder with its other settings, and restarts what it stopped.
+- If verification fails, it keeps using the old folder for that run and says why. An interrupted move finishes on the next run.
+
+The plugin finds the recorded CLI in either place. See [the move from the old data directory](docs/scripts.md#move-from-the-old-data-directory). Plugin 1.2.2.
+
+- **Plugin users:** run `claude plugin update takk@takk`, restart Claude Code and run `/takk:quickstart`. Delete the printed backup folder once the board works.
+- **Checkout users:** rerun `./quickstart.sh`. A LaunchAgent is updated automatically.
+- **Anyone who set `TAKK_DATA_DIR` or `--data-dir`:** no change, and nothing moves.
+- **Embedding hosts:** no change. `embed.New` uses the `DataDir` the host passes. Argus passes `~/.argus/takk`.
+
+Also in this release: Cmd+Enter and Ctrl+Enter submit answers on Decide even right after picking an option (#75), and the changelog is on the product site (#73).
+
 ### v1.2.1
 
 **Fix: Decide no longer scrolls the whole page in wide layouts.** On an iPhone Duo in landscape the header scrolled away, the sidebar moved up and the action bar ended up three-quarters down the screen. The page is now one screen tall at every width: the header and action bar stay put, and the cards, sidebar and annotation panel scroll on their own. Card text no longer shows through the tab bar while it is stuck over scrolled content. No API, MCP, CLI or `embed` change.

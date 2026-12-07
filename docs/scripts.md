@@ -19,7 +19,7 @@ Each script finds the checkout from its own path, so you can run it from any dir
 ## What the scripts touch on disk
 
 - **Checkout `bin/`:** `bin/takk` is the CLI binary. `bin/.quickstart-cli` is a symbolic link to `takk` that marks a checkout installed by quickstart. `bin/.quickstart-plugin` records the Claude Code configuration directory when quickstart installed the plugin.
-- **Data directory:** By default this is `takk` in the user configuration directory, which is `~/Library/Application Support/takk` on macOS and `~/.config/takk` on Linux. `--data-dir DIR` or `TAKK_DATA_DIR` moves it. When a LaunchAgent is installed and neither is set, the commands use the LaunchAgent's data directory.
+- **Data directory:** By default this is `~/.takk/data` on every platform. `--data-dir DIR` or `TAKK_DATA_DIR` moves it. When a LaunchAgent is installed and neither is set, the commands use the LaunchAgent's data directory. See [the move from the old location](#move-from-the-old-data-directory).
 - **Data directory contents:** `board.sqlite` and its `-wal` and `-shm` files hold the boards. `config.toml` holds settings. `tokens/` holds project agent credentials and `local/` holds the local reviewer credential. `cli-path` records the CLI that quickstart last ran. `server.pid` identifies the running server and `server.log` collects its output. `serve.lock` and `quickstart.lock` keep two servers or lifecycle commands from running at once. Custom themes live in `themes/`.
 - **LaunchAgent (macOS only):** `~/Library/LaunchAgents/io.argus-foundry.takk.plist`, with the label `io.argus-foundry.takk`. It runs the checkout's `bin/takk serve` at login with the chosen data directory.
 - **Claude Code (optional):** the plugin installed at user scope, and a `mcp__plugin_takk_takk__*` allow rule in your Claude Code user settings if you accepted the board tool permission. Quickstart writes a receipt file in the Claude Code configuration directory so uninstall removes only a rule it added.
@@ -182,3 +182,15 @@ Set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in the environment
 The Chromium tests in `make e2e` are skipped unless `TAKK_E2E_BROWSER=1`. They need Node with the `playwright` package on `NODE_PATH` and a Chromium build Playwright can launch. Set `TAKK_E2E_CHROMIUM` to a browser executable to override Playwright's choice, and `TAKK_E2E_SCREENSHOTS` to a directory to save screenshots.
 
 Before committing, run `openspec validate --all --strict` and `make build test vet`.
+
+## Move from the old data directory
+
+Before v1.2.2 the default data directory was `takk` in the user configuration directory: `~/Library/Application Support/takk` on macOS and `~/.config/takk` on Linux. The first time a v1.2.2 or later CLI runs without `--data-dir` or `TAKK_DATA_DIR`, it moves that folder to `~/.takk/data`:
+
+1. It stops the server for the old folder, whether launchd or a detached process runs it.
+2. It copies the folder and checks that every file matches and that the database passes SQLite's integrity check with the same row count in every table.
+3. It renames the old folder to `takk.moved-<date>-<time>` next to where it was, and puts the copy in place.
+4. It points an installed LaunchAgent at the new folder, keeping its port and other settings, and restarts whatever it stopped.
+
+It prints the backup's path. Delete the backup once the board works. If the copy cannot be verified, the CLI leaves the old folder in place, uses it for that run and says why. If the move is interrupted, the next run finishes it. A CLI older than v1.2.2 still uses the old location, so update every copy you run.
+

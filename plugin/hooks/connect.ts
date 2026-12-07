@@ -49,15 +49,24 @@ async function readText($: Engine, path: string): Promise<string | undefined> {
   }
 }
 
+/**
+ * Mirrors config.DataDir: `~/.takk/data`, or the pre-1.2.2 folder in the
+ * user configuration directory until the CLI's first run moves it.
+ */
 async function dataDir($: Engine): Promise<string | undefined> {
   const dir = await $.env.get('TAKK_DATA_DIR')
   if (dir) return dir
   const home = await $.env.get('HOME')
+  if (!home) return undefined
+  const current = `${home}/.takk/data`
   const { platform } = await $.session.info()
   const root = platform === 'macos'
-    ? home && `${home}/Library/Application Support`
-    : (await $.env.get('XDG_CONFIG_HOME')) || (home && `${home}/.config`)
-  return root ? `${root}/takk` : undefined
+    ? `${home}/Library/Application Support`
+    : (await $.env.get('XDG_CONFIG_HOME')) || `${home}/.config`
+  const legacy = `${root}/takk`
+  // The mod can only read files: config.toml marks a folder in use.
+  if (await readText($, `${current}/config.toml`) !== undefined) return current
+  return await readText($, `${legacy}/config.toml`) !== undefined ? legacy : current
 }
 
 async function preferences($: Engine): Promise<{ base: string; wake: boolean }> {

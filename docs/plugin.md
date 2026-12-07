@@ -93,8 +93,10 @@ Only quickstart downloads. Other launches (the MCP server, `/takk`) use the CLI
 path quickstart recorded, then `~/.takk/bin/takk`, then `takk` on PATH, then a
 checkout's `bin/takk`. The mod's autostart uses the recorded path too.
 
-To remove the plugin's CLI, run `rm -rf ~/.takk` after stopping the server.
-Board data is elsewhere and stays.
+To remove the plugin's CLI and keep the board data, stop the server and run
+`rm -rf ~/.takk/bin ~/.takk/go`. Board data lives in `~/.takk/data` from
+v1.2.2 on (see [the move from the old data directory](scripts.md#move-from-the-old-data-directory)),
+so `rm -rf ~/.takk` deletes it too.
 
 ## Rename checklist
 

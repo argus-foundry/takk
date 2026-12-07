@@ -82,7 +82,7 @@ Claude Code plugin installed by this checkout's quickstart. It keeps board
 data and configuration by default. Confirm the terminal prompt or pass
 `--delete-data` to remove the local database, credentials and configuration.
 
-The data directory holds `server.log`, the `server.pid` runtime record,
+The data directory, `~/.takk/data` by default, holds `server.log`, the `server.pid` runtime record,
 private credentials and `board.sqlite`. Use `--data-dir /path/to/data`
 consistently when working with a separate detached installation. For
 `takk decide BOARD_ID` or the MCP proxy, set `TAKK_DATA_DIR` to that same

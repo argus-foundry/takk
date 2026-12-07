@@ -680,3 +680,31 @@ test('a failed open gives exactly the one fell-back sentence and keeps every dia
   expect(s.logs.length).toBeGreaterThan(0)
   expect(s.transcript).toEqual([])
 })
+
+test('/takk open finds the recorded CLI in ~/.takk/data, or the pre-1.2.2 folder until the CLI moves it', async ($, on) => {
+  const legacy = '/home/u/Library/Application Support/takk'
+  const files: Record<string, string> = {
+    [`${legacy}/config.toml`]: 'port = 7337\n',
+    [`${legacy}/cli-path`]: '/old/takk\n',
+  }
+  const runs: string[] = []
+  on('env.get', (_: unknown, e: { name: string }) => ({ value: e.name === 'HOME' ? '/home/u' : undefined }))
+  on('session.info', () => ({ value: { platform: 'macos' } }))
+  on('session.surfaces', () => ({ value: ['terminal'] }))
+  on('fs.read', (_: unknown, e: { path: string }) => {
+    if (e.path in files) return { value: files[e.path] }
+    throw new Error('ENOENT')
+  })
+  on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
+    runs.push(e.argv[0])
+    return { value: RUN_OK }
+  })
+  await $.command.run({ command: 'takk', args: 'open' })
+  files['/home/u/.takk/data/config.toml'] = 'port = 7337\n'
+  files['/home/u/.takk/data/cli-path'] = '/home/u/.takk/bin/takk\n'
+  await $.command.run({ command: 'takk', args: 'open' })
+  delete files[`${legacy}/config.toml`]
+  delete files['/home/u/.takk/data/config.toml']
+  await $.command.run({ command: 'takk', args: 'open' })
+  expect(runs).toEqual(['/old/takk', '/home/u/.takk/bin/takk', '/home/u/.takk/bin/takk'])
+})
