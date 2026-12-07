@@ -27,6 +27,7 @@ type Config struct {
 	TLSKeyFile            string    `toml:"tls_key_file"`
 	Setup                 Setup     `toml:"setup"`
 	Hint                  Hint      `toml:"hint"`
+	UpdateCheck           bool      `toml:"update_check" json:"-"`
 	KeepRunning           bool      `toml:"-" json:"-"`
 }
 

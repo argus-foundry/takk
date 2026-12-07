@@ -14,6 +14,7 @@ import (
 	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/brand"
 	"github.com/argus-foundry/takk/internal/config"
+	"github.com/argus-foundry/takk/internal/release"
 	"golang.org/x/sys/unix"
 )
 
@@ -25,10 +26,15 @@ type setupEnvironment struct {
 	installService func(config.Config) error
 	serviceState   func(config.Config) (installed, available bool, err error)
 	changeService  func(config.Config, bool) (<-chan error, error)
+	// releases is where the server looks for a newer release. Nil, as in
+	// tests, means it never asks.
+	releases *release.Source
 }
 
 func localSetupEnvironment() setupEnvironment {
-	env := setupEnvironment{home: os.UserHomeDir, resolverDir: "/etc/resolver", client: localClient}
+	releases := release.GitHub()
+	releases.Client.Timeout = 15 * time.Second
+	env := setupEnvironment{home: os.UserHomeDir, resolverDir: "/etc/resolver", client: localClient, releases: &releases}
 	agent, err := localAgent()
 	if err == nil && agent != nil {
 		env.serviceState = func(cfg config.Config) (bool, bool, error) {

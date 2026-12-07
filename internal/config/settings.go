@@ -185,6 +185,8 @@ var registry = []setting{
 		func(c *Config) *int { return &c.Port }, nil)),
 	field("event_retention", systemGroup, "Event retention", "How many board events to keep for replay. Enter 0 to use the default.", 10000,
 		func(c *Config) *int { return &c.EventRetention }, nil),
+	field("update_check", systemGroup, "Check for new releases", "Ask GitHub once a day whether a newer release exists, and show a notice. The request carries nothing about you or your boards.", true,
+		func(c *Config) *bool { return &c.UpdateCheck }, nil),
 	restart(field("tls_cert_file", systemGroup, "TLS certificate file", "Server path to the PEM certificate. Set this together with the key file.", "",
 		func(c *Config) *string { return &c.TLSCertFile }, nil)),
 	restart(field("tls_key_file", systemGroup, "TLS key file", "Server path to the PEM private key. Set this together with the certificate file.", "",

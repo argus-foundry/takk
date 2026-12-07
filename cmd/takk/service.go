@@ -16,6 +16,7 @@ import (
 
 	"github.com/argus-foundry/takk/internal/brand"
 	"github.com/argus-foundry/takk/internal/config"
+	"github.com/argus-foundry/takk/internal/release"
 	"github.com/argus-foundry/takk/internal/service"
 	"github.com/mattn/go-isatty"
 	"golang.org/x/sys/unix"
@@ -562,7 +563,8 @@ func removeLocalData(dir string) error {
 	defer root.Close()
 	for _, name := range []string{"board.sqlite", "board.sqlite-wal", "board.sqlite-shm", "board.sqlite-journal", "config.toml",
 		"tokens", localCredentialDir, cliPathFile, serverPIDFile, service.LogFile,
-		"quickstart.lock", "serve.lock"} {
+		"quickstart.lock", "serve.lock",
+		release.CacheFile, release.ErrorFile, release.PendingFile, release.LogFile} {
 		if err := root.RemoveAll(name); err != nil {
 			return err
 		}

@@ -47,6 +47,7 @@ func configDigest(cfg config.Config) string {
 	cfg.Kinds = nil
 	cfg.Theme = "" // saved live from Settings, so a new theme is not an earlier-settings mismatch
 	cfg.Setup = config.Setup{}
+	cfg.UpdateCheck = false // read live; also absent from the digest of older releases
 	cfg.EventRetention = config.Defaults("").EventRetention
 	raw, _ := json.Marshal(cfg)
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
@@ -226,30 +227,36 @@ func ensureServer(ctx context.Context, cfg config.Config) (serverRecord, bool, e
 		return serverRecord{}, false, err
 	}
 	var exited <-chan error
-	logPath := filepath.Join(cfg.DataDir, serverLogFile)
 	if !running {
 		binary, err := os.Executable()
 		if err != nil {
 			return serverRecord{}, false, err
 		}
-		log, err := openPrivate(logPath, unix.O_WRONLY|unix.O_CREAT|unix.O_APPEND)
-		if err != nil {
+		if _, exited, err = spawnServer(binary, cfg.DataDir); err != nil {
 			return serverRecord{}, false, err
 		}
-		defer log.Close()
-		cmd := exec.Command(binary, "serve")
-		cmd.Env = append(os.Environ(), brand.EnvPrefix()+"DATA_DIR="+cfg.DataDir, brand.EnvPrefix()+"LAUNCHD=")
-		cmd.Stdout, cmd.Stderr = log, log
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-		if err := cmd.Start(); err != nil {
-			return serverRecord{}, false, err
-		}
-		wait := make(chan error, 1)
-		go func() { wait <- cmd.Wait() }()
-		exited = wait
 	}
 	record, err := waitForServer(ctx, cfg.DataDir, &cfg, exited, false)
 	return record, err == nil && !running, err
+}
+
+// spawnServer starts a detached server and reports its exit.
+func spawnServer(binary, dir string) (*exec.Cmd, <-chan error, error) {
+	log, err := openPrivate(filepath.Join(dir, serverLogFile), unix.O_WRONLY|unix.O_CREAT|unix.O_APPEND)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer log.Close()
+	cmd := exec.Command(binary, "serve")
+	cmd.Env = append(os.Environ(), brand.EnvPrefix()+"DATA_DIR="+dir, brand.EnvPrefix()+"LAUNCHD=")
+	cmd.Stdout, cmd.Stderr = log, log
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return nil, nil, err
+	}
+	wait := make(chan error, 1)
+	go func() { wait <- cmd.Wait() }()
+	return cmd, wait, nil
 }
 
 func waitForServer(ctx context.Context, dir string, cfg *config.Config, exited <-chan error, launchd bool) (serverRecord, error) {

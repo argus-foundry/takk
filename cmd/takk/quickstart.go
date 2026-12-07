@@ -242,6 +242,10 @@ func prepareQuickstart(ctx context.Context, dir, project string, out io.Writer, 
 	} else {
 		fmt.Fprintf(out, "Project %q and local reviewer are ready.\n", project)
 	}
+	// An upgrade leaves the old server running; replace it before reusing it.
+	if err := restartOlderServer(ctx, cfg.DataDir, out); err != nil {
+		return setup, err
+	}
 	record, started, err := ensureServer(ctx, cfg)
 	if err != nil {
 		return setup, err
