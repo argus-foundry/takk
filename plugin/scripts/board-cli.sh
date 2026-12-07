@@ -323,11 +323,11 @@ fi
 # does not start a failed one again, so install the CLI now and serve from it.
 # Standard input holds the client's first request, so nothing here may read it.
 if [ "$command" = mcp ] && ! disabled; then
-    retry='run /mcp in Claude Code and reconnect this server'
+    retry='run /reload-plugins in Claude Code'
     provision </dev/null
     cleanup
     exec "$managed" mcp "$@"
 fi
 
-printf '%s\n' 'The board CLI is missing. Run the quickstart skill, then reload the plugin.' >&2
+printf '%s\n' 'The board CLI is missing. Run the quickstart skill, then run /reload-plugins in Claude Code.' >&2
 exit 1

@@ -30,6 +30,5 @@ Finally, check that this session has the board MCP tools (`board_post`,
 `board_list` and the rest, from this plugin's server; search for them if tools
 load on demand). If it does not, and the server's instructions do not say the
 plugin is disabled here, end your reply by telling the user to run
-`/mcp`, pick this plugin's board server and choose **Reconnect**, or to restart
-Claude Code. Do not run the CLI's `mcp` command yourself or reach the board
-another way.
+`/reload-plugins`. Do not run the CLI's `mcp` command yourself or reach the
+board another way.

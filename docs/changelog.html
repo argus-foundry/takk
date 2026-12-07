@@ -37,6 +37,15 @@
 <h1>Changelog</h1>
 <p>What changed in each Takk release, newest first. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and Takk uses <a href="https://semver.org/">semantic versioning</a> from 1.0. Upgrade steps for hosts and checkout users are in the <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md">release guide</a>.</p>
 <h2 id="unreleased">Unreleased</h2>
+<h2 id="v1.4.2"><a href="https://github.com/argus-foundry/takk/compare/v1.4.1...v1.4.2">1.4.2</a> <time datetime="2026-12-07">2026-12-07</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>Takk now says to run <code>/reload-plugins</code> in Claude Code, instead of restarting it or reconnecting from <code>/mcp</code>, after a plugin update and when the board tools are missing. <a href="https://github.com/argus-foundry/takk/pull/81">#81</a></li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li><code>takk update</code> now ends by naming the release it replaced, the one it installed and whether it restarted the server. It says &#34;is up to date&#34; only when nothing changed. <a href="https://github.com/argus-foundry/takk/pull/81">#81</a></li>
+</ul>
 <h2 id="v1.4.1"><a href="https://github.com/argus-foundry/takk/compare/v1.4.0...v1.4.1">1.4.1</a> <time datetime="2026-12-07">2026-12-07</time></h2>
 <h3>Fixed</h3>
 <ul>

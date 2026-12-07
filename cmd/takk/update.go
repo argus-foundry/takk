@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -497,12 +498,17 @@ func (u updater) run(ctx context.Context, args []string, out, errOut io.Writer) 
 	case err != nil:
 		return fmt.Errorf("could not check for a new release: %w", err)
 	case !release.Newer(latest, u.current):
-		fmt.Fprintf(out, "%s %s is up to date.\n", brand.Name, u.current)
+		var done bytes.Buffer
 		if _, statErr := os.Stat(dir); !*checkOnly && statErr == nil {
 			// A server started before the binary was replaced is still old.
-			if err := applyUpdate(ctx, u.binary, u.binary, dir, out); err != nil {
+			if err := applyUpdate(ctx, u.binary, u.binary, dir, &done); err != nil {
 				return err
 			}
+		}
+		if done.Len() == 0 {
+			fmt.Fprintf(out, "%s %s is up to date.\n", brand.Name, u.current)
+		} else {
+			fmt.Fprintf(out, "%s %s was already installed. %s", brand.Name, u.current, done.String())
 		}
 	case *checkOnly:
 		fmt.Fprintf(out, "%s %s is available. You have %s. Run %s update to install it.\n", brand.Name, latest, u.current, shellQuote(u.binary))
@@ -517,13 +523,21 @@ func (u updater) run(ctx context.Context, args []string, out, errOut io.Writer) 
 		if got, err := binaryVersion(ctx, staged); err != nil || got != latest {
 			return fmt.Errorf("the downloaded binary does not report %s, so %s is unchanged", latest, u.current)
 		}
-		if err := u.apply(ctx, staged, u.binary, dir, out, errOut); err != nil {
+		// The line below says what happened, so drop the progress lines.
+		if err := u.apply(ctx, staged, u.binary, dir, io.Discard, errOut); err != nil {
 			return fmt.Errorf("the update to %s failed: %w", latest, err)
 		}
+		var restarted string
+		if record, active, err := managedServer(ctx, dir); err == nil && active {
+			if version, err := record.version(ctx); err == nil && version == latest {
+				restarted = " and restarted the server"
+			}
+		}
+		fmt.Fprintf(out, "Updated %s %s → %s%s.\n", brand.Name, u.current, latest, restarted)
 	}
 	if latest != "" {
 		if plugin := u.pluginVersion(ctx); release.Newer(latest, plugin) {
-			fmt.Fprintf(out, "The Claude Code plugin is %s. Update it too:\n  claude plugin update %s@%s\nThen restart Claude Code.\n", plugin, brand.Name, brand.Name)
+			fmt.Fprintf(out, "The Claude Code plugin is %s. Update it too:\n  claude plugin update %s@%s\nThen run /reload-plugins in Claude Code.\n", plugin, brand.Name, brand.Name)
 		}
 	}
 	return nil
