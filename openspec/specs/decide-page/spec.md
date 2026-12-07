@@ -402,6 +402,20 @@ At widths through 720 CSS pixels, which includes the 481 to 600 pixel Claude des
 - **WHEN** the window is wider than 720 pixels
 - **THEN** the totals, return link, Settings and Keyboard shortcuts show in the header on one line and no Menu button shows
 
+### Requirement: Submit shortcut
+
+Command+Enter and Control+Enter SHALL submit the queued responses from anywhere on the Decide page, including while a card, a folded receipt, selectable text, an annotation or a text field has focus, and adding Shift SHALL use Submit & close. The focused control SHALL NOT also act on that key press, and plain Enter SHALL keep the behaviour of the focused control. The annotation comment editor SHALL keep the shortcut for saving its comment, and an open dialog SHALL keep it from submitting.
+
+#### Scenario: Submit right after picking an option
+
+- **WHEN** the human picks an option, focus is on a folded receipt and they press Command+Enter or Control+Enter
+- **THEN** the queued answer is submitted and the receipt does not reopen
+
+#### Scenario: Plain Enter on a receipt
+
+- **WHEN** a folded receipt has focus and the human presses Enter without a modifier
+- **THEN** the receipt reopens and nothing is submitted
+
 ### Requirement: One screen with scrolling columns
 
 At every width and orientation Decide SHALL be exactly as tall as the viewport and the document SHALL NOT scroll. The header SHALL stay at the top edge and the queue controls bar at the bottom edge. In the wide layout the cards, the board sidebar and the annotation panel SHALL each scroll on their own; in the narrow layout the content between header and bar SHALL scroll as one. Scrolling to the end SHALL leave the last card ending at or above the bar's top edge. Safe-area insets SHALL be applied as padding inside the header and the bar, not on the page root. Scroll keys pressed with nothing focused SHALL scroll the cards.
