@@ -32,6 +32,10 @@ Boards that an embedding host created with an external key have no **Remove boar
 
 A dot next to a board means you have a response queued on one of its open items, or an open item needs another look. Decide keeps unsent responses in this browser. When a fresh install reuses board and item IDs, a saved response that belonged to an item from the earlier install is discarded instead of being attached to the new item.
 
+## Inside a host's frame
+
+A host that serves Decide on its own origin can show it in a frame. Only same-origin pages can: other sites, and Settings, are refused. In a frame there is no **Submit & close**, and ⇧⌘↵ submits like **Submit**. The host's return link opens in the whole window, and Settings opens in a new tab.
+
 ## Opening Decide in the Claude desktop app
 
 By default `/takk` and **view takk board** open Decide in your own browser. In the Claude desktop app you can turn on **Open the board in the Claude desktop app's browser pane** in Settings (see [Settings](settings.md#claude-desktop-browser-pane)). It is off by default because Claude can operate the board as you in that pane, including answering your decisions.

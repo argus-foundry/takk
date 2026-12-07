@@ -114,6 +114,11 @@ func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, task
 			data = bytes.ReplaceAll(data, []byte("{{settingsLink}}"), nil)
 			decideWithSettings = bytes.ReplaceAll(decideWithSettings, []byte("{{settingsLink}}"), []byte(settingsLink))
 		}
+		// Hosts that proxy Decide on their own origin frame it. Nothing else is framed.
+		ancestors := "'none'"
+		if asset.path == decidePath {
+			ancestors = "'self'"
+		}
 		mux.HandleFunc("GET "+asset.path, func(w http.ResponseWriter, r *http.Request) {
 			content := data
 			if asset.path == decidePath {
@@ -132,7 +137,7 @@ func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, task
 				content = bytes.Replace(content, []byte("{{customTheme}}"), []byte(attr), 1)
 			}
 			noStore(w)
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors "+ancestors+"; form-action 'none'")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("Content-Type", asset.contentType)
 			w.Header().Set("Content-Length", strconv.Itoa(len(content)))

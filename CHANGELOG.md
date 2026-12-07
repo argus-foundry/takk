@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-07
+
+### Changed
+
+- A host that serves Decide on its own origin, such as Argus, can now show it in a frame. Other sites still cannot, and Settings cannot be framed at all. In a frame there is no **Submit & close** (its shortcut submits), the host's return link opens in the whole window and Settings opens in a new tab.
+
 ## [1.4.3] - 2026-12-07
 
 ### Fixed
@@ -387,7 +393,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.3...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.4...HEAD
+[1.4.4]: https://github.com/argus-foundry/takk/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/argus-foundry/takk/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/argus-foundry/takk/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/argus-foundry/takk/compare/v1.4.0...v1.4.1

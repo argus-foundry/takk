@@ -118,6 +118,17 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.4.4
+
+**Decide can be framed by its own origin.** A host that proxies `/decide` on its origin can show the board inside its web app.
+
+- `/decide` now sends `frame-ancestors 'self'`. Every other page, including Settings, still sends `'none'`.
+- In a frame, **Submit & close** is not offered and its shortcut submits. The return link opens in the top window and Settings in a new tab.
+- No REST, MCP tool, CLI command or `embed` API change. Plugin 1.4.4.
+- **Plugin users:** run `claude plugin update takk@takk`, then `/reload-plugins` in Claude Code.
+- **Checkout users:** `git pull`, `./quickstart.sh`, `./stop.sh`, `./start.sh`.
+- **Embedding hosts:** no action to keep current behavior. To frame Decide, serve it on the framing page's origin and do not add an `X-Frame-Options: DENY` or stricter `frame-ancestors` header in the proxy.
+
 ### v1.4.3
 
 **Show empty boards stays put.** The switch at the bottom of the board sidebar no longer floats over a long board list.
