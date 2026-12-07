@@ -26,6 +26,10 @@ command = "takk"
 args = ["mcp"]
 ```
 
+If the Claude Code plugin installed the CLI, it is at `~/.takk/bin/takk`,
+which is not on PATH. Use its absolute path, such as
+`/Users/you/.takk/bin/takk`, for `command` and in the commands above.
+
 Start Codex from the project directory, where `takk init` ran. Codex then
 lists the `board_*` tools.
 

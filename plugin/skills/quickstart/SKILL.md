@@ -9,7 +9,12 @@ allowed-tools:
   - Bash("${CLAUDE_PLUGIN_ROOT}/scripts/board-cli.sh" claude-permissions decline)
 ---
 
-Run setup from the current project and report the result printed below. On
+Run setup from the current project and report the result printed below.
+Outside the board's own checkout, setup first installs the board CLI that
+matches this plugin's version into a product folder in the user's home
+directory, downloading a checksum-verified release binary, so Go is not
+needed. It never writes to the user's Go folder. If setup says the CLI could
+not be installed, report that message as printed. On
 macOS, the **Keep the board running after login?** preference installs a
 per-user login service. The checkout also provides `./quickstart.sh`,
 `./start.sh`, `./stop.sh` and `./uninstall.sh`.

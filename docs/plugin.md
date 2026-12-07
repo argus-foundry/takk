@@ -71,8 +71,30 @@ Any other value, or leaving it unset, keeps the plugin on. The band reads
 
 The hooks and band come from the plugin, and the MCP behavior comes from the
 `takk` binary, so update both: run `claude plugin update takk@takk` and restart
-Claude Code, then rebuild or reinstall the CLI (for a checkout, rerun
-`./quickstart.sh`).
+Claude Code, then rerun the quickstart skill, which replaces
+`~/.takk/bin/takk` with the binary for the new plugin version (for a checkout,
+rerun `./quickstart.sh`). Quickstart reuses a running server, so run
+`~/.takk/bin/takk stop` and quickstart again to restart it on the new binary.
+
+## Where the plugin installs the CLI
+
+The plugin's version is the takk release it installs. Quickstart downloads
+`takk-<os>-<arch>` and `checksums.txt` from that GitHub release, checks the
+SHA-256 digest and that the binary reports the expected version, then renames
+it over `~/.takk/bin/takk`. A binary that already reports the right version is
+reused. If the platform has no ready-built binary or the download fails, it
+runs `go install github.com/argus-foundry/takk/cmd/takk@vX.Y.Z` with `GOPATH`,
+`GOMODCACHE` and `GOCACHE` under `~/.takk/go` and moves the result into
+place the same way. If Go is missing too, quickstart stops with a message
+naming the release and platform. If an upgrade cannot be fetched, quickstart
+warns and keeps using the installed binary.
+
+Only quickstart downloads. Other launches (the MCP server, `/takk`) use the CLI
+path quickstart recorded, then `~/.takk/bin/takk`, then `takk` on PATH, then a
+checkout's `bin/takk`. The mod's autostart uses the recorded path too.
+
+To remove the plugin's CLI, run `rm -rf ~/.takk` after stopping the server.
+Board data is elsewhere and stays.
 
 ## Rename checklist
 
@@ -85,11 +107,11 @@ data path, registration state keys, and mod commands.
 - `.claude-plugin/marketplace.json`: marketplace and plugin names.
 - `internal/brand/brand.go`: the literal `takk.board` hostname. Check the IANA root zone again if changing the suffix.
 - `plugin/.mcp.json`: the server key.
-- `plugin/scripts/board-cli.sh`: the Go module path used to find or install the binary.
+- `plugin/scripts/board-cli.sh`: the Go module path used to find, download or install the binary. The install folder, release URL and asset names derive from it.
 - `plugin/hooks/connect.ts`: the `TAKK_*` variable names (including
   `TAKK_PLUGIN_DISABLED`), the `PRODUCT` label, and the data directory name in
   the token search path.
-- `plugin/hooks/register.tsx`: the autostart variable and CLI command.
+- `plugin/hooks/register.tsx`: the autostart variable.
 - `plugin/types/index.d.ts` and the `plugin: 'takk'` atoms in
   `plugin/hooks/register.tsx`: the state key.
 - The product-specific commands and variables in `docs/quickstart.md` and `docs/codex.md`.

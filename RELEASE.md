@@ -2,6 +2,8 @@
 
 Takk is released as the Go module `github.com/argus-foundry/takk`. A release is an annotated semantic version tag, such as `v1.2.0`, on a commit merged to `main`. There is no version file. The CLI and `embed.Version` read the version from the module build information, or from the linker flag shown below.
 
+Pushing the tag runs the [release workflow](.github/workflows/release.yml), which attaches ready-built binaries and a `checksums.txt` to the tag's GitHub release. The Claude Code plugin downloads the binary from the release matching its own version.
+
 Embedding hosts pin a tag in their `go.mod`. Checkout users run the scripts described in [checkout scripts and build targets](docs/scripts.md).
 
 ## Choose the version
@@ -12,14 +14,14 @@ Takk follows semantic versioning from 1.0. The public surfaces are the REST API,
 - **Minor (`v1.1.0`):** new features and additive changes that need no action from consumers, such as a new endpoint, tool, option or board kind setting.
 - **Patch (`v1.0.1`):** fixes that change no public surface.
 
-The Claude Code plugin manifest in `plugin/.claude-plugin/plugin.json` has its own version, which read 1.0.0 at the 1.0 release. Module releases do not change it on their own. Bump it in any release that changes `plugin/`, so installed plugins pick the change up on `claude plugin update`.
+The Claude Code plugin manifest in `plugin/.claude-plugin/plugin.json` carries the release version without the `v`, such as `1.2.0` for `v1.2.0`, from v1.2.0 on. Set it in every release, even one that does not change `plugin/`: the plugin installs the binary from the release matching its version, and installed plugins pick the change up on `claude plugin update`. A test fails when the manifest differs from the newest release-notes heading, and the release workflow refuses a tag that differs from the manifest.
 
 ## Release steps
 
 Replace `vX.Y.Z` with the release version in every command.
 
-1. **Write the release notes.** In the pull request that finishes the release's work, or in a follow-up pull request, add a `### vX.Y.Z` section at the top of the release notes below. Describe what changed for standalone users and embedding hosts, and say exactly what a host must change. Make sure every OpenSpec change for the release is archived, so `openspec list` shows no active changes.
-2. **Check out the release commit.** After the pull requests merge, update `main` and confirm the working tree is clean.
+1. **Write the release notes and set the plugin version.** In the pull request that finishes the release's work, or in a follow-up pull request, add a `### vX.Y.Z` section at the top of the release notes below and set `version` in `plugin/.claude-plugin/plugin.json` to `X.Y.Z`. Describe what changed for standalone users, plugin users and embedding hosts, and say exactly what a host must change. Make sure every OpenSpec change for the release is archived, so `openspec list` shows no active changes.
+2. **Check out the release commit.** After the pull requests merge, update `main` and confirm the working tree is clean. The plugin marketplace serves `plugin/` from `main`, so plugin users see the new version as soon as it merges, and their quickstart cannot install it until the tag's release has its binaries. Finish the remaining steps promptly, or merge the version bump last.
 
    ```sh
    git checkout main
@@ -42,17 +44,18 @@ Replace `vX.Y.Z` with the release version in every command.
    TAKK_E2E_BROWSER=1 make e2e
    ```
 
-5. **Build and smoke-test the release binary.**
+5. **Build and smoke-test the release binaries.** This is the same build the release workflow runs. It writes the four platform binaries and `checksums.txt` to `dist/`.
 
    ```sh
-   go build -ldflags '-X github.com/argus-foundry/takk/embed.Version=vX.Y.Z' -o bin/takk ./cmd/takk
-   bin/takk version
+   make dist VERSION=vX.Y.Z
+   (cd dist && shasum -a 256 -c checksums.txt)
+   dist/takk-darwin-arm64 version
    ```
 
-   The CLI should print `takk vX.Y.Z`. Then, in a second terminal, start a throwaway server and check its health endpoint. Stop the server with Ctrl-C afterwards.
+   Use the binary for your own platform. The CLI should print `takk vX.Y.Z`. Then, in a second terminal, start a throwaway server and check its health endpoint. Stop the server with Ctrl-C afterwards.
 
    ```sh
-   TAKK_DATA_DIR="$(mktemp -d)" TAKK_PORT=7399 bin/takk serve
+   TAKK_DATA_DIR="$(mktemp -d)" TAKK_PORT=7399 dist/takk-darwin-arm64 serve
    curl -si http://127.0.0.1:7399/healthz
    ```
 
@@ -65,7 +68,18 @@ Replace `vX.Y.Z` with the release version in every command.
    git push origin vX.Y.Z
    ```
 
-7. **Verify module resolution.** The Go proxy can take a few minutes to see a new tag.
+7. **Check the release workflow.** Pushing the tag starts the **Release** workflow. Wait for it to pass, then check that the release has `takk-darwin-arm64`, `takk-darwin-amd64`, `takk-linux-amd64`, `takk-linux-arm64` and `checksums.txt`, and that they verify.
+
+   ```sh
+   gh run watch --repo argus-foundry/takk "$(gh run list --repo argus-foundry/takk --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
+   cd "$(mktemp -d)"
+   gh release download vX.Y.Z --repo argus-foundry/takk
+   shasum -a 256 -c checksums.txt
+   ```
+
+   If the workflow failed after the tag was pushed, fix the cause on `main` only if the tag's commit is unaffected, then rerun it from the Actions tab with **Run workflow** and the tag. Rerunning replaces the assets.
+
+8. **Verify module resolution.** The Go proxy can take a few minutes to see a new tag.
 
    ```sh
    go mod download -json github.com/argus-foundry/takk@vX.Y.Z
@@ -88,6 +102,10 @@ Replace `vX.Y.Z` with the release version in every command.
 3. Build against the released module. `go.mod` must not contain a local `replace` directive for `github.com/argus-foundry/takk`.
 4. Verify that the host's pinned build loads the Decide assets, such as `/decide` and `/decide/app.js`, and that the board database opens and migrates. Start the host against a copy of an existing data directory, not only a fresh one. `GET /healthz` should report the new version in `X-Board-Version`.
 
+### Plugin users
+
+Run `claude plugin update takk@takk` and restart Claude Code, then run the quickstart skill (`/takk:quickstart`). It replaces `~/.takk/bin/takk` with the binary for the new plugin version. Quickstart reuses a server that is already running, so run `~/.takk/bin/takk stop` and then the quickstart skill again to restart the server on the new binary.
+
 ### Checkout users
 
 Update the checkout, rerun `./quickstart.sh`, then run `./stop.sh` and `./start.sh` to restart the server on the new binary. See [reinstall or upgrade from a checkout](docs/scripts.md#reinstall-or-upgrade-from-a-checkout).
@@ -99,6 +117,13 @@ Call `embed.New` with the host's data directory and board settings. Pass the ret
 On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.
 
 ## Release notes
+
+### v1.2.0
+
+**The plugin no longer needs Go or writes to `~/go`.** Each release now publishes ready-built binaries for macOS (Apple silicon and Intel) and Linux (x86-64 and ARM64) with a checksums file. The plugin's quickstart downloads the binary for its own version, checks its SHA-256 digest and installs it as `~/.takk/bin/takk`, replacing an older one in a single rename. On another platform, or when the download fails, it builds the same version with `go install`, keeping Go's paths and caches in `~/.takk/go`. The plugin's version now equals the release version, so this is plugin 1.2.0. The mod's autostart (`TAKK_AUTOSTART=1`) runs the recorded CLI instead of `takk` on PATH.
+
+- Plugin users: run `claude plugin update takk@takk`, restart Claude Code and run `/takk:quickstart`. Then run `~/.takk/bin/takk stop` and `/takk:quickstart` again so the server runs the new binary. A `takk` that an earlier plugin installed in `~/go/bin` is no longer used once quickstart records the new one. Delete it with `rm ~/go/bin/takk` if you like.
+- Checkout users and embedding hosts: no action.
 
 ### v1.1.1
 

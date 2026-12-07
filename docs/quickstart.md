@@ -3,8 +3,14 @@
 ## From Claude Code
 
 With the board plugin enabled, run its quickstart skill (`/takk:quickstart`).
-It uses the CLI on PATH, builds it from a local checkout, or installs the
-latest version with Go. It registers the current project and a local reviewer,
+Outside a checkout it downloads the
+ready-built CLI for the plugin's version from the matching GitHub release,
+checks its SHA-256 checksum and installs it as `~/.takk/bin/takk`. Rerunning
+it after a plugin update replaces that binary in one step. On a platform
+without a ready-built binary (anything but macOS or Linux on x86-64 or ARM64),
+or if the download fails, it builds the same version with Go and keeps Go's
+files in `~/.takk/go`. It never writes to `~/go`. From the takk checkout it
+runs `./quickstart.sh` instead. It registers the current project and a local reviewer,
 starts the service, and opens Decide. During first-run setup, a card asks whether the Claude desktop app should open the board in its built-in browser pane. Your own browser is the default. In the pane Claude can operate the board as you, which [Settings](settings.md#claude-desktop-browser-pane) explains.
 
 Quickstart offers a one-time approval for the board MCP tools in Claude
