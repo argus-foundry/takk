@@ -139,10 +139,6 @@ func TestOnboardingListing(t *testing.T) {
 	if _, err := s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }); err != nil {
 		t.Fatal(err)
 	}
-	preferences.Theme = "prism"
-	if _, err := s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }); err != nil {
-		t.Fatal(err)
-	}
 	card("First post", " *(action, not a decision; appears after the theme card closes)*")
 	agentCred := board.Bearer(agentToken.Secret)
 	if _, err := s.Post(ctx, agentCred, 0, board.PostInput{Kind: "fyi", Subject: "First real post"}); err != nil {

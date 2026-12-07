@@ -167,7 +167,14 @@ func (s *Service) AdvanceOnboarding(ctx context.Context, preferences SetupPrefer
 		if err != nil {
 			return false, err
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=?,item_id=? WHERE board_id=?`, next, nextItem.ID, b.ID)
+		// The theme card's baseline is recorded with the card, so a theme saved
+		// before the next pass still counts as a change.
+		var baseline sql.NullString
+		if next == setupTheme {
+			baseline = sql.NullString{String: preferences.Theme, Valid: true}
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE onboarding SET step=?,item_id=?,theme_baseline=? WHERE board_id=?`,
+			next, nextItem.ID, baseline, b.ID)
 		return pendingDomain, err
 	})
 }
@@ -204,8 +211,8 @@ func (s *Service) completeSetupTrial(ctx context.Context, tx *sql.Tx, b boardRec
 
 // advanceThemeStep closes the try-a-theme card when the saved theme differs
 // from the one it started with, or when the human marks it done, and then
-// posts the completion FYI. The baseline is read on the first pass after the
-// card appears.
+// posts the completion FYI. A card posted by 1.2 or earlier may have no
+// baseline yet; the first pass records it.
 func (s *Service) advanceThemeStep(ctx context.Context, tx *sql.Tx, b boardRecord, itemID int64, theme string) error {
 	item, err := readItem(ctx, tx, b.ID, itemID)
 	if err != nil {

@@ -35,6 +35,7 @@ func TestSettingsInChromium(t *testing.T) {
 	t.Setenv(prefix+"CONFIG", "")
 	t.Setenv(prefix+"LISTEN_ADDRESS", "")
 	t.Setenv(prefix+"PORT", "")
+	t.Setenv(prefix+"PLUGIN_DISABLED", "") // a host such as Argus may set it in the test environment
 	desktop := launchOnboardingBrowserFixture(t, root, home, filepath.Join(root, "bin"))
 	phone := launchOnboardingBrowserFixture(t, root, home, filepath.Join(root, "bin"))
 	installBrowserTheme(t, desktop)
