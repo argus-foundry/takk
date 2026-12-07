@@ -182,6 +182,32 @@ export async function setWakeClaim($: Engine, conn: Connection, claim: string, i
   return typeof result.changed === 'number' && result.changed > 0
 }
 
+function oneLine(text: string): string {
+  return text.replace(/[\x00-\x1f\x7f-\x9f]+/g, ' ').trim()
+}
+
+/**
+ * The band's update line, or nothing. The server says what is newer or what
+ * failed. A server too old to say still has the launcher's failure file beside
+ * it, and quickstart is the way to retry then.
+ */
+async function updateNotice($: Engine, conn: Connection): Promise<string | undefined> {
+  try {
+    const notice = (await request($, conn.base, conn.token, 'GET', '/release')) as {
+      latest?: unknown; error?: unknown; command?: unknown
+    }
+    const { latest, error, command } = notice
+    if (typeof latest !== 'string' || typeof command !== 'string') return undefined
+    return oneLine(typeof error === 'string'
+      ? `update to ${latest} failed · run ${command} · ${error}`
+      : `${latest} is available · run ${command}`)
+  } catch {
+    const directory = await dataDir($)
+    const failure = directory ? (await readText($, `${directory}/update-error`))?.match(/^(v\d+\.\d+\.\d+) (.+)/) : undefined
+    return failure ? oneLine(`update to ${failure[1]} failed · run /${PRODUCT}:quickstart · ${failure[2]}`) : undefined
+  }
+}
+
 /** Counts and pending notices. Throws when the board cannot be reached. */
 export async function pollBoard($: Engine, conn: Connection): Promise<Poll> {
   const items = (await request($, conn.base, conn.token, 'GET', `/boards/${conn.boardId}/items?limit=1`)) as {
@@ -193,7 +219,8 @@ export async function pollBoard($: Engine, conn: Connection): Promise<Poll> {
   const open = items.counts?.open
   if (typeof open !== 'number' || !Array.isArray(inbox.notices)) throw new Error('unexpected board response')
   const notices = inbox.notices.flatMap(n => typeof n?.id === 'number' ? [{ id: n.id, claimed: n.wake_claimed === true }] : [])
-  return { counts: { open }, notices, wake: conn.wake }
+  const update = await updateNotice($, conn)
+  return { counts: { open }, notices, wake: conn.wake, ...(update ? { update } : {}) }
 }
 
 export async function healthy($: Engine): Promise<boolean> {

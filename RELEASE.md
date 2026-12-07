@@ -104,7 +104,7 @@ Replace `vX.Y.Z` with the release version in every command.
 
 ### Plugin users
 
-Run `claude plugin update takk@takk` and restart Claude Code, then run the quickstart skill (`/takk:quickstart`). It replaces `~/.takk/bin/takk` with the binary for the new plugin version. Quickstart reuses a server that is already running, so run `~/.takk/bin/takk stop` and then the quickstart skill again to restart the server on the new binary.
+Run `claude plugin update takk@takk` and restart Claude Code. The first MCP launch fetches the binary for the new plugin version and restarts a running server on it.
 
 ### Checkout users
 
@@ -117,6 +117,18 @@ Call `embed.New` with the host's data directory and board settings. Pass the ret
 On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.
 
 ## Release notes
+
+### v1.4.0
+
+**Update notice and one-step update.** When a newer release exists, Decide and the Claude Code band say so and name one command: `~/.takk/bin/takk update`. The plugin's binary now also follows the plugin, so `claude plugin update takk@takk` and a restart are enough.
+
+- New command `takk update` (`--check` only reports). It verifies the download, restarts the server and goes back to the previous binary if the new one does not start. A checkout gets the manual steps instead.
+- The server asks GitHub's releases API at most once a day. New setting `update_check` (on by default) turns it off. Embedding hosts never check.
+- New standalone REST resource `GET /api/v1/release`. No MCP or `embed` API change. Plugin 1.4.0.
+- Quickstart keeps a binary newer than the plugin, and restarts an older running server when it upgrades.
+- **Plugin users:** run `claude plugin update takk@takk` and restart Claude Code. No quickstart rerun.
+- **Checkout users:** `git pull`, `./quickstart.sh`, `./stop.sh`, `./start.sh`.
+- **Embedding hosts:** no action beyond the usual upgrade.
 
 ### v1.3.0
 

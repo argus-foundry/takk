@@ -102,12 +102,24 @@ set:
 Any other value, or leaving it unset, keeps the plugin on. The band reads
 `takk board: <n> open • <n> answered • view takk board` when it is on, or `takk board: connecting… • view takk board` until the board first answers.
 
-The hooks and band come from the plugin, and the MCP behavior comes from the
-`takk` binary, so update both: run `claude plugin update takk@takk` and restart
-Claude Code, then rerun the quickstart skill, which replaces
-`~/.takk/bin/takk` with the binary for the new plugin version (for a checkout,
-rerun `./quickstart.sh`). Quickstart reuses a running server, so run
-`~/.takk/bin/takk stop` and quickstart again to restart it on the new binary.
+## Updating
+
+Run `claude plugin update takk@takk` and restart Claude Code. You do not need to
+rerun quickstart: the first MCP launch of the new plugin fetches the matching
+binary in the background and restarts a running server on it (see
+[the binary follows the plugin](#the-binary-follows-the-plugin)). A checkout is
+different: see [reinstall or upgrade from a checkout](scripts.md#reinstall-or-upgrade-from-a-checkout).
+
+When a newer release exists, the band adds a line such as
+`takk v1.5.0 is available · run ~/.takk/bin/takk update`, and Decide shows the
+same notice, which you can dismiss. `takk update` downloads and verifies the
+latest release, restarts the server and, if the plugin is behind, tells you to
+run `claude plugin update takk@takk`. `takk update --check` only reports.
+
+The running server asks GitHub's releases API at most once a day and keeps the
+answer in the data directory. The request carries nothing about you or your
+boards. Turn it off with **Check for new releases** in Settings, or
+`update_check = false` in `config.toml`.
 
 ## Where the plugin installs the CLI
 
@@ -120,11 +132,26 @@ runs `go install github.com/argus-foundry/takk/cmd/takk@vX.Y.Z` with `GOPATH`,
 `GOMODCACHE` and `GOCACHE` under `~/.takk/go` and moves the result into
 place the same way. If Go is missing too, quickstart stops with a message
 naming the release and platform. If an upgrade cannot be fetched, quickstart
-warns and keeps using the installed binary.
+warns and keeps using the installed binary. A binary newer than the plugin is
+kept. An upgrade also restarts a running server on the new binary.
 
-Only quickstart downloads. Other launches (the MCP server, `/takk`) use the CLI
-path quickstart recorded, then `~/.takk/bin/takk`, then `takk` on PATH, then a
-checkout's `bin/takk`. The mod's autostart uses the recorded path too.
+Other launches use the CLI path quickstart recorded, then `~/.takk/bin/takk`,
+then `takk` on PATH, then a checkout's `bin/takk`. The mod's autostart uses the
+recorded path too.
+
+## The binary follows the plugin
+
+When the plugin starts the MCP server and `~/.takk/bin/takk` is older than the
+plugin, the launcher starts the installed binary at once and upgrades behind it:
+it downloads and verifies the matching release (or builds it with Go), puts it
+in place and restarts a running server. The session already open keeps the old
+MCP process until its next start.
+
+It is all or nothing. If the new binary cannot be fetched or its server does not
+start, the previous binary and server stay, and the band shows one line saying
+why. Details are in `update.log` in the data directory. A stopped server stays
+stopped. A checkout or other CLI that quickstart recorded is left alone, as is
+everything when the plugin is turned off for the session.
 
 To remove the plugin's CLI, run `~/.takk/bin/takk uninstall`. It stops the
 server, removes a LaunchAgent that serves the data directory, removes the board
