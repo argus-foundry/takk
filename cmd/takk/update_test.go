@@ -340,3 +340,59 @@ func TestUpdateNoticeCommand(t *testing.T) {
 		t.Errorf("custom data = %q, want %q", got, want)
 	}
 }
+
+// The whole path with real binaries and a real server: the plugin is newer than
+// the installed CLI, an MCP launch fetches it, and the server comes back on it.
+func TestPluginUpdateUpgradesARunningServer(t *testing.T) {
+	r := newUpdateRig(t) // private HOME and port; it also stops its own data dir
+	launcher := newLauncherRig(t, "Darwin", "arm64")
+	want := "v" + launcher.version
+	incoming, err := os.ReadFile(r.build("incoming", want))
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher.publish(brand.Name+"-darwin-arm64", string(incoming), "")
+	data := filepath.Join(launcher.home, "."+brand.Name, "data")
+	r.data, r.target = data, launcher.managed()
+	for _, dir := range []string{filepath.Dir(r.target), data} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old, err := os.ReadFile(r.build("old", "v0.0.1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher.write(r.target, string(old))
+	launcher.write(filepath.Join(data, "cli-path"), r.target+"\n")
+	launcher.write(filepath.Join(data, "config.toml"), "update_check = false\n")
+	t.Setenv("HOME", launcher.home)
+	launcher.env = append(launcher.env, brand.EnvPrefix()+"PORT="+os.Getenv(brand.EnvPrefix()+"PORT"))
+	t.Cleanup(func() { _ = stopDetached(context.Background(), data) })
+	r.start()
+	if r.serving() != "v0.0.1" {
+		t.Fatalf("serving %q before the update", r.serving())
+	}
+
+	// The old CLI's MCP proxy needs a project token this rig does not make; the
+	// upgrade starts before it runs.
+	_, _ = launcher.run("mcp")
+	waitFor(t, "the new server", func() bool {
+		record, active, err := managedServer(t.Context(), data)
+		if err != nil || !active {
+			return false
+		}
+		version, err := record.version(t.Context())
+		return err == nil && version == want
+	})
+	waitFor(t, "cleanup", func() bool {
+		_, err := os.Stat(filepath.Join(data, release.PendingFile))
+		return os.IsNotExist(err) && len(launcher.binDir()) == 1
+	})
+	if r.installed() != want {
+		t.Fatalf("installed %s", r.installed())
+	}
+	if version, reason := release.Failure(data); version != "" {
+		t.Fatalf("recorded a failure: %s %s", version, reason)
+	}
+}

@@ -1736,6 +1736,7 @@
         for(const name of Object.keys(acceptedCounts))acceptedCounts[name]=0;
       }
       session=opened;
+      void showRelease();
       savedReturnLink=opened.return_link||null;
       try{sessionStorage.setItem(returnKey,JSON.stringify(savedReturnLink));}catch{}
       const returnSlot=$('return-link'),link=returnLink();
@@ -1794,6 +1795,27 @@
     }
     void launchDecide(launch);
   }
+  // The standalone server says when a newer release exists, or why installing
+  // one failed. Anything else, including a host without this resource, shows nothing.
+  const dismissedKey='review.release.dismissed';
+  async function showRelease(){
+    let notice;
+    try{notice=await T.request('/release',{signal:AbortSignal.timeout(8000)});}catch{return;}
+    const slot=$('release'),seen=notice.latest&&`${notice.latest}${notice.error?' failed':''}`;
+    if(!seen||storage.read(dismissedKey)===seen){slot.hidden=true;slot.replaceChildren();slot.dataset.seen='';return;}
+    if(slot.dataset.seen===seen)return;
+    slot.dataset.seen=seen;
+    const text=el('span','release-text',notice.error?`Could not update to ${notice.latest}: ${notice.error}. Run `:`${notice.latest} is available. Run `);
+    text.append(el('code','',notice.command));
+    const copy=button('Copy',async()=>{
+      if(await copyText(notice.command)){copy.textContent='Copied';setTimeout(()=>{copy.textContent='Copy';},1500);}
+    },'clear');
+    const dismiss=button('✕',()=>{storage.save(dismissedKey,seen);slot.hidden=true;},'clear');
+    dismiss.setAttribute('aria-label','Dismiss update notice');
+    slot.replaceChildren(text,copy,dismiss);
+    slot.hidden=false;
+  }
+  setInterval(()=>{if(session&&!expired&&!finished)void showRelease();},3600000);
   records=loadDrafts();
   window.addEventListener('hashchange',()=>{
     const launch=readLaunch();if(!launch)return;
