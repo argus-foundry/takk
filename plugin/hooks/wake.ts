@@ -19,7 +19,7 @@ export const NO_CREDENTIAL = 'no board credential'
 export type Connected = { afterMs: number; checks: number; lastFailure: string | undefined }
 export type Notice = { id: number; claimed?: boolean }
 export type Counts = { open: number }
-export type Poll = { counts: Counts; notices: Notice[]; wake?: boolean }
+export type Poll = { counts: Counts; notices: Notice[]; wake?: boolean; update?: string }
 
 export interface WakeEnv {
   /** Fetch the board counts and pending notices; throws when unreachable. */
@@ -32,7 +32,7 @@ export interface WakeEnv {
   isCurrent(): Promise<boolean>
   now(): number
   /** Persist the status for the band. */
-  publish(status: { open: number; answered: number; isOffline: boolean; isConnecting?: boolean; isNew?: boolean }): Promise<void>
+  publish(status: { open: number; answered: number; isOffline: boolean; isConnecting?: boolean; isNew?: boolean; update?: string }): Promise<void>
   /** Reserve a wake without acknowledging the notice. */
   claim(ids: number[]): Promise<boolean>
   release(ids: number[]): Promise<void>
@@ -54,7 +54,7 @@ export class Waker {
   private failures = 0
   private notBefore = 0
   private fenced = false
-  private last = { open: 0, answered: 0 }
+  private last: { open: number; answered: number; update?: string } = { open: 0, answered: 0 }
   private hasAnswered = false
   private firstCheckAt: number | undefined
   private checks = 0
@@ -115,7 +115,7 @@ export class Waker {
     this.hasAnswered = true
     if (!(await this.current())) return
     if (first) await this.env.connected?.({ afterMs: this.env.now() - firstCheckAt, checks: this.checks, lastFailure: this.lastFailure }).catch(() => undefined)
-    this.last = { open: polled.counts.open, answered: polled.notices.length }
+    this.last = { open: polled.counts.open, answered: polled.notices.length, ...(polled.update ? { update: polled.update } : {}) }
     await this.env.publish({ ...this.last, isOffline: false })
     if (polled.wake === false) return
 

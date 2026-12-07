@@ -467,7 +467,7 @@ export const register: Register = on => {
     const s = await read($, status)
     if (e.props.hasSurvey || !s || (await safeDisabled($))) return next(e)
     const { Box, Button, Text } = $.ui.resolve(e)
-    return (
+    const band = (
       <Box>
         {s.isNew ? (
           <Text dimColor>{PRODUCT} board: not set up for this project yet</Text>
@@ -487,6 +487,13 @@ export const register: Register = on => {
           const text = await openDecide($, m)
           if (text) $.ui.toast(text)
         })}><Text color="suggestion" underline>view takk board</Text></Button>}
+      </Box>
+    )
+    if (!s.update) return band
+    return (
+      <Box flexDirection="column">
+        {band}
+        <Text dimColor wrap="truncate-end">{PRODUCT} {s.update}</Text>
       </Box>
     )
   })

@@ -10,8 +10,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/argus-foundry/takk/internal/brand"
 )
@@ -66,7 +68,7 @@ func newLauncherRig(t *testing.T, osName, arch string) *launcherRig {
 	}
 	// Link only the tools the launcher uses, so a Go or takk elsewhere on the
 	// host PATH cannot leak into the test.
-	for _, tool := range []string{"sh", "cat", "sed", "head", "awk", "mkdir", "rm", "mv", "chmod", "dirname", "grep", "sha256sum", "shasum", "perl"} {
+	for _, tool := range []string{"sh", "cat", "sed", "head", "awk", "mkdir", "rm", "mv", "chmod", "dirname", "grep", "find", "sha256sum", "shasum", "perl"} {
 		if path, err := exec.LookPath(tool); err == nil {
 			if err := os.Symlink(path, filepath.Join(r.bin, tool)); err != nil {
 				t.Fatal(err)
@@ -113,9 +115,11 @@ func (r *launcherRig) write(path, body string) {
 	}
 }
 
-// fakeCLI is a takk binary that reports version and echoes its arguments.
+// fakeCLI is a takk binary that reports version and echoes its arguments. Its
+// apply-update moves itself into place, as the real one does when no server
+// runs; the real swap and restart are tested in update_test.go.
 func fakeCLI(version, label string) string {
-	return fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = --version ]; then printf '%%s\\n' '%s v%s'; else printf '%s %%s\\n' \"$*\"; fi\n", brand.Name, version, label)
+	return fmt.Sprintf("#!/bin/sh\ncase \"$1\" in\n--version) printf '%%s\\n' '%s v%s' ;;\napply-update) printf 'apply %%s\\n' \"$2\" >>\"${FAKE_LOG:-/dev/null}\"; [ \"$0\" -ef \"$2\" ] || mv -f \"$0\" \"$2\" ;;\n*) printf '%s %%s\\n' \"$*\" ;;\nesac\n", brand.Name, version, label)
 }
 
 // publish puts a release asset and its checksums entry on the fake server.
@@ -379,7 +383,7 @@ func TestLauncherOtherCommandsStayOffline(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(r.managed()), 0700); err != nil {
 		t.Fatal(err)
 	}
-	r.write(r.managed(), fakeCLI("0.0.1", "managed"))
+	r.write(r.managed(), fakeCLI(r.version, "managed"))
 	if out, err := r.run("mcp"); err != nil || out != "managed mcp" {
 		t.Fatalf("managed CLI: %q (%v)", out, err)
 	}
@@ -466,5 +470,174 @@ func TestLauncherReadsRecordedCLIFromNewOrLegacyDataDir(t *testing.T) {
 	record(filepath.Join(r.home, "."+brand.Name, "data"), "moved")
 	if out, err := r.run("mcp"); err != nil || out != "moved mcp" {
 		t.Fatalf("after the move: %q (%v)", out, err)
+	}
+}
+
+// waitFor polls for the launcher's background upgrade.
+func waitFor(t *testing.T, what string, done func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(15 * time.Second); !done(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+	}
+}
+
+// installed puts a managed binary in place and records it, as quickstart does.
+func (r *launcherRig) installed(version, label string) (data string) {
+	r.t.Helper()
+	data = filepath.Join(r.home, "."+brand.Name, "data")
+	for _, dir := range []string{filepath.Dir(r.managed()), data} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			r.t.Fatal(err)
+		}
+	}
+	r.write(r.managed(), fakeCLI(version, label))
+	r.write(filepath.Join(data, "cli-path"), r.managed()+"\n")
+	return data
+}
+
+func (r *launcherRig) managedBody() string {
+	body, _ := os.ReadFile(r.managed())
+	return string(body)
+}
+
+func TestLauncherMCPFollowsThePlugin(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	r.installed("0.0.1", "old")
+	r.publish(brand.Name+"-darwin-arm64", fakeCLI(r.version, "new"), "")
+	// This session starts on the installed CLI without waiting.
+	out, err := r.run("mcp")
+	if err != nil || (out != "old mcp" && out != "new mcp") {
+		t.Fatalf("mcp: %q (%v)", out, err)
+	}
+	waitFor(t, "the upgrade", func() bool { return r.managedBody() == fakeCLI(r.version, "new") })
+	waitFor(t, "a clean bin folder", func() bool { return len(r.binDir()) == 1 })
+	var applied bool
+	for _, call := range r.calls() {
+		applied = applied || call == "apply "+r.managed()
+	}
+	if !applied {
+		t.Fatalf("the swap did not go through apply-update: %q", r.calls())
+	}
+}
+
+func TestLauncherMCPKeepsTheOldBinaryAndRecordsAFailedUpgrade(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	data := r.installed("0.0.1", "old") // nothing is published and there is no Go
+	if out, err := r.run("mcp"); err != nil || out != "old mcp" {
+		t.Fatalf("mcp: %q (%v)", out, err)
+	}
+	var line []byte
+	waitFor(t, "the error", func() bool {
+		line, _ = os.ReadFile(filepath.Join(data, "update-error"))
+		return len(line) > 0
+	})
+	if !strings.HasPrefix(string(line), "v"+r.version+" ") || strings.Count(string(line), "\n") != 1 {
+		t.Fatalf("update-error = %q", line)
+	}
+	if r.managedBody() != fakeCLI("0.0.1", "old") {
+		t.Fatal("a failed upgrade changed the binary")
+	}
+	waitFor(t, "a clean bin folder", func() bool { return len(r.binDir()) == 1 })
+}
+
+func TestLauncherMCPLeavesCurrentNewerAndForeignInstallsAlone(t *testing.T) {
+	newer := "99.0.0"
+	for name, setup := range map[string]func(r *launcherRig) (want string){
+		"current": func(r *launcherRig) string { r.installed(r.version, "current"); return "current mcp" },
+		"newer":   func(r *launcherRig) string { r.installed(newer, "newer"); return "newer mcp" },
+		"disabled": func(r *launcherRig) string {
+			r.installed("0.0.1", "old")
+			r.env = append(r.env, brand.EnvPrefix()+"PLUGIN_DISABLED=True")
+			return "old mcp"
+		},
+		"checkout": func(r *launcherRig) string {
+			data := r.installed("0.0.1", "old")
+			cli := filepath.Join(r.home, "checkout-cli")
+			r.write(cli, fakeCLI("0.0.1", "checkout"))
+			r.write(filepath.Join(data, "cli-path"), cli+"\n")
+			return "checkout mcp"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newLauncherRig(t, "Darwin", "arm64")
+			want := setup(r)
+			if out, err := r.run("mcp"); err != nil || out != want {
+				t.Fatalf("mcp: %q (%v)", out, err)
+			}
+			// The decision to upgrade is made before the launcher runs the CLI,
+			// and a started upgrade creates its log at once.
+			if _, err := os.Stat(filepath.Join(r.home, "."+brand.Name, "data", "update.log")); !os.IsNotExist(err) || len(r.calls()) != 0 {
+				t.Fatalf("an upgrade started: %v %q", err, r.calls())
+			}
+		})
+	}
+}
+
+func TestLauncherMCPFinishesAnInterruptedSwap(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	data := r.installed(r.version, "current")
+	r.write(filepath.Join(data, "update-pending"), `{"running":true}`)
+	if _, err := r.run("mcp"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "apply-update", func() bool { return slices.Contains(r.calls(), "apply "+r.managed()) })
+}
+
+func TestLauncherQuickstartKeepsANewerBinary(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	r.installed("99.0.0", "newer")
+	if out, err := r.run("quickstart"); err != nil || out != "newer quickstart" || len(r.calls()) != 0 {
+		t.Fatalf("newer binary: %q (%v), calls %q", out, err, r.calls())
+	}
+}
+
+// refusingCLI is a release whose apply-update fails, as when its server does
+// not start.
+func refusingCLI(version string) string {
+	return strings.Replace(fakeCLI(version, "new"), "apply-update) ", "apply-update) printf 'refused\\n' >>\"$FAKE_LOG\"; exit 1; ", 1)
+}
+
+func TestLauncherDoesNotRetryAFailedSwap(t *testing.T) {
+	for _, command := range []string{"mcp", "quickstart"} {
+		t.Run(command, func(t *testing.T) {
+			r := newLauncherRig(t, "Darwin", "arm64")
+			data := r.installed("0.0.1", "old")
+			r.publish(brand.Name+"-darwin-arm64", refusingCLI(r.version), "")
+			r.write(filepath.Join(r.bin, "go"), "#!/bin/sh\nprintf 'go %s\\n' \"$*\" >>\"$FAKE_LOG\"\nexit 1\n")
+			if _, err := r.run(command); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the refusal and cleanup", func() bool {
+				return slices.Contains(r.calls(), "refused") && len(r.binDir()) == 1
+			})
+			if command == "mcp" {
+				waitFor(t, "the error", func() bool {
+					line, _ := os.ReadFile(filepath.Join(data, "update-error"))
+					return strings.HasPrefix(string(line), "v"+r.version+" the new binary")
+				})
+				// The next session leaves the failed release alone for a while.
+				before := len(r.calls())
+				if out, err := r.run("mcp"); err != nil || out != "old mcp" || len(r.calls()) != before {
+					t.Fatalf("retried: %q (%v) %q", out, err, r.calls())
+				}
+			}
+			for _, call := range r.calls() {
+				if strings.HasPrefix(call, "go ") {
+					t.Fatalf("fell back to Go after a failed swap: %q", r.calls())
+				}
+			}
+		})
+	}
+}
+
+func TestLauncherQuickstartRepairsABrokenBinary(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	r.installed("0.0.1", "old")
+	r.write(r.managed(), "#!/bin/sh\nexit 126\n")
+	r.publish(brand.Name+"-darwin-arm64", fakeCLI(r.version, "new"), "")
+	if out, err := r.run("quickstart"); err != nil || !strings.HasSuffix(out, "new quickstart") {
+		t.Fatalf("repair: %q (%v)", out, err)
 	}
 }

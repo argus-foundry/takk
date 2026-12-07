@@ -140,7 +140,9 @@ The scripts wrap commands you can also run on `bin/takk` directly. Run `bin/takk
 
 1. Update the checkout, for example with `git pull`.
 2. Run `./quickstart.sh`. It rebuilds `bin/takk` in place and reuses your data, credentials and project registration. Pass `--no-demo --no-browser` if you only want the rebuild and a review link.
-3. Run `./stop.sh` and then `./start.sh` so the server runs the new binary. Quickstart reuses a running server, so it does not restart it for you. A LaunchAgent points at the same `bin/takk` path, so it picks up the new binary on that restart.
+3. Run `./stop.sh` and then `./start.sh` so the server runs the new binary. A checkout build carries no release number for quickstart to compare, so it may reuse the running server. A LaunchAgent points at the same `bin/takk` path, so it picks up the new binary on that restart.
+
+`bin/takk update` prints these steps. It does not change a checkout.
 
 To start completely fresh, run `./uninstall.sh --delete-data` and then `./quickstart.sh`.
 

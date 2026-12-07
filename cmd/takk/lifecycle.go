@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -39,6 +40,8 @@ type serverRecord struct {
 	Key     string `json:"key"`
 	Config  string `json:"config"`
 	Launchd bool   `json:"launchd,omitempty"`
+	// Env lets an upgrade restart the server as it was started.
+	Env map[string]string `json:"env"`
 }
 
 func configDigest(cfg config.Config) string {
@@ -47,6 +50,7 @@ func configDigest(cfg config.Config) string {
 	cfg.Kinds = nil
 	cfg.Theme = "" // saved live from Settings, so a new theme is not an earlier-settings mismatch
 	cfg.Setup = config.Setup{}
+	cfg.UpdateCheck = false // read live; also absent from the digest of older releases
 	cfg.EventRetention = config.Defaults("").EventRetention
 	raw, _ := json.Marshal(cfg)
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
@@ -128,7 +132,7 @@ func lockFile(ctx context.Context, path string, wait bool) (*os.File, error) {
 
 func registerServer(cfg config.Config, origin string) (serverRecord, error) {
 	record := serverRecord{PID: os.Getpid(), Origin: origin, Key: rand.Text(), Config: configDigest(cfg),
-		Launchd: os.Getenv(brand.EnvPrefix()+"LAUNCHD") == "1"}
+		Launchd: os.Getenv(brand.EnvPrefix()+"LAUNCHD") == "1", Env: serverSettingsEnv()}
 	raw, err := json.Marshal(record)
 	if err != nil {
 		return serverRecord{}, err
@@ -226,30 +230,67 @@ func ensureServer(ctx context.Context, cfg config.Config) (serverRecord, bool, e
 		return serverRecord{}, false, err
 	}
 	var exited <-chan error
-	logPath := filepath.Join(cfg.DataDir, serverLogFile)
 	if !running {
 		binary, err := os.Executable()
 		if err != nil {
 			return serverRecord{}, false, err
 		}
-		log, err := openPrivate(logPath, unix.O_WRONLY|unix.O_CREAT|unix.O_APPEND)
-		if err != nil {
+		if _, exited, err = spawnServer(binary, cfg.DataDir, nil); err != nil {
 			return serverRecord{}, false, err
 		}
-		defer log.Close()
-		cmd := exec.Command(binary, "serve")
-		cmd.Env = append(os.Environ(), brand.EnvPrefix()+"DATA_DIR="+cfg.DataDir, brand.EnvPrefix()+"LAUNCHD=")
-		cmd.Stdout, cmd.Stderr = log, log
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-		if err := cmd.Start(); err != nil {
-			return serverRecord{}, false, err
-		}
-		wait := make(chan error, 1)
-		go func() { wait <- cmd.Wait() }()
-		exited = wait
 	}
 	record, err := waitForServer(ctx, cfg.DataDir, &cfg, exited, false)
 	return record, err == nil && !running, err
+}
+
+// serverSettingsEnv are the product's environment variables, which configure a
+// server. Credentials are left out.
+func serverSettingsEnv() map[string]string {
+	found := map[string]string{}
+	for _, entry := range os.Environ() {
+		key, value, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(key, brand.EnvPrefix()) && !strings.Contains(key, "TOKEN") {
+			found[key] = value
+		}
+	}
+	return found
+}
+
+// serverEnviron is the caller's environment, with the product's variables
+// replaced by those of the server being restarted when it recorded them.
+func serverEnviron(env map[string]string) []string {
+	if env == nil {
+		return os.Environ()
+	}
+	var out []string
+	for _, entry := range os.Environ() {
+		if !strings.HasPrefix(entry, brand.EnvPrefix()) {
+			out = append(out, entry)
+		}
+	}
+	for key, value := range env {
+		out = append(out, key+"="+value)
+	}
+	return out
+}
+
+// spawnServer starts a detached server and reports its exit.
+func spawnServer(binary, dir string, env map[string]string) (*exec.Cmd, <-chan error, error) {
+	log, err := openPrivate(filepath.Join(dir, serverLogFile), unix.O_WRONLY|unix.O_CREAT|unix.O_APPEND)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer log.Close()
+	cmd := exec.Command(binary, "serve")
+	cmd.Env = append(serverEnviron(env), brand.EnvPrefix()+"DATA_DIR="+dir, brand.EnvPrefix()+"LAUNCHD=")
+	cmd.Stdout, cmd.Stderr = log, log
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return nil, nil, err
+	}
+	wait := make(chan error, 1)
+	go func() { wait <- cmd.Wait() }()
+	return cmd, wait, nil
 }
 
 func waitForServer(ctx context.Context, dir string, cfg *config.Config, exited <-chan error, launchd bool) (serverRecord, error) {

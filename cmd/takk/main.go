@@ -33,7 +33,7 @@ func main() {
 	}
 
 	switch args[0] {
-	case "serve", "token", "decide", "mcp", "init", "quickstart", "start", "status", "stop", "service", "uninstall", "demo", "claude-permissions", "open":
+	case "serve", "token", "decide", "mcp", "init", "quickstart", "start", "status", "stop", "service", "uninstall", "demo", "claude-permissions", "open", "update", "apply-update":
 		// Before run, so unit tests that call run never touch the real home.
 		if err := migrateDefaultDataDir(context.Background(), args[0], args[1:], os.Stderr); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -56,6 +56,10 @@ func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	switch args[0] {
+	case "update":
+		return updateCommand(ctx, args[1:], os.Stdout, os.Stderr)
+	case "apply-update":
+		return applyUpdateCommand(args[1:], os.Stdout, os.Stderr)
 	case "quickstart":
 		return quickstartCommand(ctx, args[1:], os.Stdin, os.Stdout, os.Stderr)
 	case "claude-permissions":
@@ -110,6 +114,7 @@ func printHelp() {
 	fmt.Println("  status      Show local server status")
 	fmt.Println("  stop        Stop the local server")
 	fmt.Println("  service     Manage the macOS LaunchAgent")
+	fmt.Println("  update      Install the latest release and restart the server")
 	fmt.Println("  uninstall   Remove a quickstart checkout installation")
 	fmt.Println("  demo        Remove the quickstart example board with --reset")
 	fmt.Println("  serve     Run the board service")

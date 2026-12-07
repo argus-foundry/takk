@@ -4,6 +4,17 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-07
+
+### Added
+
+- Takk tells you when a newer release is out: a one-line notice on Decide, which you can dismiss, and in the Claude Code band, with the command to run. The server asks GitHub once a day and sends nothing about you. Turn it off with **Check for new releases** in Settings. [#79](https://github.com/argus-foundry/takk/pull/79)
+- `takk update` installs the latest release in one step: it verifies the download, restarts the server, and tells you if the Claude Code plugin needs updating too. If anything fails, the version you had keeps running. [#79](https://github.com/argus-foundry/takk/pull/79)
+
+### Changed
+
+- After `claude plugin update takk@takk` and a restart, the binary and a running server update themselves. You no longer need to rerun `/takk:quickstart`, or stop the server. [#79](https://github.com/argus-foundry/takk/pull/79)
+
 ## [1.3.0] - 2026-12-07
 
 ### Added
@@ -353,7 +364,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/argus-foundry/takk/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/argus-foundry/takk/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/argus-foundry/takk/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/argus-foundry/takk/compare/v1.2.0...v1.2.1

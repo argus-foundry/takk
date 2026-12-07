@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { pollBoard } from '../hooks/connect'
 
 const BAND = { plugin: 'takk', component: 'AbovePrompt', props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 4, bodyColumns: 60, scroll: { offset: 0, bodyRows: 4 }, view: {} }, surface: 'terminal' } as const
 
@@ -708,3 +709,51 @@ test('/takk open finds the recorded CLI in ~/.takk/data, or the pre-1.2.2 folder
   await $.command.run({ command: 'takk', args: 'open' })
   expect(runs).toEqual(['/old/takk', '/home/u/.takk/bin/takk', '/home/u/.takk/bin/takk'])
 })
+
+test('the band adds one line for a newer release, and none otherwise', async ($, on) => {
+  on('state.get', () => ({ value: { value: { open: 1, answered: 0, isOffline: false, update: 'v1.5.0 is available · run ~/.takk/bin/takk update' }, version: 1 } }))
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /available/ }))?.text).toBe('takk v1.5.0 is available · run ~/.takk/bin/takk update')
+  expect((await ui.find({ type: 'Text', text: /1 open/ }))?.text).toContain('takk board: 1 open')
+  await ui.unmount()
+})
+
+/** A board that answers one poll; `release` is its /release body, or undefined for a server without one. */
+function fakeEngine(release: object | undefined, failure?: string) {
+  return {
+    env: { get: async (name: string) => (name === 'TAKK_DATA_DIR' ? '/data' : undefined) },
+    session: { info: async () => ({ platform: 'macos' }) },
+    fs: {
+      read: async (path: string) => {
+        if (path === '/data/update-error' && failure !== undefined) return failure
+        throw new Error('ENOENT')
+      },
+    },
+    http: {
+      fetch: async (url: string) => {
+        if (url.endsWith('/release')) {
+          return release ? { ok: true, status: 200, text: JSON.stringify(release) } : { ok: false, status: 404, text: '' }
+        }
+        const body = url.includes('/items') ? { counts: { open: 3 } } : { notices: [] }
+        return { ok: true, status: 200, text: JSON.stringify(body) }
+      },
+    },
+  } as never
+}
+
+const CONN = { base: 'http://127.0.0.1:7337', token: 'secret', boardId: 1, wake: true }
+const FILE = 'v1.4.0 checksum did not match\n'
+
+for (const [name, release, failure, update] of [
+  ['a newer release', { current: 'v1.4.0', latest: 'v1.5.0', command: 'cli update' }, undefined, 'v1.5.0 is available · run cli update'],
+  ['a failed update', { current: 'v1.4.0', latest: 'v1.5.0', error: 'no\nnetwork', command: 'cli update' }, undefined, 'update to v1.5.0 failed · run cli update · no network'],
+  ['nothing newer, whatever a stale file says', { current: 'v1.4.0' }, FILE, undefined],
+  ['a server too old to say, with a failed upgrade', undefined, FILE, 'update to v1.4.0 failed · run /takk:quickstart · checksum did not match'],
+  ['a server too old to say, with no failure', undefined, undefined, undefined],
+] as const) {
+  test(`the poll reports ${name}`, async () => {
+    const poll = await pollBoard(fakeEngine(release, failure), CONN)
+    expect(poll.counts.open).toBe(3)
+    expect(poll.update).toBe(update)
+  })
+}

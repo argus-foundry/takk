@@ -9,6 +9,8 @@ export type Status = {
   isConnecting?: boolean
   /** The project has no board credential yet; the first board tool call registers it. */
   isNew?: boolean
+  /** One line about a newer release or a failed update; absent with nothing to say. */
+  update?: string
 }
 
 declare module 'claude-code' {

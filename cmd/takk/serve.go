@@ -14,6 +14,7 @@ import (
 	"github.com/argus-foundry/takk/embed"
 	"github.com/argus-foundry/takk/internal/api"
 	"github.com/argus-foundry/takk/internal/config"
+	"github.com/argus-foundry/takk/internal/release"
 	"github.com/argus-foundry/takk/internal/server"
 )
 
@@ -54,6 +55,14 @@ func runServerWithSetup(ctx context.Context, cfg config.Config, setup setupEnvir
 	})
 	settings = newServerSettings(cfg, service, setup)
 	api.MountSettings(mux, service, localReviewer.ID, settings, server.Appearance(embedded))
+	binary, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	command := updateNoticeCommand(binary, cfg.DataDir)
+	api.MountRelease(mux, service, func() release.Notice {
+		return release.NoticeFor(cfg.DataDir, embed.Version, command, checksReleases(settings.configPath, cfg))
+	})
 	if err := cfg.ValidateListener(); err != nil {
 		return err
 	}
@@ -96,6 +105,15 @@ func runServerWithSetup(ctx context.Context, cfg config.Config, setup setupEnvir
 		go func() { result <- server.Serve(listener) }()
 	}
 	fmt.Printf("Listening on %s\n", origin)
+	if setup.releases != nil && release.Valid(embed.Version) {
+		watching, endWatch := context.WithCancel(ctx)
+		watched := make(chan struct{})
+		go func() {
+			defer close(watched)
+			watchReleases(watching, cfg, settings.configPath, *setup.releases, time.Hour)
+		}()
+		defer func() { endWatch(); <-watched }()
+	}
 	select {
 	case err := <-result:
 		return err
@@ -111,5 +129,29 @@ func runServerWithSetup(ctx context.Context, cfg config.Config, setup setupEnvir
 			return nil
 		}
 		return err
+	}
+}
+
+// checksReleases reads the update_check setting live, so turning it off needs
+// no restart.
+func checksReleases(configPath string, running config.Config) bool {
+	saved, err := config.LoadSaved(running.DataDir, configPath)
+	return err == nil && saved.UpdateCheck
+}
+
+// watchReleases looks for a newer release; release.Check keeps it to one
+// request a day and stays silent when it fails.
+func watchReleases(ctx context.Context, cfg config.Config, configPath string, source release.Source, every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		if checksReleases(configPath, cfg) {
+			release.Check(ctx, cfg.DataDir, source, time.Now())
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
 	}
 }
