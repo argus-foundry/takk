@@ -1,14 +1,17 @@
-// Board mod: a counts band, a command named after PRODUCT, and an idle wake when a human answers.
+// Board mod: a counts band, a command named after PRODUCT, an idle wake when a human answers,
+// and a hint to consider the board on turns the person did not start.
 //
 // Every hook passes through to `next` and never throws: a stopped service, a
 // missing credential or any bug here must not change how the session behaves.
 // `$` only goes to top-level function declarations, which is what
 // `claude plugin validate` follows. No hook awaits delivery: polling is a
 // single-flight timer, and the wake is a fixed hint, never human text.
+// The board hint only adds context; the rules are in hint.ts.
 import { atom, read, update } from 'claude-code'
 import type { Hook, Register } from 'claude-code'
 import type { Status } from '../types'
-import { PRODUCT, cliPath, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
+import { decideHint, isAutomatedOrigin, readHistory, type Hint } from './hint'
+import { PRODUCT, appendServerLog, cliPath, hintThresholds, transcriptTail, connect, disabled, healthy, paneSnapshot, pollBoard, setWakeClaim, type Connection, type PaneSnapshot } from './connect'
 import { isDecideTab, isLoopbackLink, paneHost, mask, pageRendered, assetReport, paneVisibility, trailingNote, type PaneVisibility, shapeOf, tabIdOf, tabsOf, textOf, ticketConsumed, type TabRef } from './pane'
 import { POLL_MS, STARTUP_RETRY_MS, Waker, type WakeEnv } from './wake'
 
@@ -91,6 +94,24 @@ async function safe(work: () => Promise<unknown>): Promise<void> {
   } catch {
     // fail open
   }
+}
+
+/** The hint for a turn the person did not start; any failure means none. */
+async function boardHint($: Engine): Promise<Hint | undefined> {
+  try {
+    if (await disabled($)) return undefined
+    const transcript = await transcriptTail($, text => readHistory(text).sawPerson)
+    return decideHint({ transcript, now: await $.clock.now(), product: PRODUCT, ...(await hintThresholds($)) })
+  } catch {
+    return undefined
+  }
+}
+
+/** One line per hint, for tuning the thresholds. It carries no message text. */
+async function logHint($: Engine, hint: Hint, origin: string): Promise<void> {
+  const line = `${new Date(await $.clock.now()).toISOString()} Board hint: trigger=${hint.trigger} session=${await $.session.id()} origin=${origin} turns=${hint.turns} away_minutes=${hint.awayMinutes}`
+  await safe(async () => $.ui.log(`${PRODUCT}: ${line}`, { to: 'debug' }))
+  await appendServerLog($, line)
 }
 
 async function start($: Engine, m: Mod): Promise<void> {
@@ -400,7 +421,14 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    if (!next.origin.isByPerson) return next(e)
+    if (!next.origin.isByPerson) {
+      // A delivery into a running turn (`turnId`) does not start one.
+      const hint = e.turnId === undefined && isAutomatedOrigin(e.origin.kind) ? await boardHint($) : undefined
+      if (!hint) return next(e)
+      const result = await next({ ...e, context: [...(e.context ?? []), hint.text] })
+      if (result.drop === undefined) await safe(() => logHint($, hint, e.origin.kind))
+      return result
+    }
     m.humanPrompts += 1
     try {
       return await next(e)

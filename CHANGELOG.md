@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-07
+
+### Added
+
+- Claude Code agents now get a hint to consider the board when a turn starts without you, either because their last question got no reply or because you have been away for several turns. It is only a hint. Tune it with **Board reminder: turns** and **Board reminder: minutes away** in Settings. [#78](https://github.com/argus-foundry/takk/pull/78)
+
 ## [1.2.2] - 2026-12-07
 
 ### Added
@@ -347,7 +353,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/argus-foundry/takk/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/argus-foundry/takk/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/argus-foundry/takk/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/argus-foundry/takk/compare/v1.1.1...v1.2.0

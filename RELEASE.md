@@ -118,6 +118,16 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.3.0
+
+**A reminder to use the board when you are away.** On a Claude Code turn you did not start (a background task or sub-agent reporting back, a scheduled wakeup, a plugin or another session sending a message), the plugin may add a hint for the agent to consider the board: when its last question got no reply, or when at least 3 turns in a row have started without you and your last message is more than 5 minutes old. It never blocks a prompt, and stays quiet if the agent already posted or updated an item. See [board reminder on unattended turns](docs/plugin.md#board-reminder-on-unattended-turns).
+
+- Two new settings, `hint.turns` (3) and `hint.away_minutes` (5), in Settings or the `[hint]` table of `config.toml`.
+- Each hint is logged to `server.log` in the data directory, without message text.
+- No REST, MCP, CLI or `embed` API change. Plugin 1.3.0.
+- **Plugin users:** run `claude plugin update takk@takk`, restart Claude Code and run `/takk:quickstart`. Then run `~/.takk/bin/takk stop` and `/takk:quickstart` again so the server shows the new settings.
+- **Embedding hosts and checkout users:** no action beyond the usual upgrade.
+
 ### v1.2.2
 
 **Board data moves to `~/.takk/data`.** The default data directory is now `~/.takk/data` on every platform, next to the plugin's binary in `~/.takk/bin`. Previously it was `~/Library/Application Support/takk` on macOS and `~/.config/takk` on Linux. The first run of the new CLI without `--data-dir` or `TAKK_DATA_DIR` moves the old folder:
