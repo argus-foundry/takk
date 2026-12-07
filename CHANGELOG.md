@@ -8,7 +8,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Changed
 
-- A host that serves Decide on its own origin, such as Argus, can now show it in a frame. Other sites still cannot, and Settings cannot be framed at all. In a frame there is no **Submit & close** (its shortcut submits), the host's return link opens in the whole window and Settings opens in a new tab.
+- A host that serves Decide on its own origin, such as Argus, can now show it in a frame. Other sites still cannot, and Settings cannot be framed at all. In a frame there is no **Submit & close** (its shortcut submits), the host's return link opens in the whole window and Settings opens in a new tab. [#83](https://github.com/argus-foundry/takk/pull/83)
 
 ## [1.4.3] - 2026-12-07
 
