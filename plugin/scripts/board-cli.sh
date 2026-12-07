@@ -114,7 +114,10 @@ download() {
         reason="$asset did not report v$version"
         return 1
     fi
-    mv -f "$download_file" "$managed"
+    if ! mv -f "$download_file" "$managed"; then
+        reason="$managed could not be replaced"
+        return 1
+    fi
     download_file=
 }
 
@@ -132,7 +135,10 @@ go_install() {
         GOFLAGS="${GOFLAGS:+$GOFLAGS }-modcacherw" \
         go install "$module/cmd/$name@v$version" >&2 || return 1
     [ -f "$stage_dir/$name" ] && [ -x "$stage_dir/$name" ] || return 1
-    mv -f "$stage_dir/$name" "$managed"
+    if ! mv -f "$stage_dir/$name" "$managed"; then
+        reason="$managed could not be replaced"
+        return 1
+    fi
 }
 
 # Makes the managed binary match the plugin's version, or exits.

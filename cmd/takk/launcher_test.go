@@ -302,6 +302,36 @@ func TestLauncherRejectsChecksumMismatch(t *testing.T) {
 	}
 }
 
+func TestLauncherRejectsWrongVersionAsset(t *testing.T) {
+	r := newLauncherRig(t, "Linux", "x86_64")
+	r.publish(brand.Name+"-linux-amd64", fakeCLI("0.0.1", "stale"), "")
+	out, err := r.run("quickstart")
+	if err == nil || !strings.Contains(out, "did not report v"+r.version) {
+		t.Fatalf("wrong-version asset: %q (%v)", out, err)
+	}
+	if names := r.binDir(); len(names) != 0 {
+		t.Fatalf("managed bin folder holds %q", names)
+	}
+}
+
+// The checksum lookup must pick the line for this platform's file, including
+// a binary-mode "*name" entry, not just the first line.
+func TestLauncherMatchesChecksumByFileName(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "x86_64")
+	asset := brand.Name + "-darwin-amd64"
+	body := fakeCLI(r.version, "picked")
+	digest := sha256.Sum256([]byte(body))
+	r.publish(brand.Name+"-darwin-arm64", fakeCLI(r.version, "decoy"), "")
+	r.publish(brand.Name+"-darwin-amd64-extra", body, strings.Repeat("1", 64))
+	r.publish("*"+asset, body, hex.EncodeToString(digest[:]))
+	if err := os.Rename(filepath.Join(r.release, "*"+asset), filepath.Join(r.release, asset)); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := r.run("quickstart"); err != nil || !strings.HasSuffix(out, "picked quickstart") {
+		t.Fatalf("binary-mode checksum entry: %q (%v)", out, err)
+	}
+}
+
 func TestLauncherReusesAndUpgradesManagedBinary(t *testing.T) {
 	r := newLauncherRig(t, "Darwin", "arm64")
 	r.publish(brand.Name+"-darwin-arm64", fakeCLI(r.version, "new"), "")

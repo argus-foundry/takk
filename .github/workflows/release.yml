@@ -62,8 +62,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A new release stays a draft until every asset is attached. On a
+          # rerun, binaries go up before checksums.txt, so a download never
+          # pairs a new checksum with an old binary.
+          created=false
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --title "$TAG" \
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" \
               --notes "See the $TAG section of [RELEASE.md](https://github.com/${GITHUB_REPOSITORY}/blob/$TAG/RELEASE.md#release-notes)."
+            created=true
           fi
-          gh release upload "$TAG" dist/* --clobber
+          for file in dist/*; do
+            [ "$file" = dist/checksums.txt ] || gh release upload "$TAG" "$file" --clobber
+          done
+          gh release upload "$TAG" dist/checksums.txt --clobber
+          if [ "$created" = true ]; then
+            gh release edit "$TAG" --draft=false
+          fi
