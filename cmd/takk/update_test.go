@@ -88,7 +88,7 @@ func (r updateRig) script(name, version string) string {
 
 func (r updateRig) start() {
 	r.t.Helper()
-	if _, err := startServer(r.t.Context(), r.data, r.target, false); err != nil {
+	if _, err := startServer(r.t.Context(), r.data, r.target, pendingSwap{}); err != nil {
 		r.t.Fatal(err)
 	}
 }
@@ -394,5 +394,76 @@ func TestPluginUpdateUpgradesARunningServer(t *testing.T) {
 	}
 	if version, reason := release.Failure(data); version != "" {
 		t.Fatalf("recorded a failure: %s %s", version, reason)
+	}
+}
+
+func TestRollbackOutlivesTheTimeAllowed(t *testing.T) {
+	r := newUpdateRig(t)
+	r.build(brand.Name, "v1.0.0")
+	r.start()
+	defer func(was time.Duration) { swapTimeout = was }(swapTimeout)
+	swapTimeout = 3 * time.Second
+	// The new server stays up without ever answering, until the time is spent.
+	hung := filepath.Join(r.bin, ".hung")
+	body := "#!/bin/sh\n[ \"$1\" = --version ] && { echo '" + brand.Name + " v1.0.1'; exit 0; }\nexec sleep 30\n"
+	if err := os.WriteFile(hung, []byte(body), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyUpdate(t.Context(), hung, r.target, r.data, io.Discard); err == nil {
+		t.Fatal("a server that never answers was accepted")
+	}
+	if r.installed() != "v1.0.0" || r.serving() != "v1.0.0" {
+		t.Fatalf("installed %s, serving %q", r.installed(), r.serving())
+	}
+	r.clean()
+}
+
+func TestFailedRestoreIsFinishedLater(t *testing.T) {
+	r := newUpdateRig(t)
+	r.build(brand.Name, "v1.0.0")
+	r.start()
+	// Another process takes the port as the new server fails, so the old one
+	// cannot come back either.
+	port := os.Getenv(brand.EnvPrefix() + "PORT")
+	broken := r.script(".broken", "v1.0.1")
+	blocker := make(chan net.Listener, 1)
+	go func() {
+		for {
+			if listener, err := net.Listen("tcp", "127.0.0.1:"+port); err == nil {
+				blocker <- listener
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	err := applyUpdate(t.Context(), broken, r.target, r.data, io.Discard)
+	listener := <-blocker
+	if err == nil || !strings.Contains(err.Error(), "previous server did not start") {
+		listener.Close()
+		t.Skipf("the port was not taken in time: %v", err)
+	}
+	listener.Close()
+	if err := applyUpdate(t.Context(), r.target, r.target, r.data, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if r.installed() != "v1.0.0" || r.serving() != "v1.0.0" {
+		t.Fatalf("installed %s, serving %q", r.installed(), r.serving())
+	}
+	r.clean()
+}
+
+func TestRestartKeepsTheServersEnvironment(t *testing.T) {
+	r := newUpdateRig(t)
+	r.build(brand.Name, "v1.0.0")
+	r.start()
+	port := os.Getenv(brand.EnvPrefix() + "PORT")
+	// The upgrading session does not have the port the server was started on.
+	t.Setenv(brand.EnvPrefix()+"PORT", "1")
+	if err := applyUpdate(t.Context(), r.build(".staged", "v1.0.1"), r.target, r.data, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	record, active, err := managedServer(t.Context(), r.data)
+	if err != nil || !active || !strings.HasSuffix(record.Origin, ":"+port) {
+		t.Fatalf("restarted at %q (%v)", record.Origin, err)
 	}
 }

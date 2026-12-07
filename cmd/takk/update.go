@@ -33,7 +33,13 @@ const previousSuffix = ".previous"
 type pendingSwap struct {
 	Running bool `json:"running"`
 	Launchd bool `json:"launchd"`
+	// Env is the environment the server ran with; nil for a server older
+	// than this record, which restarts with the caller's.
+	Env map[string]string `json:"env"`
 }
+
+// swapTimeout bounds replacing the binary and restarting, and again restoring.
+var swapTimeout = time.Minute
 
 // binaryVersion asks a board CLI which release it is.
 func binaryVersion(ctx context.Context, path string) (string, error) {
@@ -98,20 +104,20 @@ func staleServer(ctx context.Context, dir, target, want string) (pendingSwap, er
 			return found, err
 		}
 	}
-	return pendingSwap{Running: true, Launchd: record.Launchd}, nil
+	return pendingSwap{Running: true, Launchd: record.Launchd, Env: record.Env}, nil
 }
 
 // startServer starts binary as the server for dir, the way the previous one
 // ran, and waits for it to answer.
-func startServer(ctx context.Context, dir, binary string, launchd bool) (serverRecord, error) {
-	if launchd {
+func startServer(ctx context.Context, dir, binary string, how pendingSwap) (serverRecord, error) {
+	if how.Launchd {
 		agent, err := localAgent()
 		if err != nil {
 			return serverRecord{}, err
 		}
 		return startAgent(ctx, agent, dir)
 	}
-	cmd, exited, err := spawnServer(binary, dir)
+	cmd, exited, err := spawnServer(binary, dir, how.Env)
 	if err != nil {
 		return serverRecord{}, err
 	}
@@ -145,7 +151,7 @@ func restartServer(ctx context.Context, dir, binary, want string, how pendingSwa
 			return err
 		}
 	}
-	record, err := startServer(ctx, dir, binary, how.Launchd)
+	record, err := startServer(ctx, dir, binary, how)
 	if err != nil {
 		return err
 	}
@@ -173,6 +179,8 @@ func restartOlderServer(ctx context.Context, dir string, out io.Writer) error {
 	if err != nil || !how.Running {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), swapTimeout)
+	defer cancel()
 	if err := restartServer(ctx, dir, binary, embed.Version, how); err != nil {
 		return fmt.Errorf("could not restart the server on %s: %w", embed.Version, err)
 	}
@@ -193,6 +201,19 @@ func applyUpdate(ctx context.Context, staged, target, dir string, out io.Writer)
 		return err
 	}
 	defer lock.Close()
+	// The binary can serve several data directories, so lock it too.
+	bin, err := os.Open(filepath.Dir(target))
+	if err != nil {
+		return err
+	}
+	defer bin.Close()
+	if err := unix.Flock(int(bin.Fd()), unix.LOCK_EX); err != nil {
+		return err
+	}
+	// From here neither the time spent waiting nor Ctrl-C may stop the swap
+	// halfway.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), swapTimeout)
+	defer cancel()
 
 	installed, err := binaryVersion(ctx, target)
 	if err != nil {
@@ -222,18 +243,27 @@ func applyUpdate(ctx context.Context, staged, target, dir string, out io.Writer)
 	}
 	// restore puts the previous binary and server back after a failure.
 	restore := func(cause error) error {
+		// The failure may be that time ran out, so restoring gets its own.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), swapTimeout)
+		defer cancel()
 		if _, active, _ := managedServer(ctx, dir); active && how.Running {
 			cause = errors.Join(cause, stopServer(ctx, dir, how.Launchd))
 		}
 		if _, statErr := os.Stat(previous); swapped && statErr == nil {
 			cause = errors.Join(cause, os.Rename(previous, target))
 		}
+		down := false
 		if how.Running {
-			if _, startErr := startServer(ctx, dir, target, how.Launchd); startErr != nil {
+			if _, startErr := startServer(ctx, dir, target, how); startErr != nil {
 				cause = errors.Join(cause, fmt.Errorf("the previous server did not start: %w", startErr))
+				down = true
 			}
 		}
-		_ = os.Remove(marker)
+		// A server that should be running and is not keeps the marker, so the
+		// next launch starts it.
+		if !down {
+			_ = os.Remove(marker)
+		}
 		_ = release.RecordFailure(dir, want, cause.Error())
 		return fmt.Errorf("could not update to %s, so %s is still in use: %w", want, brand.Name, cause)
 	}

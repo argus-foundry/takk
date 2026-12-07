@@ -17,5 +17,5 @@
 ## 4. Release
 
 - [x] 4.1 Docs, plugin 1.4.0, RELEASE.md, CHANGELOG and site page, site demo
-- [ ] 4.2 End-to-end update test, screenshots, full suite and e2e
-- [ ] 4.3 Review, archive the change, open the PR
+- [x] 4.2 End-to-end update test, screenshots, full suite and e2e
+- [x] 4.3 Review, archive the change, open the PR

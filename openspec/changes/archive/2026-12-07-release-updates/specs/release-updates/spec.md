@@ -19,6 +19,15 @@ When the plugin launches MCP and the plugin-managed binary is the CLI in use and
 - **WHEN** the recorded CLI is a checkout's binary
 - **THEN** the launcher downloads nothing and runs that binary.
 
+### Requirement: A failed release is not retried at once
+
+After a release failed to install, MCP launches SHALL NOT try it again for an hour, and a failure to replace the binary SHALL NOT be retried by building the same release another way. A managed binary that cannot report its version SHALL be replaced.
+
+#### Scenario: Broken release
+
+- **WHEN** the new server does not start and another session launches MCP a minute later
+- **THEN** that session uses the old binary and nothing is downloaded or restarted.
+
 ### Requirement: An update is all or nothing
 
 Replacing the managed binary and restarting its server SHALL end with either the new binary installed and, if a server was running, a healthy server reporting the new version, or the previous binary restored and, if a server was running, the previous server running again. A failed or interrupted download SHALL leave the existing binary untouched. A failed update SHALL record one line naming the release and the reason, which a successful update removes. A server that is stopped SHALL stay stopped.

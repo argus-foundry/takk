@@ -49,4 +49,7 @@ The standalone server asks `api.github.com/repos/<repo>/releases/latest`, with n
 
 - A new server may migrate the database before failing; the restored old binary then opens a newer schema. Migrations are additive, and a failure after migration is unlikely.
 - Anyone who can publish a release can ship a binary; checksums guard transfer, not the publisher. Same trust as quickstart today.
+- The swap has its own deadline, ignores Ctrl-C once it starts, and restoring gets a fresh one. If the previous server does not come back, the pending marker stays so the next launch starts it.
+- A server records the product environment variables it started with (never credentials), and an upgrade restarts it with them. A 1.3.0 server has no such record, so that one upgrade restarts it with the upgrading session's environment.
+- Quickstart restarting an older server has no older binary to return to; it reports the failure.
 - A 1.3.0 server has no `/api/v1/release`; the band ignores the 404.

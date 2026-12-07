@@ -68,7 +68,7 @@ func newLauncherRig(t *testing.T, osName, arch string) *launcherRig {
 	}
 	// Link only the tools the launcher uses, so a Go or takk elsewhere on the
 	// host PATH cannot leak into the test.
-	for _, tool := range []string{"sh", "cat", "sed", "head", "awk", "mkdir", "rm", "mv", "chmod", "dirname", "grep", "sha256sum", "shasum", "perl"} {
+	for _, tool := range []string{"sh", "cat", "sed", "head", "awk", "mkdir", "rm", "mv", "chmod", "dirname", "grep", "find", "sha256sum", "shasum", "perl"} {
 		if path, err := exec.LookPath(tool); err == nil {
 			if err := os.Symlink(path, filepath.Join(r.bin, tool)); err != nil {
 				t.Fatal(err)
@@ -590,5 +590,54 @@ func TestLauncherQuickstartKeepsANewerBinary(t *testing.T) {
 	r.installed("99.0.0", "newer")
 	if out, err := r.run("quickstart"); err != nil || out != "newer quickstart" || len(r.calls()) != 0 {
 		t.Fatalf("newer binary: %q (%v), calls %q", out, err, r.calls())
+	}
+}
+
+// refusingCLI is a release whose apply-update fails, as when its server does
+// not start.
+func refusingCLI(version string) string {
+	return strings.Replace(fakeCLI(version, "new"), "apply-update) ", "apply-update) printf 'refused\\n' >>\"$FAKE_LOG\"; exit 1; ", 1)
+}
+
+func TestLauncherDoesNotRetryAFailedSwap(t *testing.T) {
+	for _, command := range []string{"mcp", "quickstart"} {
+		t.Run(command, func(t *testing.T) {
+			r := newLauncherRig(t, "Darwin", "arm64")
+			data := r.installed("0.0.1", "old")
+			r.publish(brand.Name+"-darwin-arm64", refusingCLI(r.version), "")
+			r.write(filepath.Join(r.bin, "go"), "#!/bin/sh\nprintf 'go %s\\n' \"$*\" >>\"$FAKE_LOG\"\nexit 1\n")
+			if _, err := r.run(command); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, "the refusal and cleanup", func() bool {
+				return slices.Contains(r.calls(), "refused") && len(r.binDir()) == 1
+			})
+			if command == "mcp" {
+				waitFor(t, "the error", func() bool {
+					line, _ := os.ReadFile(filepath.Join(data, "update-error"))
+					return strings.HasPrefix(string(line), "v"+r.version+" the new binary")
+				})
+				// The next session leaves the failed release alone for a while.
+				before := len(r.calls())
+				if out, err := r.run("mcp"); err != nil || out != "old mcp" || len(r.calls()) != before {
+					t.Fatalf("retried: %q (%v) %q", out, err, r.calls())
+				}
+			}
+			for _, call := range r.calls() {
+				if strings.HasPrefix(call, "go ") {
+					t.Fatalf("fell back to Go after a failed swap: %q", r.calls())
+				}
+			}
+		})
+	}
+}
+
+func TestLauncherQuickstartRepairsABrokenBinary(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	r.installed("0.0.1", "old")
+	r.write(r.managed(), "#!/bin/sh\nexit 126\n")
+	r.publish(brand.Name+"-darwin-arm64", fakeCLI(r.version, "new"), "")
+	if out, err := r.run("quickstart"); err != nil || !strings.HasSuffix(out, "new quickstart") {
+		t.Fatalf("repair: %q (%v)", out, err)
 	}
 }

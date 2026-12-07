@@ -116,7 +116,7 @@ The CLI SHALL provide `open`, also reachable as `./open.sh` in a checkout, that 
 
 ### Requirement: Plugin-managed CLI install
 
-The plugin SHALL keep the CLI it installs at `bin/<product>` inside a product-owned folder `.<product>` in the user's home directory, with the product name derived from the module path. The plugin's version SHALL equal the release version it installs. On quickstart outside a checkout, the plugin SHALL reuse the managed binary when its `--version` reports that release, and otherwise SHALL install that release. It SHALL detect the platform from the operating system and machine name, mapping `Darwin` and `Linux` to `darwin` and `linux`, and `x86_64` or `amd64` to `amd64` and `arm64` or `aarch64` to `arm64`. For a supported platform it SHALL download the release's binary and checksums file over HTTPS, SHALL install the binary only when its SHA-256 digest matches the checksums entry for that file and the binary reports the expected version, and SHALL replace any existing binary with a single rename in the same folder, leaving no temporary file. When the platform is unsupported, or the download, checksum or version check fails, the plugin SHALL fall back to `go install` of the same version with `GOBIN` set to a staging folder inside the managed `bin` folder, `GOPATH`, `GOMODCACHE` and `GOCACHE` set inside the managed folder and module cache files left writable, and SHALL then move the binary into place with the same rename. The plugin SHALL NOT write under the user's Go path. When both the download and Go are unavailable, quickstart SHALL fail with one message naming the release, the platform and how to install Go. When an upgrade cannot be fetched but a managed binary exists, quickstart SHALL warn and continue with that binary. Other launcher commands SHALL use the recorded CLI path, then the managed binary, then the CLI on PATH, then a checkout's built binary, and SHALL NOT download anything. The mod's service autostart SHALL launch the recorded CLI path, falling back to the CLI on PATH.
+The plugin SHALL keep the CLI it installs at `bin/<product>` inside a product-owned folder `.<product>` in the user's home directory, with the product name derived from the module path. The plugin's version SHALL equal the release version it installs. On quickstart outside a checkout, the plugin SHALL reuse the managed binary when its `--version` reports that release or a newer one, and otherwise SHALL install that release, restarting a running server that is on an older release under the all-or-nothing rule of `release-updates`. It SHALL detect the platform from the operating system and machine name, mapping `Darwin` and `Linux` to `darwin` and `linux`, and `x86_64` or `amd64` to `amd64` and `arm64` or `aarch64` to `arm64`. For a supported platform it SHALL download the release's binary and checksums file over HTTPS, SHALL install the binary only when its SHA-256 digest matches the checksums entry for that file and the binary reports the expected version, and SHALL replace any existing binary with a single rename in the same folder, leaving no temporary file. When the platform is unsupported, or the download, checksum or version check fails, the plugin SHALL fall back to `go install` of the same version with `GOBIN` set to a staging folder inside the managed `bin` folder, `GOPATH`, `GOMODCACHE` and `GOCACHE` set inside the managed folder and module cache files left writable, and SHALL then move the binary into place with the same rename. The plugin SHALL NOT write under the user's Go path. When both the download and Go are unavailable, quickstart SHALL fail with one message naming the release, the platform and how to install Go. When an upgrade cannot be fetched but a managed binary exists, quickstart SHALL warn and continue with that binary. Other launcher commands SHALL use the recorded CLI path, then the managed binary, then the CLI on PATH, then a checkout's built binary. They SHALL NOT download anything, except that the MCP launch SHALL upgrade an older managed binary in the background as `release-updates` describes. The mod's service autostart SHALL launch the recorded CLI path, falling back to the CLI on PATH.
 
 #### Scenario: First install without Go
 
@@ -131,7 +131,7 @@ The plugin SHALL keep the CLI it installs at `bin/<product>` inside a product-ow
 #### Scenario: Upgrade after a plugin update
 
 - **WHEN** the managed binary reports an older version than the plugin
-- **THEN** quickstart installs the new release over it with one rename and leaves no temporary file in the folder.
+- **THEN** quickstart installs the new release over it with one rename, restarts a running older server and leaves no temporary file in the folder.
 
 #### Scenario: Checksum mismatch
 
@@ -150,7 +150,7 @@ The plugin SHALL keep the CLI it installs at `bin/<product>` inside a product-ow
 
 #### Scenario: MCP launch stays offline
 
-- **WHEN** the plugin launches MCP and no CLI path is recorded
+- **WHEN** the plugin launches MCP, no CLI path is recorded and the managed binary is not older than the plugin
 - **THEN** it runs the managed binary if present, otherwise the CLI on PATH, without any network access.
 
 ### Requirement: Published release binaries

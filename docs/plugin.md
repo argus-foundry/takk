@@ -149,7 +149,8 @@ MCP process until its next start.
 
 It is all or nothing. If the new binary cannot be fetched or its server does not
 start, the previous binary and server stay, and the band shows one line saying
-why. Details are in `update.log` in the data directory. A stopped server stays
+why; MCP launches leave that release alone for an hour. Details are in
+`update.log` in the data directory. A stopped server stays
 stopped. A checkout or other CLI that quickstart recorded is left alone, as is
 everything when the plugin is turned off for the session.
 
