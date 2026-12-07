@@ -9,6 +9,11 @@ build:
 	mkdir -p bin
 	version_output=$$(go run ./cmd/takk --version) && go build -o "bin/$${version_output%% *}" ./cmd/takk
 
+# Rewrite the product site's changelog page from CHANGELOG.md.
+.PHONY: site-changelog
+site-changelog:
+	go test ./internal/changelog -run TestSitePage -count=1 -args -update
+
 test:
 	go test ./...
 
