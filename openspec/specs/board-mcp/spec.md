@@ -241,3 +241,12 @@ The server instructions, the `board_post` description and the bundled board-usag
 - **WHEN** a session starts and lists the tools
 - **THEN** the instructions and the `board_post` description both warn against double quotes inside string values and describe `fields.blocking`
 
+### Requirement: Stdio replies survive end of input
+
+When standard input ends, the `mcp` subcommand SHALL write the reply to every request it has already read before it exits, waiting at most five seconds for replies still being prepared.
+
+#### Scenario: A single piped request
+
+- **WHEN** a client writes one `initialize` request and closes standard input
+- **THEN** the reply is written to standard output and the process exits successfully.
+

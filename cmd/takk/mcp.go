@@ -12,15 +12,15 @@ import (
 	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/config"
 	"github.com/argus-foundry/takk/internal/mcp"
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func runMCP(ctx context.Context) error {
+	transport := mcp.StdioTransport(os.Stdin, os.Stdout)
 	if mcp.IsDisabled(os.Getenv) {
-		return mcp.ServeDisabled(ctx, &sdk.StdioTransport{})
+		return mcp.ServeDisabled(ctx, transport)
 	}
 	go registerEagerly(ctx)
-	return mcp.Proxy(ctx, mcpConnection, mcpStartConnection, &sdk.StdioTransport{})
+	return mcp.Proxy(ctx, mcpConnection, mcpStartConnection, transport)
 }
 
 const (

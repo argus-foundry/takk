@@ -21,6 +21,7 @@ download_file=
 checksums_file=
 stage_dir=
 reason=
+retry='rerun quickstart'
 
 say() {
     printf '%s\n' "$*" >&2
@@ -190,11 +191,19 @@ provision() {
     fi
     found=$(platform || printf '%s/%s' "$(uname -s)" "$(uname -m)")
     if command -v go >/dev/null 2>&1; then
-        say "Could not install the board CLI v$version for $found: $reason, and the Go build failed. Check your network, then rerun quickstart."
+        say "Could not install the board CLI v$version for $found: $reason, and the Go build failed. Check your network, then $retry."
     else
-        say "Could not install the board CLI v$version for $found: $reason. Go can build it instead: Install Go from https://go.dev/dl/, then rerun quickstart."
+        say "Could not install the board CLI v$version for $found: $reason. Go can build it instead: Install Go from https://go.dev/dl/, then $retry."
     fi
     exit 1
+}
+
+# Succeeds when the plugin is turned off for this session.
+disabled() {
+    case "$(printf '%s' "${TAKK_PLUGIN_DISABLED:-}" | awk '{ print tolower($1) }')" in
+        1 | true | yes) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 # Runs in the background: brings an older managed binary to the plugin's
@@ -233,9 +242,9 @@ failed_recently() {
 follow_plugin() {
     [ -n "$managed" ] && [ -n "$version" ] && [ -n "$data_dir" ] || return 0
     [ -f "$managed" ] && [ -x "$managed" ] || return 0
-    case "$(printf '%s' "${TAKK_PLUGIN_DISABLED:-}" | awk '{ print tolower($1) }')" in
-        1 | true | yes) return 0 ;;
-    esac
+    if disabled; then
+        return 0
+    fi
     if [ -r "$data_dir/cli-path" ]; then
         recorded=$(cat "$data_dir/cli-path")
         if [ -x "$recorded" ] && [ ! "$recorded" -ef "$managed" ]; then
@@ -308,6 +317,16 @@ if command -v "$name" >/dev/null 2>&1; then
 fi
 if [ "$checkout" = true ] && [ -x "bin/$name" ]; then
     exec "bin/$name" "$command" "$@"
+fi
+
+# A fresh install: Claude Code starts this server before quickstart can run and
+# does not start a failed one again, so install the CLI now and serve from it.
+# Standard input holds the client's first request, so nothing here may read it.
+if [ "$command" = mcp ] && ! disabled; then
+    retry='run /mcp in Claude Code and reconnect this server'
+    provision </dev/null
+    cleanup
+    exec "$managed" mcp "$@"
 fi
 
 printf '%s\n' 'The board CLI is missing. Run the quickstart skill, then reload the plugin.' >&2

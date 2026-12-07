@@ -4,6 +4,13 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-07
+
+### Fixed
+
+- On a fresh install, the session you run `/takk:quickstart` in now has the board tools. Before, they never loaded until you reconnected or restarted. To make that work, the plugin now downloads its verified binary when the first session starts, not only during quickstart. [#80](https://github.com/argus-foundry/takk/pull/80)
+- `takk mcp` answers a piped request before it exits. Before, it printed nothing. [#80](https://github.com/argus-foundry/takk/pull/80)
+
 ## [1.4.0] - 2026-12-07
 
 ### Added
@@ -364,7 +371,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/argus-foundry/takk/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/argus-foundry/takk/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/argus-foundry/takk/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/argus-foundry/takk/compare/v1.2.1...v1.2.2

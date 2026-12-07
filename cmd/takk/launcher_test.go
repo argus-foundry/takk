@@ -373,8 +373,8 @@ func TestLauncherWithoutDownloadOrGo(t *testing.T) {
 
 func TestLauncherOtherCommandsStayOffline(t *testing.T) {
 	r := newLauncherRig(t, "Darwin", "arm64")
-	if out, err := r.run("mcp"); err == nil || !strings.Contains(out, "Run the quickstart skill") {
-		t.Fatalf("no CLI: %q (%v)", out, err)
+	if out, err := r.run("open"); err == nil || !strings.Contains(out, "Run the quickstart skill") || len(r.calls()) != 0 {
+		t.Fatalf("no CLI: %q (%v), calls %q", out, err, r.calls())
 	}
 	r.write(filepath.Join(r.bin, brand.Name), fakeCLI(r.version, "path"))
 	if out, err := r.run("mcp"); err != nil || out != "path mcp" {
@@ -389,6 +389,48 @@ func TestLauncherOtherCommandsStayOffline(t *testing.T) {
 	}
 	if calls := r.calls(); len(calls) != 0 {
 		t.Fatalf("a non-quickstart launch reached the network: %q", calls)
+	}
+}
+
+// Claude Code starts the MCP server before quickstart can run and does not
+// retry a failed one, so a fresh install has to serve from the first launch.
+func TestLauncherFirstMCPLaunchInstalls(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	// Echo standard input, so the test sees that provisioning left it alone.
+	// Its --version reads standard input too, as any provisioning step might.
+	body := strings.Replace(fakeCLI(r.version, "new"), "case \"$1\" in\n--version) ", "case \"$1\" in\nmcp) cat ;;\n--version) cat >/dev/null; ", 1)
+	r.publish(brand.Name+"-darwin-arm64", body, "")
+	cmd := exec.CommandContext(t.Context(), r.launcher, "mcp")
+	cmd.Dir, cmd.Env = r.home, r.env
+	cmd.Stdin = strings.NewReader("request\n")
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	stdout, err := cmd.Output()
+	if err != nil || string(stdout) != "request\n" {
+		t.Fatalf("first launch: stdout %q, stderr %q (%v)", stdout, stderr.String(), err)
+	}
+	if r.managedBody() != body || len(r.binDir()) != 1 {
+		t.Fatalf("managed bin folder holds %q", r.binDir())
+	}
+}
+
+func TestLauncherFirstMCPLaunchCannotInstall(t *testing.T) {
+	r := newLauncherRig(t, "Linux", "aarch64")
+	out, err := r.run("mcp")
+	if err == nil || !strings.Contains(out, "v"+r.version) || !strings.Contains(out, "/mcp") {
+		t.Fatalf("offline first launch: %q (%v)", out, err)
+	}
+	if names := r.binDir(); len(names) != 0 {
+		t.Fatalf("managed bin folder holds %q", names)
+	}
+}
+
+func TestLauncherDisabledPluginDoesNotInstall(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	r.publish(brand.Name+"-darwin-arm64", fakeCLI(r.version, "new"), "")
+	r.env = append(r.env, brand.EnvPrefix()+"PLUGIN_DISABLED=1")
+	if out, err := r.run("mcp"); err == nil || len(r.calls()) != 0 {
+		t.Fatalf("disabled launch: %q (%v), calls %q", out, err, r.calls())
 	}
 }
 

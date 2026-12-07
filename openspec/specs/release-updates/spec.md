@@ -5,7 +5,7 @@ How a standalone install learns about a newer release and updates itself: the bi
 ## Requirements
 ### Requirement: The managed binary follows the plugin
 
-When the plugin launches MCP and the plugin-managed binary is the CLI in use and reports an older release than the plugin's version, the launcher SHALL run the existing binary for that session without waiting and SHALL, in the background, install the plugin's release by the same checksum-verified download and `go install` fallback as quickstart, then restart a running server that is on an older release. It SHALL NOT download when the managed binary is at the plugin's version or newer, when the recorded CLI is another binary, when no managed binary exists, or when the plugin is disabled for the session.
+When the plugin launches MCP and the plugin-managed binary is the CLI in use and reports an older release than the plugin's version, the launcher SHALL run the existing binary for that session without waiting and SHALL, in the background, install the plugin's release by the same checksum-verified download and `go install` fallback as quickstart, then restart a running server that is on an older release. It SHALL NOT download when the managed binary is at the plugin's version or newer, when the recorded CLI is another binary, when no managed binary exists, or when the plugin is disabled for the session. The one exception for a missing managed binary is the first install described in `easy-quickstart`, when no CLI exists at all.
 
 #### Scenario: Plugin updated
 
@@ -24,7 +24,7 @@ When the plugin launches MCP and the plugin-managed binary is the CLI in use and
 
 ### Requirement: A failed release is not retried at once
 
-After a release failed to install, MCP launches SHALL NOT try it again for an hour, and a failure to replace the binary SHALL NOT be retried by building the same release another way. A managed binary that cannot report its version SHALL be replaced.
+After an upgrade of an installed binary failed, MCP launches SHALL NOT try that release again for an hour, and a failure to replace the binary SHALL NOT be retried by building the same release another way. A managed binary that cannot report its version SHALL be replaced. A failed first install, with no CLI at all, is tried again by the next launch.
 
 #### Scenario: Broken release
 
