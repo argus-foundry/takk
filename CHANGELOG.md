@@ -8,6 +8,10 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 - A changelog, here and on the product site. [#73](https://github.com/argus-foundry/takk/pull/73)
 
+### Fixed
+
+- Cmd+Enter and Ctrl+Enter submit your answers on Decide, including right after you pick an option. Before, the focused card took the key and reopened instead. [#75](https://github.com/argus-foundry/takk/pull/75)
+
 ## [1.2.1] - 2026-12-06
 
 ### Fixed
