@@ -417,7 +417,7 @@ func TestLauncherFirstMCPLaunchInstalls(t *testing.T) {
 func TestLauncherFirstMCPLaunchCannotInstall(t *testing.T) {
 	r := newLauncherRig(t, "Linux", "aarch64")
 	out, err := r.run("mcp")
-	if err == nil || !strings.Contains(out, "v"+r.version) || !strings.Contains(out, "/mcp") {
+	if err == nil || !strings.Contains(out, "v"+r.version) || !strings.Contains(out, "/reload-plugins") {
 		t.Fatalf("offline first launch: %q (%v)", out, err)
 	}
 	if names := r.binDir(); len(names) != 0 {

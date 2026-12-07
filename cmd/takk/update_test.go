@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -10,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -239,7 +242,8 @@ func TestUpdateCommand(t *testing.T) {
 	pluginHint := "claude plugin update " + brand.Name + "@" + brand.Name
 
 	out, err := run("--check")
-	if err != nil || !strings.Contains(out, "v1.5.0 is available") || !strings.Contains(out, pluginHint) || applied {
+	if err != nil || !strings.Contains(out, "v1.5.0 is available") || !strings.Contains(out, pluginHint) ||
+		!strings.Contains(out, "run /reload-plugins in Claude Code") || strings.Contains(out, "restart Claude") || applied {
 		t.Fatalf("check: %q (%v)", out, err)
 	}
 	// No asset is published: nothing changes and the message says how to build.
@@ -283,6 +287,83 @@ func TestUpdateCommand(t *testing.T) {
 	if out, err = run(); err == nil || !strings.Contains(err.Error(), "could not check") || applied {
 		t.Fatalf("offline: %q (%v)", out, err)
 	}
+}
+
+// Real binaries and a real server: each outcome ends with what happened.
+func TestUpdateSaysWhatHappened(t *testing.T) {
+	r := newUpdateRig(t)
+	old, err := os.ReadFile(r.build("old", "v1.0.0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	incoming, err := os.ReadFile(r.build("incoming", "v1.0.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	asset := brand.Name + "-" + runtime.GOOS + "-" + runtime.GOARCH
+	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/latest":
+			_, _ = w.Write([]byte(`{"tag_name":"v1.0.3"}`))
+		case "/download/v1.0.3/checksums.txt":
+			fmt.Fprintf(w, "%x  %s\n", sha256.Sum256(incoming), asset)
+		case "/download/v1.0.3/" + asset:
+			_, _ = w.Write(incoming)
+		default:
+			http.NotFound(w, req)
+		}
+	}))
+	defer github.Close()
+	u, err := newUpdater()
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.source = release.Source{Latest: github.URL + "/latest", Downloads: github.URL + "/download", Client: github.Client()}
+	u.binary, u.pluginVersion = r.target, func(context.Context) string { return "" }
+	install := func(body []byte) {
+		t.Helper()
+		_ = os.Remove(r.target)
+		if err := os.WriteFile(r.target, body, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expect := func(current, serving, want string, args ...string) {
+		t.Helper()
+		u.current = current
+		var out bytes.Buffer
+		if err := u.run(t.Context(), append([]string{"--data-dir", r.data}, args...), &out, &out); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out.String())
+		}
+		want = strings.ReplaceAll(want, "CLI", brand.Name)
+		if got := strings.ReplaceAll(out.String(), shellQuote(r.target), "PATH"); got != want {
+			t.Fatalf("output = %q, want %q", got, want)
+		}
+		if got := r.serving(); got != serving {
+			t.Fatalf("serving %q, want %q", got, serving)
+		}
+	}
+
+	install(old)
+	r.start()
+	expect("v1.0.0", "v1.0.0", "CLI v1.0.3 is available. You have v1.0.0. Run PATH update to install it.\n", "--check")
+	expect("v1.0.0", "v1.0.3", "Updating CLI from v1.0.0 to v1.0.3.\nUpdated CLI v1.0.0 → v1.0.3 and restarted the server.\n")
+	expect("v1.0.3", "v1.0.3", "CLI v1.0.3 is up to date.\n")
+	expect("v1.0.3", "v1.0.3", "CLI v1.0.3 is up to date.\n", "--check")
+
+	// The binary was replaced while an older server kept running.
+	if err := stopDetached(t.Context(), r.data); err != nil {
+		t.Fatal(err)
+	}
+	install(old)
+	r.start()
+	install(incoming)
+	expect("v1.0.3", "v1.0.3", "CLI v1.0.3 was already installed. Restarted the server on v1.0.3.\n")
+
+	if err := stopDetached(t.Context(), r.data); err != nil {
+		t.Fatal(err)
+	}
+	install(old)
+	expect("v1.0.0", "", "Updating CLI from v1.0.0 to v1.0.3.\nUpdated CLI v1.0.0 → v1.0.3.\n")
 }
 
 func TestWatchReleasesFollowsTheSetting(t *testing.T) {

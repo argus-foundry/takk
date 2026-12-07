@@ -146,7 +146,7 @@ The scripts wrap commands you can also run on `bin/takk` directly. Run `bin/takk
 
 To start completely fresh, run `./uninstall.sh --delete-data` and then `./quickstart.sh`.
 
-The Claude Code plugin updates separately: run `claude plugin update takk@takk` and restart Claude Code. The plugin's hooks and band come from the plugin, but its MCP server is `bin/takk mcp`, so rerun `./quickstart.sh` too when a release changes MCP behavior.
+The Claude Code plugin updates separately: run `claude plugin update takk@takk`, then `/reload-plugins` in Claude Code. The plugin's hooks and band come from the plugin, but its MCP server is `bin/takk mcp`, so rerun `./quickstart.sh` too when a release changes MCP behavior.
 
 ## Keeping the plugin out of a session
 

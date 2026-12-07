@@ -104,7 +104,7 @@ Replace `vX.Y.Z` with the release version in every command.
 
 ### Plugin users
 
-Run `claude plugin update takk@takk` and restart Claude Code. The first MCP launch fetches the binary for the new plugin version and restarts a running server on it.
+Run `claude plugin update takk@takk`, then `/reload-plugins` in Claude Code. The first MCP launch fetches the binary for the new plugin version and restarts a running server on it.
 
 ### Checkout users
 
@@ -117,6 +117,16 @@ Call `embed.New` with the host's data directory and board settings. Pass the ret
 On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.
 
 ## Release notes
+
+### v1.4.2
+
+**Clearer update messages.** `takk update` now ends with what it did, and the guidance says `/reload-plugins` where it said to restart Claude Code.
+
+- After installing a release it prints, for example, `Updated takk v1.4.1 → v1.4.2 and restarted the server.` It says "is up to date" only when it changed nothing.
+- No REST, MCP tool, CLI command or `embed` API change. Plugin 1.4.2.
+- **Plugin users:** run `claude plugin update takk@takk`, then `/reload-plugins` in Claude Code.
+- **Checkout users:** `git pull`, `./quickstart.sh`, `./stop.sh`, `./start.sh`.
+- **Embedding hosts:** no action beyond the usual upgrade.
 
 ### v1.4.1
 

@@ -4,6 +4,16 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-07
+
+### Changed
+
+- Takk now says to run `/reload-plugins` in Claude Code, instead of restarting it or reconnecting from `/mcp`, after a plugin update and when the board tools are missing. [#81](https://github.com/argus-foundry/takk/pull/81)
+
+### Fixed
+
+- `takk update` now ends by naming the release it replaced, the one it installed and whether it restarted the server. It says "is up to date" only when nothing changed. [#81](https://github.com/argus-foundry/takk/pull/81)
+
 ## [1.4.1] - 2026-12-07
 
 ### Fixed
@@ -371,7 +381,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/argus-foundry/takk/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/argus-foundry/takk/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/argus-foundry/takk/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/argus-foundry/takk/compare/v1.2.2...v1.3.0

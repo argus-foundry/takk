@@ -104,7 +104,8 @@ Any other value, or leaving it unset, keeps the plugin on. The band reads
 
 ## Updating
 
-Run `claude plugin update takk@takk` and restart Claude Code. You do not need to
+Run `claude plugin update takk@takk`, then `/reload-plugins` in Claude Code,
+which loads the new plugin and reconnects its MCP server. You do not need to
 rerun quickstart: the first MCP launch of the new plugin fetches the matching
 binary in the background and restarts a running server on it (see
 [the binary follows the plugin](#the-binary-follows-the-plugin)). A checkout is
@@ -114,7 +115,8 @@ When a newer release exists, the band adds a line such as
 `takk v1.5.0 is available · run ~/.takk/bin/takk update`, and Decide shows the
 same notice, which you can dismiss. `takk update` downloads and verifies the
 latest release, restarts the server and, if the plugin is behind, tells you to
-run `claude plugin update takk@takk`. `takk update --check` only reports.
+run `claude plugin update takk@takk` and then `/reload-plugins`.
+`takk update --check` only reports.
 
 The running server asks GitHub's releases API at most once a day and keeps the
 answer in the data directory. The request carries nothing about you or your
@@ -144,16 +146,15 @@ quickstart. On a fresh install, when none of those CLIs exists, that launch
 installs the binary itself, the same verified way, so the session you run
 quickstart in already has the board tools. It does not start the service or
 create board data. If the tools are still missing (for example, you were offline
-when the session started), run `/mcp`, pick the takk server and choose
-**Reconnect**, or restart Claude Code.
+when the session started), run `/reload-plugins`.
 
 ## The binary follows the plugin
 
 When the plugin starts the MCP server and `~/.takk/bin/takk` is older than the
 plugin, the launcher starts the installed binary at once and upgrades behind it:
 it downloads and verifies the matching release (or builds it with Go), puts it
-in place and restarts a running server. The session already open keeps the old
-MCP process until its next start.
+in place and restarts a running server. That launch keeps its old MCP process;
+once the upgrade finishes, `/reload-plugins` or a new session uses the new one.
 
 It is all or nothing. If the new binary cannot be fetched or its server does not
 start, the previous binary and server stay, and the band shows one line saying
