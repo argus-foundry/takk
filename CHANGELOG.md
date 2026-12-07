@@ -8,12 +8,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Added
 
-- Takk tells you when a newer release is out: a one-line notice on Decide, which you can dismiss, and in the Claude Code band, with the command to run. The server asks GitHub once a day and sends nothing about you. Turn it off with **Check for new releases** in Settings.
-- `takk update` installs the latest release in one step: it verifies the download, restarts the server, and tells you if the Claude Code plugin needs updating too. If anything fails, the version you had keeps running.
+- Takk tells you when a newer release is out: a one-line notice on Decide, which you can dismiss, and in the Claude Code band, with the command to run. The server asks GitHub once a day and sends nothing about you. Turn it off with **Check for new releases** in Settings. [#79](https://github.com/argus-foundry/takk/pull/79)
+- `takk update` installs the latest release in one step: it verifies the download, restarts the server, and tells you if the Claude Code plugin needs updating too. If anything fails, the version you had keeps running. [#79](https://github.com/argus-foundry/takk/pull/79)
 
 ### Changed
 
-- After `claude plugin update takk@takk` and a restart, the binary and a running server update themselves. You no longer need to rerun `/takk:quickstart`, or stop the server.
+- After `claude plugin update takk@takk` and a restart, the binary and a running server update themselves. You no longer need to rerun `/takk:quickstart`, or stop the server. [#79](https://github.com/argus-foundry/takk/pull/79)
 
 ## [1.3.0] - 2026-12-07
 
