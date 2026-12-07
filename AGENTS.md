@@ -2,6 +2,7 @@
 
 - Follow OpenSpec. Put behavior changes in deltas, get approval before implementing a new feature, and test against the scenarios before implementing. This bootstrap stops at the CLI skeleton pending Aaron’s approval.
 - Run `openspec validate --all --strict` and `make build test vet` before committing.
+- Every release updates `CHANGELOG.md` in the same pull request: move the Unreleased entries under the new version, then run `make site-changelog` so the site's changelog page matches.
 - Use Go and SQLite for the standalone service. Keep board operations shared across REST, MCP and browser entry points.
 
 ## Rename-cheap naming

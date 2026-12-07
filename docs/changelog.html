@@ -1,0 +1,332 @@
+<!doctype html>
+<!-- Generated from CHANGELOG.md by make site-changelog. Do not edit. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog – Takk</title>
+<meta name="description" content="What changed in each Takk release.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#07070d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="icon" href="site/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site/site.css">
+<link rel="stylesheet" href="site/changelog.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Takk home"><span class="mark" aria-hidden="true">T</span>Takk</a>
+    <nav class="site-nav" aria-label="Site">
+      <ul>
+        <li><a href="./#how">How it works</a></li>
+        <li><a href="./#features">Features</a></li>
+        <li><a href="./#install">Install</a></li>
+        <li><a href="./#docs">Docs</a></li>
+        <li><a href="changelog.html" aria-current="page">Changelog</a></li>
+        <li><a href="https://github.com/argus-foundry/takk">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap changelog">
+<h1>Changelog</h1>
+<p>What changed in each Takk release, newest first. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and Takk uses <a href="https://semver.org/">semantic versioning</a> from 1.0. Upgrade steps for hosts and checkout users are in the <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md">release guide</a>.</p>
+<h2 id="unreleased">Unreleased</h2>
+<h3>Added</h3>
+<ul>
+<li>A changelog, here and on the product site.</li>
+</ul>
+<h2 id="v1.2.0"><a href="https://github.com/argus-foundry/takk/compare/v1.1.1...v1.2.0">1.2.0</a> <time datetime="2026-12-06">2026-12-06</time></h2>
+<h3>Added</h3>
+<ul>
+<li>Ready-built binaries with checksums for each release, for macOS (Apple silicon and Intel) and Linux (x86-64 and ARM64). <a href="https://github.com/argus-foundry/takk/pull/72">#72</a></li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>The Claude Code plugin no longer needs Go. Quickstart downloads the binary for the plugin&#39;s version, checks it and installs it in <code>~/.takk/bin</code>. If it cannot download one, it builds with Go and keeps everything under <code>~/.takk</code>. <a href="https://github.com/argus-foundry/takk/pull/72">#72</a></li>
+<li>The plugin&#39;s version number now matches the Takk release. <a href="https://github.com/argus-foundry/takk/pull/72">#72</a></li>
+</ul>
+<h2 id="v1.1.1"><a href="https://github.com/argus-foundry/takk/compare/v1.1.0...v1.1.1">1.1.1</a> <time datetime="2026-12-06">2026-12-06</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>Decision options can have uppercase ids, such as <code>A</code> and <code>B</code>. <a href="https://github.com/argus-foundry/takk/pull/69">#69</a></li>
+</ul>
+<h2 id="v1.1.0"><a href="https://github.com/argus-foundry/takk/compare/v1.0.0...v1.1.0">1.1.0</a> <time datetime="2026-12-06">2026-12-06</time></h2>
+<h3>Added</h3>
+<ul>
+<li>A first-run card that invites you to try a different theme. <a href="https://github.com/argus-foundry/takk/pull/66">#66</a></li>
+<li>A first-run routing choice, <strong>Allow agents to choose</strong>, which replaces <strong>Named boards only</strong>. <a href="https://github.com/argus-foundry/takk/pull/66">#66</a></li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Clearer wording on the first-run setup cards. Item types are now managed in Settings instead of during setup. <a href="https://github.com/argus-foundry/takk/pull/66">#66</a></li>
+<li>&#34;Kinds&#34; are now called &#34;types&#34; in Decide, Settings and the docs. The API and config keys are unchanged. <a href="https://github.com/argus-foundry/takk/pull/66">#66</a></li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Changing the theme no longer makes the running server report that it is using earlier settings. <a href="https://github.com/argus-foundry/takk/pull/66">#66</a></li>
+</ul>
+<h2 id="v1.0.0"><a href="https://github.com/argus-foundry/takk/compare/v0.14.15...v1.0.0">1.0.0</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<p>From this release the REST API, MCP tools, CLI and Go embedding API follow semantic versioning.</p>
+<h3>Added</h3>
+<ul>
+<li>A product site. <a href="https://github.com/argus-foundry/takk/pull/63">#63</a></li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Opening Decide in the Claude desktop app no longer prints a debug line in the chat. <a href="https://github.com/argus-foundry/takk/pull/65">#65</a></li>
+<li>Agents&#39; first board posts no longer fail on a blocking action with a trigger, and a rejected post now says which field is wrong. <a href="https://github.com/argus-foundry/takk/pull/65">#65</a></li>
+</ul>
+<h2 id="v0.14.15"><a href="https://github.com/argus-foundry/takk/compare/v0.14.14...v0.14.15">0.14.15</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>The Decide header no longer crowds in windows between 481 and 720 pixels wide. <a href="https://github.com/argus-foundry/takk/pull/64">#64</a></li>
+</ul>
+<h2 id="v0.14.14"><a href="https://github.com/argus-foundry/takk/compare/v0.14.13...v0.14.14">0.14.14</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>The Claude Code status band shows your board within about a second of a session starting, not only after the agent&#39;s first post. <a href="https://github.com/argus-foundry/takk/pull/62">#62</a></li>
+</ul>
+<h2 id="v0.14.13"><a href="https://github.com/argus-foundry/takk/compare/v0.14.12...v0.14.13">0.14.13</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>The type tabs in Decide float on the page instead of sitting on a dark block. <a href="https://github.com/argus-foundry/takk/pull/61">#61</a></li>
+</ul>
+<h2 id="v0.14.12"><a href="https://github.com/argus-foundry/takk/compare/v0.14.11...v0.14.12">0.14.12</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>Agents are told the exact shape of decision options, and simple lists of labels are accepted too. <a href="https://github.com/argus-foundry/takk/pull/60">#60</a></li>
+<li>The Claude Code band says when a project is not set up yet. <a href="https://github.com/argus-foundry/takk/pull/60">#60</a></li>
+<li>A hidden desktop pane keeps Decide in the pane and tells you how to show it. <a href="https://github.com/argus-foundry/takk/pull/60">#60</a></li>
+</ul>
+<h3>Removed</h3>
+<ul>
+<li>The <strong>Take the recommendations</strong> button and its Shift+R shortcut. <a href="https://github.com/argus-foundry/takk/pull/60">#60</a></li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>Windows about 600 to 900 pixels wide keep the desktop header, tab counts and Submit buttons. <a href="https://github.com/argus-foundry/takk/pull/60">#60</a></li>
+</ul>
+<h2 id="v0.14.11"><a href="https://github.com/argus-foundry/takk/compare/v0.14.10...v0.14.11">0.14.11</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>In a narrow window the tab bar no longer covers the top of the card below it. <a href="https://github.com/argus-foundry/takk/pull/58">#58</a></li>
+</ul>
+<h2 id="v0.14.10"><a href="https://github.com/argus-foundry/takk/compare/v0.14.9...v0.14.10">0.14.10</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>The desktop pane accepts local addresses such as <code>localhost</code> and <code>takk.test</code>. <a href="https://github.com/argus-foundry/takk/pull/57">#57</a></li>
+</ul>
+<h2 id="v0.14.9"><a href="https://github.com/argus-foundry/takk/compare/v0.14.8...v0.14.9">0.14.9</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>The desktop pane always opens at <code>localhost</code>, and says when the installed CLI is older than the plugin. <a href="https://github.com/argus-foundry/takk/pull/56">#56</a></li>
+</ul>
+<h2 id="v0.14.8"><a href="https://github.com/argus-foundry/takk/compare/v0.14.7...v0.14.8">0.14.8</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>The <strong>Show empty boards</strong> switch stays at the bottom of the sidebar, and the Queued responses page explains what it holds. <a href="https://github.com/argus-foundry/takk/pull/55">#55</a></li>
+</ul>
+<h2 id="v0.14.7"><a href="https://github.com/argus-foundry/takk/compare/v0.14.6...v0.14.7">0.14.7</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>Decide no longer shows unstyled and signed out in the desktop pane. <a href="https://github.com/argus-foundry/takk/pull/54">#54</a></li>
+</ul>
+<h2 id="v0.14.6"><a href="https://github.com/argus-foundry/takk/compare/v0.14.5...v0.14.6">0.14.6</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>Opening Decide no longer reports success while the desktop pane is hidden. <a href="https://github.com/argus-foundry/takk/pull/53">#53</a></li>
+</ul>
+<h2 id="v0.14.5"><a href="https://github.com/argus-foundry/takk/compare/v0.14.4...v0.14.5">0.14.5</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>The desktop pane finds its new tab and reuses an open Decide tab. <a href="https://github.com/argus-foundry/takk/pull/52">#52</a></li>
+</ul>
+<h2 id="v0.14.4"><a href="https://github.com/argus-foundry/takk/compare/v0.14.3...v0.14.4">0.14.4</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>The desktop pane no longer gives up after missing the tab once, and a repeated click while opening is ignored. <a href="https://github.com/argus-foundry/takk/pull/51">#51</a></li>
+</ul>
+<h2 id="v0.14.3"><a href="https://github.com/argus-foundry/takk/compare/v0.14.2...v0.14.3">0.14.3</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>The status band connects within about a second of the board being ready. <a href="https://github.com/argus-foundry/takk/pull/50">#50</a></li>
+<li>The desktop pane finds its tab in more cases. <a href="https://github.com/argus-foundry/takk/pull/50">#50</a></li>
+</ul>
+<h2 id="v0.14.2"><a href="https://github.com/argus-foundry/takk/compare/v0.14.1...v0.14.2">0.14.2</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>The status band shows <strong>connecting…</strong> at startup instead of <strong>offline</strong>, and a desktop pane fallback says why. <a href="https://github.com/argus-foundry/takk/pull/49">#49</a></li>
+</ul>
+<h2 id="v0.14.1"><a href="https://github.com/argus-foundry/takk/compare/v0.14.0...v0.14.1">0.14.1</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>The status band link now reads <strong>view takk board</strong>. <a href="https://github.com/argus-foundry/takk/pull/48">#48</a></li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>The desktop pane reuses an open Decide tab, and falls back to your browser if the page does not load. <a href="https://github.com/argus-foundry/takk/pull/48">#48</a></li>
+</ul>
+<h2 id="v0.14.0"><a href="https://github.com/argus-foundry/takk/compare/v0.13.1...v0.14.0">0.14.0</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>Opening Decide in the Claude desktop app&#39;s browser pane is now a setting, off by default, because Claude can operate the board as you there. <a href="https://github.com/argus-foundry/takk/pull/47">#47</a></li>
+</ul>
+<h2 id="v0.13.1"><a href="https://github.com/argus-foundry/takk/compare/v0.13.0...v0.13.1">0.13.1</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>Tidier Decide layout: an empty-boards switch, a board menu beside the tabs and a single menu button on narrow screens. <a href="https://github.com/argus-foundry/takk/pull/46">#46</a></li>
+</ul>
+<h2 id="v0.13.0"><a href="https://github.com/argus-foundry/takk/compare/v0.12.3...v0.13.0">0.13.0</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Added</h3>
+<ul>
+<li>Remove (archive) a board from Decide, and restore it later. <a href="https://github.com/argus-foundry/takk/pull/45">#45</a></li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Boards with nothing open fold away. <a href="https://github.com/argus-foundry/takk/pull/45">#45</a></li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>A fresh install no longer shows a dot on boards with nothing waiting. <a href="https://github.com/argus-foundry/takk/pull/45">#45</a></li>
+</ul>
+<h2 id="v0.12.3"><a href="https://github.com/argus-foundry/takk/compare/v0.12.2...v0.12.3">0.12.3</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Added</h3>
+<ul>
+<li>In the Claude desktop app, Decide opens in the built-in browser pane. <a href="https://github.com/argus-foundry/takk/pull/44">#44</a></li>
+</ul>
+<h2 id="v0.12.2"><a href="https://github.com/argus-foundry/takk/compare/v0.12.1...v0.12.2">0.12.2</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>Bullets separate the parts of the status band. <a href="https://github.com/argus-foundry/takk/pull/43">#43</a></li>
+</ul>
+<h2 id="v0.12.1"><a href="https://github.com/argus-foundry/takk/compare/v0.12.0...v0.12.1">0.12.1</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>The band&#39;s <strong>view board</strong> link is plain underlined text, without brackets. <a href="https://github.com/argus-foundry/takk/pull/42">#42</a></li>
+</ul>
+<h2 id="v0.12.0"><a href="https://github.com/argus-foundry/takk/compare/v0.11.1...v0.12.0">0.12.0</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Added</h3>
+<ul>
+<li><code>takk open</code> and <code>/takk open</code> start the server if needed and open Decide in one step. The status band gets a clickable link. <a href="https://github.com/argus-foundry/takk/pull/41">#41</a></li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li><code>/takk</code> on its own now opens Decide. The item snapshot moved to <code>/takk status</code>. <a href="https://github.com/argus-foundry/takk/pull/41">#41</a></li>
+</ul>
+<h2 id="v0.11.1"><a href="https://github.com/argus-foundry/takk/compare/v0.11.0...v0.11.1">0.11.1</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Changed</h3>
+<ul>
+<li>The plugin command is <code>/takk</code> instead of <code>/board</code>, so it no longer collides with other plugins. <a href="https://github.com/argus-foundry/takk/pull/40">#40</a></li>
+</ul>
+<h2 id="v0.11.0"><a href="https://github.com/argus-foundry/takk/compare/v0.10.3...v0.11.0">0.11.0</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Added</h3>
+<ul>
+<li>A board with its own list of item types can go back to the default list through the API. <a href="https://github.com/argus-foundry/takk/pull/39">#39</a></li>
+</ul>
+<h2 id="v0.10.3"><a href="https://github.com/argus-foundry/takk/compare/v0.10.2...v0.10.3">0.10.3</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>Board tools no longer fail with &#34;credential rejected&#34; once the <code>takk.board</code> domain is active, and refusals now give the real reason. <a href="https://github.com/argus-foundry/takk/pull/38">#38</a></li>
+</ul>
+<h2 id="v0.10.2"><a href="https://github.com/argus-foundry/takk/compare/v0.10.1...v0.10.2">0.10.2</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Added</h3>
+<ul>
+<li><code>TAKK_PLUGIN_DISABLED</code> turns the plugin off for a session. <a href="https://github.com/argus-foundry/takk/pull/37">#37</a></li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>The status band is labelled <strong>takk board</strong>. <a href="https://github.com/argus-foundry/takk/pull/37">#37</a></li>
+</ul>
+<h2 id="v0.10.1"><a href="https://github.com/argus-foundry/takk/compare/v0.10.0...v0.10.1">0.10.1</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>Installing the macOS login service works. <a href="https://github.com/argus-foundry/takk/pull/36">#36</a></li>
+<li>Read-only guidance in Settings is legible in every theme. <a href="https://github.com/argus-foundry/takk/pull/35">#35</a></li>
+</ul>
+<h2 id="v0.10.0"><a href="https://github.com/argus-foundry/takk/compare/v0.9.0...v0.10.0">0.10.0</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Added</h3>
+<ul>
+<li>Manage item types in Settings: turn them on or off, add your own and write when agents should use each. Agents receive that guidance when their session starts. <a href="https://github.com/argus-foundry/takk/pull/34">#34</a></li>
+</ul>
+<h2 id="v0.9.0"><a href="https://github.com/argus-foundry/takk/compare/v0.8.1...v0.9.0">0.9.0</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Added</h3>
+<ul>
+<li>Guides for the checkout scripts and for releasing. <a href="https://github.com/argus-foundry/takk/pull/33">#33</a></li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>The Tasks tab is now something an embedding app switches on. Takk on its own no longer shows it. <a href="https://github.com/argus-foundry/takk/pull/33">#33</a></li>
+</ul>
+<h2 id="v0.8.1"><a href="https://github.com/argus-foundry/takk/compare/v0.8.0...v0.8.1">0.8.1</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>A display name saved in an embedded Settings page survives a restart of the host app. <a href="https://github.com/argus-foundry/takk/pull/32">#32</a></li>
+</ul>
+<h2 id="v0.8.0"><a href="https://github.com/argus-foundry/takk/compare/v0.7.0...v0.8.0">0.8.0</a> <time datetime="2026-12-05">2026-12-05</time></h2>
+<h3>Added</h3>
+<ul>
+<li>Apps that embed Takk can show its Settings page. <a href="https://github.com/argus-foundry/takk/pull/30">#30</a></li>
+</ul>
+<h2 id="v0.7.0"><a href="https://github.com/argus-foundry/takk/compare/v0.6.0...v0.7.0">0.7.0</a> <time datetime="2026-12-04">2026-12-04</time></h2>
+<h3>Added</h3>
+<ul>
+<li>Eight built-in themes plus System, and custom themes that agents can write and install. <a href="https://github.com/argus-foundry/takk/pull/29">#29</a></li>
+</ul>
+<h2 id="v0.6.0"><a href="https://github.com/argus-foundry/takk/compare/v0.5.0...v0.6.0">0.6.0</a> <time datetime="2026-12-04">2026-12-04</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>Hiding a board immediately blocks human access to it. <a href="https://github.com/argus-foundry/takk/pull/28">#28</a></li>
+</ul>
+<h2 id="v0.5.0"><a href="https://github.com/argus-foundry/takk/compare/v0.4.0...v0.5.0">0.5.0</a> <time datetime="2026-12-04">2026-12-04</time></h2>
+<h3>Added</h3>
+<ul>
+<li>API reads for following new events and paging through recently finished items. <a href="https://github.com/argus-foundry/takk/pull/27">#27</a></li>
+</ul>
+<h2 id="v0.4.0"><a href="https://github.com/argus-foundry/takk/compare/v0.3.0...v0.4.0">0.4.0</a> <time datetime="2026-12-04">2026-12-04</time></h2>
+<h3>Added</h3>
+<ul>
+<li>API support for apps that embed Takk: changing an item&#39;s type, updating release evidence, dismissing and closing items, and counts of ready items. <a href="https://github.com/argus-foundry/takk/pull/26">#26</a></li>
+</ul>
+<h2 id="v0.3.0"><a href="https://github.com/argus-foundry/takk/compare/v0.2.0...v0.3.0">0.3.0</a> <time datetime="2026-12-04">2026-12-04</time></h2>
+<h3>Added</h3>
+<ul>
+<li>Nested boards in the Decide sidebar, a view of tasks and their release evidence, and links straight to an item. <a href="https://github.com/argus-foundry/takk/pull/25">#25</a></li>
+</ul>
+<h2 id="v0.2.0"><a href="https://github.com/argus-foundry/takk/compare/v0.1.0...v0.2.0">0.2.0</a> <time datetime="2026-12-04">2026-12-04</time></h2>
+<h3>Added</h3>
+<ul>
+<li>API support for coordinating apps: board hierarchy and rosters, counts and events across boards, and importing history. <a href="https://github.com/argus-foundry/takk/pull/24">#24</a></li>
+</ul>
+<h2 id="v0.1.0"><a href="https://github.com/argus-foundry/takk/releases/tag/v0.1.0">0.1.0</a> <time datetime="2026-12-04">2026-12-04</time></h2>
+<p>The first release.</p>
+<h3>Added</h3>
+<ul>
+<li>A local board service with a SQLite database, a REST API and MCP tools for agents. <a href="https://github.com/argus-foundry/takk/pull/2">#2</a>, <a href="https://github.com/argus-foundry/takk/pull/3">#3</a>, <a href="https://github.com/argus-foundry/takk/pull/4">#4</a></li>
+<li>Decide, the page where you answer decisions and work through what agents posted. <a href="https://github.com/argus-foundry/takk/pull/4">#4</a>, <a href="https://github.com/argus-foundry/takk/pull/9">#9</a></li>
+<li>A Claude Code plugin with a status band and a wake-up when you answer, and setup for Codex. <a href="https://github.com/argus-foundry/takk/pull/5">#5</a></li>
+<li>One-command quickstart with first-run setup on the board itself. <a href="https://github.com/argus-foundry/takk/pull/8">#8</a>, <a href="https://github.com/argus-foundry/takk/pull/11">#11</a></li>
+<li>An optional macOS login service and an optional <code>https://takk.board</code> address. <a href="https://github.com/argus-foundry/takk/pull/12">#12</a>, <a href="https://github.com/argus-foundry/takk/pull/13">#13</a></li>
+<li>A Settings page. <a href="https://github.com/argus-foundry/takk/pull/21">#21</a></li>
+<li>A Go package and client for embedding the board in another app. <a href="https://github.com/argus-foundry/takk/pull/22">#22</a></li>
+</ul>
+</div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><span class="mark small" aria-hidden="true">T</span>Takk</p>
+    <ul>
+      <li><a href="https://github.com/argus-foundry/takk">Source on GitHub</a></li>
+      <li><a href="./">Home</a></li>
+      <li><a href="#main">Back to top</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

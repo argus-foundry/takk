@@ -20,7 +20,7 @@ The Claude Code plugin manifest in `plugin/.claude-plugin/plugin.json` carries t
 
 Replace `vX.Y.Z` with the release version in every command.
 
-1. **Write the release notes and set the plugin version.** In the pull request that finishes the release's work, or in a follow-up pull request, add a `### vX.Y.Z` section at the top of the release notes below and set `version` in `plugin/.claude-plugin/plugin.json` to `X.Y.Z`. Describe what changed for standalone users, plugin users and embedding hosts, and say exactly what a host must change. Make sure every OpenSpec change for the release is archived, so `openspec list` shows no active changes.
+1. **Write the release notes and set the plugin version.** In the pull request that finishes the release's work, or in a follow-up pull request, add a `### vX.Y.Z` section at the top of the release notes below and set `version` in `plugin/.claude-plugin/plugin.json` to `X.Y.Z`. In the same pull request, move the Unreleased entries in [`CHANGELOG.md`](CHANGELOG.md) under a new `[X.Y.Z]` heading with its date and compare link, and run `make site-changelog` to update the site's changelog page. Describe what changed for standalone users, plugin users and embedding hosts, and say exactly what a host must change. Make sure every OpenSpec change for the release is archived, so `openspec list` shows no active changes.
 2. **Check out the release commit.** After the pull requests merge, update `main` and confirm the working tree is clean. The plugin marketplace serves `plugin/` from `main`, so plugin users see the new version as soon as it merges, and their quickstart cannot install it until the tag's release has its binaries. Finish the remaining steps promptly, or merge the version bump last.
 
    ```sh

@@ -173,6 +173,7 @@ Set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in the environment
 | Target | Command | Purpose |
 | --- | --- | --- |
 | `make` or `make build` | `go build -o bin/takk ./cmd/takk` | Build the CLI into `bin/`. The file name comes from `go run ./cmd/takk --version`. It does not create `bin/.quickstart-cli`. |
+| `make site-changelog` | `go test ./internal/changelog -run TestSitePage -count=1 -args -update` | Rewrite the site's changelog page, `docs/changelog.html`, from `CHANGELOG.md`. `make test` fails while the page is out of date. |
 | `make test` | `go test ./...` | Run the unit and integration tests. |
 | `make vet` | `go vet ./...` | Run the Go vet checks. |
 | `make e2e` | `go test -tags=e2e -count=1 -v ./e2e ./cmd/takk` | Run the end-to-end tests. They build the CLI and start real servers on free ports. |

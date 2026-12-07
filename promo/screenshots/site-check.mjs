@@ -1,4 +1,4 @@
-// Serves docs/ on loopback and checks the product site (docs/index.html) at desktop and phone widths,
+// Serves docs/ on loopback and checks the product site (index.html and changelog.html) at desktop and phone widths,
 // in dark and light. Writes full-page screenshots to the output folder (default promo/out/site/)
 // and exits non-zero with a one-line reason on a console error, a missing local asset or sideways scroll.
 //
@@ -43,13 +43,14 @@ const problems = [];
 const browser = await chromium.launch();
 try {
   for (const [label, viewport, scale] of [["desktop", { width: 1440, height: 900 }, 1], ["phone", { width: 390, height: 844 }, 2]]) {
-    for (const scheme of ["dark", "light"]) {
+    for (const [scheme, name] of ["dark", "light"].flatMap(s => [[s, "index"], [s, "changelog"]])) {
+      const shot = name === "index" ? `${label}-${scheme}` : `${name}-${label}-${scheme}`;
       const page = await browser.newPage({ viewport, deviceScaleFactor: scale, colorScheme: scheme, reducedMotion: "reduce" });
       const failed = [];
       page.on("console", m => { if (m.type() === "error") failed.push("console: " + m.text()); });
       page.on("pageerror", e => failed.push("page error: " + e.message));
       page.on("response", r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url().replace(origin, "")}`); });
-      await page.goto(origin + "/", { waitUntil: "load" });
+      await page.goto(origin + (name === "index" ? "/" : `/${name}.html`), { waitUntil: "load" });
       // Load every lazy image before the full-page shot.
       await page.evaluate(() => Promise.all([...document.images].map(i => { i.loading = "eager"; return i.decode().catch(() => {}); })));
       await page.waitForTimeout(300);
@@ -60,13 +61,13 @@ try {
       const hrefs = await page.evaluate(() => [...document.querySelectorAll("a[href]")].map(a => a.getAttribute("href")));
       for (const h of hrefs) {
         if (/^(https?:|#|mailto:)/.test(h) || rendered(h)) continue;
-        if (!fs.existsSync(path.join(DOCS, h))) failed.push("broken link: " + h);
+        if (!fs.existsSync(path.join(DOCS, h.split("#")[0]))) failed.push("broken link: " + h);
       }
       const video = await page.evaluate(() => { const v = document.querySelector("video"); return v && { autoplay: v.autoplay, controls: v.controls, poster: v.poster }; });
-      if (!video || video.autoplay || !video.controls || !video.poster) failed.push("video must have controls and a poster and must not autoplay");
-      await page.screenshot({ path: path.join(OUT, `${label}-${scheme}.png`), fullPage: true });
-      await page.screenshot({ path: path.join(OUT, `${label}-${scheme}-top.png`) });
-      for (const f of failed) problems.push(`${label}/${scheme}: ${f}`);
+      if (name === "index" && (!video || video.autoplay || !video.controls || !video.poster)) failed.push("video must have controls and a poster and must not autoplay");
+      await page.screenshot({ path: path.join(OUT, `${shot}.png`), fullPage: true });
+      await page.screenshot({ path: path.join(OUT, `${shot}-top.png`) });
+      for (const f of failed) problems.push(`${name} ${label}/${scheme}: ${f}`);
       await page.close();
     }
   }
