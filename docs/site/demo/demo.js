@@ -251,19 +251,7 @@
   globalThis.TakkDemo = {
     sent: () => ({ ...accepted }),
     skipTour() { touring = false; schedule(); },
-    setTheme(id) {
-      // Cross-fade the colours (demo.css). A view transition would be smoother
-      // but crashes headless Chromium inside a frame.
-      const root = document.documentElement;
-      root.classList.add('demo-theming');
-      applyBoardTheme(id);
-      setTimeout(() => root.classList.remove('demo-theming'), 1000);
-    },
-    // The board's colours, for the celebration drawn over the frame.
-    colours() {
-      const style = getComputedStyle(document.documentElement);
-      const pick = name => style.getPropertyValue('--' + name).trim();
-      return { bg: pick('bg'), ink: pick('ink'), accent: pick('accent'), kinds: ['accent', 'fyi', 'rec', 'warn', 'ok', 'task-text'].map(pick).filter(Boolean) };
-    },
+    // Switch the board's theme. The page around the frame animates the change.
+    setTheme(id) { applyBoardTheme(id); },
   };
 })();

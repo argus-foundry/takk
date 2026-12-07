@@ -1,7 +1,7 @@
 // Plays the product site's "try the board" demo (docs/site/demo) in Chromium:
 // the happy path on a desktop, each board submitted on its own from the
 // keyboard, a visitor going out of order on a phone with reduced motion, Skip
-// tour, and Try it again.
+// tour, and Start over.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -57,8 +57,9 @@ async function settled({ frame }) {
   await frame.locator("body:not([data-answering])").waitFor();
 }
 
+// What the agents received, then the board in its new theme with the way out.
+// The terminals keep their text after they close, until Start over.
 async function expectFinale({ page, stage, frame }, choice, timeout) {
-  await eventually(async () => assert.equal(await stage.getAttribute("data-phase"), "agents"), "agent panes", 5000);
   const [setup, appearance] = await page.locator(".demo-panes .term-body").all();
   await eventually(async () => {
     const one = await setup.textContent(), two = await appearance.textContent();
@@ -71,7 +72,8 @@ async function expectFinale({ page, stage, frame }, choice, timeout) {
   }, "agent messages", timeout);
   await eventually(async () => assert.equal(await stage.getAttribute("data-phase"), "end"), "end of the demo", timeout);
   assert.equal(await frame.locator("html").getAttribute("data-theme"), choice);
-  assert.ok(await page.getByRole("button", { name: "Try it again" }).isVisible());
+  assert.ok(await page.getByRole("button", { name: "Start over" }).isVisible());
+  assert.equal(await page.locator(".demo-stage canvas").count(), 0, "a leftover effects layer");
 }
 
 async function noSideways(page) {
@@ -104,15 +106,28 @@ async function desktop(browser) {
   await frame.locator("#submit").click();
   await expectStep(demo, "");
   await eventually(async () => assert.equal(await stage.getAttribute("data-phase"), "agents"), "agent panes", 5000);
-  await page.waitForTimeout(2500);
+  const typing = Date.now();
+  await page.waitForTimeout(1200);
   await shot(page, "desktop-5-agents");
-  await expectFinale(demo, "terminal", 30000);
+  // Both terminals finish in about 4 seconds (they took about 8 before).
+  await page.locator('.demo-stage[data-phase="theme"]').waitFor({ timeout: 6000 });
+  assert.ok(Date.now() - typing < 5500, "the terminals play too slowly");
+  // The board blurs out of the old theme and back into the new one.
+  await page.locator(".demo-stage.morphing").waitFor({ timeout: 2000 });
+  assert.equal(await frame.locator("html").getAttribute("data-theme"), "prism");
+  await page.locator(".demo-stage:not(.morphing)").waitFor({ timeout: 2000 });
+  assert.equal(await frame.locator("html").getAttribute("data-theme"), "terminal");
+  assert.equal(await stage.getAttribute("data-phase"), "theme");
+  await page.waitForTimeout(250);
+  await shot(page, "desktop-5b-theme");
+  await eventually(async () => assert.equal(await stage.getAttribute("data-phase"), "end"), "end of the demo", 5000);
+  await expectFinale(demo, "terminal", 5000);
   await shot(page, "desktop-6-end");
 
   // Nothing resets on its own.
   await page.waitForTimeout(1500);
   assert.equal(await stage.getAttribute("data-phase"), "end");
-  await page.getByRole("button", { name: "Try it again" }).click();
+  await page.getByRole("button", { name: "Start over" }).click();
   assert.equal(await stage.getAttribute("data-phase"), "board");
   assert.equal(await page.locator(".demo-panes").isHidden(), true);
   assert.equal(await page.locator(".demo-end").isHidden(), true);
@@ -173,11 +188,11 @@ async function phone(browser) {
   const [one, two] = await page.locator(".demo-panes .term").all();
   const [a, b] = [await one.boundingBox(), await two.boundingBox()];
   assert.ok(b.y >= a.y + a.height - 1, "terminal panes are not stacked");
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(600);
   await shot(page, "phone-5-agents");
   await expectFinale(demo, "springtime", 15000);
   await shot(page, "phone-6-end");
-  await page.getByRole("button", { name: "Try it again" }).click();
+  await page.getByRole("button", { name: "Start over" }).click();
   await expectStep(demo, "done");
   assert.equal(await frame.locator("html").getAttribute("data-theme"), "prism");
 
@@ -250,7 +265,7 @@ async function otherRoute(browser) {
   await page.waitForTimeout(800);
   assert.equal(await boardTooltip(frame), "", "the board's tooltip shows over Submit");
   await page.keyboard.press("Control+Enter");
-  await expectFinale(demo, "springtime", 30000);
+  await expectFinale(demo, "springtime", 15000);
   assert.deepEqual(demo.errors, []);
   await page.close();
 }

@@ -35,10 +35,3 @@
 
 /* One tip at a time: Decide's own tooltip gives way over the tour's target. */
 [data-demo-over] #tip { visibility: hidden !important; }
-
-/* The live theme switch at the end of the demo. */
-@media (prefers-reduced-motion: no-preference) {
-  .demo-theming, .demo-theming *, .demo-theming *::before, .demo-theming *::after {
-    transition: background-color .8s ease, color .8s ease, border-color .8s ease, box-shadow .8s ease, fill .8s ease !important;
-  }
-}
