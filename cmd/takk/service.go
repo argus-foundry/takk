@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -54,42 +55,45 @@ func checkoutPluginReceipt(binDir string) (string, error) {
 	return filepath.Join(binDir, pluginReceiptName), nil
 }
 
-func uninstallCheckoutPlugin(ctx context.Context, binDir string, out io.Writer) error {
+// uninstallCheckoutPlugin removes the Claude Code plugin this checkout's
+// quickstart installed, if any, and the board tool permission rule setup
+// added. It reports whether this checkout had installed the plugin.
+func uninstallCheckoutPlugin(ctx context.Context, binDir string, out io.Writer) (bool, error) {
 	receipt := filepath.Join(binDir, pluginReceiptName)
 	raw, err := os.ReadFile(receipt)
 	if errors.Is(err, os.ErrNotExist) {
-		return manageClaudePermission(ctx, true, nil)
+		return false, manageClaudePermission(ctx, true, nil)
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !filepath.IsAbs(string(raw)) {
-		return errors.New("invalid quickstart plugin receipt")
+		return false, errors.New("invalid quickstart plugin receipt")
 	}
 	claude, err := exec.LookPath("claude")
 	if err != nil {
-		return errors.New("Claude Code CLI is needed to remove the plugin installed by this checkout")
+		return false, errors.New("Claude Code CLI is needed to remove the plugin installed by this checkout")
 	}
 	env := append(os.Environ(), "CLAUDE_CONFIG_DIR="+string(raw))
 	id := brand.Name + "@" + brand.Name
 	installed, err := claudePluginInstalled(ctx, claude, id, env)
 	if err != nil {
-		return fmt.Errorf("check the checkout's Claude Code plugin: %w", err)
+		return false, fmt.Errorf("check the checkout's Claude Code plugin: %w", err)
 	}
 	if installed {
 		cmd := exec.CommandContext(ctx, claude, "plugin", "uninstall", id, "--scope", "user")
 		cmd.Env, cmd.Stdout, cmd.Stderr = env, out, out
 		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("remove the checkout's Claude Code plugin: %w", err)
+			return false, fmt.Errorf("remove the checkout's Claude Code plugin: %w", err)
 		}
 	}
 	if err := manageClaudePermissionIn(ctx, string(raw), true, nil); err != nil {
-		return fmt.Errorf("remove Claude Code board tool permission: %w", err)
+		return false, fmt.Errorf("remove Claude Code board tool permission: %w", err)
 	}
-	if err := os.Remove(receipt); !errors.Is(err, os.ErrNotExist) {
-		return err
+	if err := os.Remove(receipt); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return false, err
 	}
-	return nil
+	return true, nil
 }
 
 func localAgent() (*service.Agent, error) {
@@ -335,9 +339,12 @@ func uninstallCommand(ctx context.Context, args []string, in *os.File, out, errO
 	}
 	binDir := filepath.Dir(binary)
 	launcher := filepath.Join(binDir, checkoutLauncher)
-	target, err := os.Readlink(launcher)
-	if err != nil || target != brand.Name || filepath.Base(binary) != brand.Name || filepath.Base(binDir) != "bin" {
-		return errors.New("run uninstall through uninstall.sh from a checkout installed by quickstart")
+	pluginCLI := isPluginCLI(binary)
+	if !pluginCLI {
+		target, err := os.Readlink(launcher)
+		if err != nil || target != brand.Name || filepath.Base(binary) != brand.Name || filepath.Base(binDir) != "bin" {
+			return fmt.Errorf("run uninstall through uninstall.sh from a checkout installed by quickstart, or run ~/.%s/bin/%s uninstall for the plugin's CLI", brand.Name, brand.Name)
+		}
 	}
 	agent, err := localAgent()
 	if err != nil {
@@ -382,23 +389,157 @@ func uninstallCommand(ctx context.Context, args []string, in *os.File, out, errO
 	if err := stopDetached(ctx, dir); err != nil {
 		return err
 	}
-	if err := uninstallCheckoutPlugin(ctx, binDir, out); err != nil {
+	removedPlugin, err := uninstallCheckoutPlugin(ctx, binDir, out)
+	if err != nil {
 		return err
 	}
 	if *deleteData {
 		if err := removeLocalData(dir); err != nil {
 			return err
 		}
+		if err := removeMoveBackups(dir, out); err != nil {
+			return err
+		}
 	}
-	if err := os.Remove(binary); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	// The plugin's CLI and its Go fallback cache serve only the plugin.
+	if pluginCLI || removedPlugin {
+		if err := removePluginCLI(out); err != nil {
+			return err
+		}
 	}
-	if err := os.Remove(launcher); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	if !pluginCLI {
+		if err := os.Remove(binary); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err := os.Remove(launcher); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
-	fmt.Fprintln(out, "Checkout installation removed.")
+	if *deleteData {
+		if err := removeEmptyProductHome(ctx, dir, out); err != nil {
+			return err
+		}
+	}
+	if pluginCLI {
+		fmt.Fprintf(out, "The plugin's CLI is removed. To remove the plugin too, run claude plugin uninstall %s@%s.\n", brand.Name, brand.Name)
+	} else {
+		fmt.Fprintln(out, "Checkout installation removed.")
+	}
 	if !*deleteData {
 		fmt.Fprintf(out, "Board data and configuration kept in %s.\n", dir)
+	}
+	return nil
+}
+
+// isPluginCLI reports whether binary is the CLI the plugin installs in the
+// product folder.
+func isPluginCLI(binary string) bool {
+	home, err := config.HomeDir()
+	if err != nil {
+		return false
+	}
+	want, err := filepath.EvalSymlinks(filepath.Join(home, "bin", brand.Name))
+	if err != nil {
+		return false
+	}
+	got, err := filepath.EvalSymlinks(binary)
+	return err == nil && got == want
+}
+
+// removePluginCLI deletes the plugin's CLI folder and the Go fallback's
+// folders in the product folder.
+func removePluginCLI(out io.Writer) error {
+	home, err := config.HomeDir()
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"bin", "go"} {
+		path := filepath.Join(home, name)
+		if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		// Go's module cache is read-only, so make its folders writable first.
+		_ = filepath.WalkDir(path, func(dir string, entry fs.DirEntry, err error) error {
+			if err == nil && entry.IsDir() {
+				_ = os.Chmod(dir, 0700)
+			}
+			return nil
+		})
+		if err := os.RemoveAll(path); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "Removed %s.\n", path)
+	}
+	return nil
+}
+
+// removeSettledPermissionReceipts drops declined choices and stray locks. A
+// receipt that records a rule setup added in another Claude Code folder stays,
+// so a later uninstall there can still remove that rule.
+func removeSettledPermissionReceipts(home string) error {
+	dir := filepath.Join(home, claudePermissionDir)
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	keep := map[string]bool{}
+	for _, entry := range entries {
+		raw, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err == nil && strings.HasPrefix(string(raw), "managed\n") {
+			keep[entry.Name()], keep[entry.Name()+".lock"] = true, true
+		}
+	}
+	for _, entry := range entries {
+		if !keep[entry.Name()] {
+			if err := os.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	_ = os.Remove(dir) // only when empty
+	return nil
+}
+
+// removeEmptyProductHome removes the default data directory and the product
+// folder once deleting data and the CLI left them empty. It keeps anything a
+// user added and anything an unfinished data move still needs.
+func removeEmptyProductHome(ctx context.Context, dir string, out io.Writer) error {
+	home, err := config.HomeDir()
+	if err != nil {
+		return err
+	}
+	target, err := config.DefaultDataDir()
+	if err != nil || dir != target {
+		return err
+	}
+	_ = os.Remove(target) // only when empty
+	if err := removeSettledPermissionReceipts(home); err != nil {
+		return err
+	}
+	if exists(target) || exists(filepath.Join(home, stagingDirName)) {
+		return nil
+	}
+	lock, err := lockFile(ctx, filepath.Join(home, moveLockFile), false)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	if lock == nil {
+		return nil // a data move is running
+	}
+	defer lock.Close()
+	for _, name := range []string{moveStateFile, moveFailedFile, moveLockFile} {
+		if err := os.Remove(filepath.Join(home, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	if err := os.Remove(home); err == nil {
+		fmt.Fprintf(out, "Removed %s.\n", home)
 	}
 	return nil
 }
@@ -419,8 +560,9 @@ func removeLocalData(dir string) error {
 		return err
 	}
 	defer root.Close()
-	for _, name := range []string{"board.sqlite", "board.sqlite-wal", "board.sqlite-shm", "config.toml",
-		"tokens", localCredentialDir, cliPathFile, serverPIDFile, service.LogFile} {
+	for _, name := range []string{"board.sqlite", "board.sqlite-wal", "board.sqlite-shm", "board.sqlite-journal", "config.toml",
+		"tokens", localCredentialDir, cliPathFile, serverPIDFile, service.LogFile,
+		"quickstart.lock", "serve.lock"} {
 		if err := root.RemoveAll(name); err != nil {
 			return err
 		}

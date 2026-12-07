@@ -94,6 +94,7 @@ func TestPluginNamesFollowBrand(t *testing.T) {
 	}
 	if !bytes.Contains(connect, []byte("PRODUCT = '"+brand.Name+"'")) ||
 		!bytes.Contains(connect, []byte("${root}/"+brand.Name)) ||
+		!bytes.Contains(connect, []byte("${home}/."+brand.Name+"/data")) ||
 		!bytes.Contains(register, []byte("[await cliPath($), 'serve']")) {
 		t.Fatal("the plugin's paths or commands do not match the brand")
 	}

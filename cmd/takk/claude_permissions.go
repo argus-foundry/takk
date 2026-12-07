@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,11 +16,28 @@ import (
 	"strings"
 
 	"github.com/argus-foundry/takk/internal/brand"
+	"github.com/argus-foundry/takk/internal/config"
 	"github.com/mattn/go-isatty"
 )
 
 const claudeBoardRule = "mcp__plugin_" + brand.Name + "_" + brand.Name + "__*"
-const claudePermissionReceipt = "." + brand.Name + "-mcp-permission"
+
+// Permission receipts live in the product folder, one per Claude Code
+// configuration folder, each with its lock beside it. They do not depend on
+// the data directory, because the rule they track is in Claude's settings.
+// Before v1.2.2 the receipt and its lock lived in the Claude Code
+// configuration folder.
+const (
+	claudePermissionDir           = "claude-permissions"
+	legacyClaudePermissionReceipt = "." + brand.Name + "-mcp-permission"
+)
+
+// permissionReceiptName names the receipt for a Claude Code configuration
+// folder, which CLAUDE_CONFIG_DIR can move.
+func permissionReceiptName(claudeDir string) string {
+	sum := sha256.Sum256([]byte(claudeDir))
+	return hex.EncodeToString(sum[:8])
+}
 
 func offerClaudePermission(ctx context.Context, in *os.File, out io.Writer, fromSkill bool, interactive bool) error {
 	return manageClaudePermission(ctx, false, func() string {
@@ -73,32 +92,45 @@ func manageClaudePermission(ctx context.Context, remove bool, choose func() stri
 	return manageClaudePermissionIn(ctx, dir, remove, choose)
 }
 
+func permissionReceiptsDir() (string, error) {
+	home, err := config.HomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, claudePermissionDir), nil
+}
+
 func manageClaudePermissionIn(ctx context.Context, dir string, remove bool, choose func() string) error {
-	if remove {
-		if _, err := os.Lstat(filepath.Join(dir, claudePermissionReceipt)); errors.Is(err, os.ErrNotExist) {
-			return nil
-		} else if err != nil {
-			return err
-		}
-	} else {
+	receipts, err := permissionReceiptsDir()
+	if err != nil {
+		return err
+	}
+	name := permissionReceiptName(dir)
+	if remove && !exists(filepath.Join(receipts, name)) && !exists(filepath.Join(dir, legacyClaudePermissionReceipt)) {
+		return nil
+	}
+	if !remove {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return err
 		}
 	}
-	lock, err := lockFile(ctx, filepath.Join(dir, claudePermissionReceipt+".lock"), true)
-	if remove && errors.Is(err, os.ErrNotExist) {
-		return nil
+	if err := os.MkdirAll(receipts, 0700); err != nil {
+		return err
 	}
+	lock, err := lockFile(ctx, filepath.Join(receipts, name+".lock"), true)
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	root, err := os.OpenRoot(dir)
+	root, err := os.OpenRoot(receipts)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	receipt, err := root.ReadFile(claudePermissionReceipt)
+	if err := adoptLegacyPermissionReceipt(ctx, root, name, dir); err != nil {
+		return err
+	}
+	receipt, err := root.ReadFile(name)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -106,7 +138,7 @@ func manageClaudePermissionIn(ctx context.Context, dir string, remove bool, choo
 		if !remove {
 			return nil
 		}
-		if string(receipt) == "managed\n" {
+		if state, _, _ := strings.Cut(string(receipt), "\n"); state == "managed" {
 			settings, err := readClaudeSettings(dir)
 			if err != nil {
 				return err
@@ -117,7 +149,10 @@ func manageClaudePermissionIn(ctx context.Context, dir string, remove bool, choo
 				}
 			}
 		}
-		return root.Remove(claudePermissionReceipt)
+		if err := root.Remove(name); err != nil {
+			return err
+		}
+		return root.Remove(name + ".lock")
 	}
 	if remove {
 		return nil
@@ -128,19 +163,59 @@ func manageClaudePermissionIn(ctx context.Context, dir string, remove bool, choo
 	}
 	switch choose() {
 	case "decline":
-		return writePrivateFile(root, claudePermissionReceipt, ".permission-"+rand.Text(), "declined\n")
+		return writePrivateFile(root, name, ".permission-"+rand.Text(), "declined\n"+dir+"\n")
 	case "allow":
 		// Reload after the prompt in case settings were edited while waiting.
 		settings, err = readClaudeSettings(dir)
 		if err != nil || slices.Contains(settings.allow, claudeBoardRule) {
 			return err
 		}
-		if err := writePrivateFile(root, claudePermissionReceipt, ".permission-"+rand.Text(), "managed\n"); err != nil {
+		if err := writePrivateFile(root, name, ".permission-"+rand.Text(), "managed\n"+dir+"\n"); err != nil {
 			return err
 		}
 		if err := settings.writeAllow(append(settings.allow, claudeBoardRule)); err != nil {
-			return errors.Join(err, root.Remove(claudePermissionReceipt))
+			return errors.Join(err, root.Remove(name))
 		}
+	}
+	return nil
+}
+
+// adoptLegacyPermissionReceipt moves a receipt that a CLI older than v1.2.2
+// left in the Claude Code configuration folder into the data directory. It
+// takes the old lock, which older CLIs still use, and removes the old receipt
+// and lock afterwards. A receipt already in the data directory wins.
+func adoptLegacyPermissionReceipt(ctx context.Context, receipts *os.Root, name, claudeDir string) error {
+	legacy := filepath.Join(claudeDir, legacyClaudePermissionReceipt)
+	if _, err := os.Lstat(legacy); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	lock, err := lockFile(ctx, legacy+".lock", true)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	raw, err := os.ReadFile(legacy)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := receipts.Stat(name); errors.Is(err, os.ErrNotExist) && len(raw) > 0 {
+		state, _, _ := strings.Cut(string(raw), "\n")
+		if err := writePrivateFile(receipts, name, ".permission-"+rand.Text(), state+"\n"+claudeDir+"\n"); err != nil {
+			return err
+		}
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Remove(legacy); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := os.Remove(legacy + ".lock"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
 	return nil
 }

@@ -447,3 +447,24 @@ func TestDistBuildsEveryLauncherPlatform(t *testing.T) {
 		}
 	}
 }
+
+func TestLauncherReadsRecordedCLIFromNewOrLegacyDataDir(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	record := func(dir, label string) {
+		t.Helper()
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		cli := filepath.Join(dir, label+"-cli")
+		r.write(cli, fakeCLI(r.version, label))
+		r.write(filepath.Join(dir, "cli-path"), cli+"\n")
+	}
+	record(filepath.Join(r.home, "Library", "Application Support", brand.Name), "legacy")
+	if out, err := r.run("mcp"); err != nil || out != "legacy mcp" {
+		t.Fatalf("before the move: %q (%v)", out, err)
+	}
+	record(filepath.Join(r.home, "."+brand.Name, "data"), "moved")
+	if out, err := r.run("mcp"); err != nil || out != "moved mcp" {
+		t.Fatalf("after the move: %q (%v)", out, err)
+	}
+}

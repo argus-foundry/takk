@@ -38,10 +38,15 @@ trap 'cleanup; exit 130' INT TERM
 if [ "$command" = mcp ] || [ "$command" = claude-permissions ] || [ "$command" = open ]; then
     data_dir=${TAKK_DATA_DIR:-}
     if [ -z "$data_dir" ] && [ -n "${HOME:-}" ]; then
+        # The CLI moves the pre-1.2.2 folder here on its first run.
+        data_dir="$home_dir/data"
         case "$(uname -s)" in
-            Darwin) data_dir="$HOME/Library/Application Support/$name" ;;
-            *) data_dir="${XDG_CONFIG_HOME:-$HOME/.config}/$name" ;;
+            Darwin) legacy="$HOME/Library/Application Support/$name" ;;
+            *) legacy="${XDG_CONFIG_HOME:-$HOME/.config}/$name" ;;
         esac
+        if [ ! -d "$data_dir" ] && [ -d "$legacy" ]; then
+            data_dir=$legacy
+        fi
     fi
     if [ -n "$data_dir" ] && [ -r "$data_dir/cli-path" ]; then
         cli=$(cat "$data_dir/cli-path")

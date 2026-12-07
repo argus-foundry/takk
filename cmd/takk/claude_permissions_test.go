@@ -5,7 +5,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
+
+	"github.com/argus-foundry/takk/internal/brand"
 )
 
 func TestClaudeToolPermission(t *testing.T) {
@@ -21,6 +25,7 @@ func TestClaudeToolPermission(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
+			receipts := filepath.Join(home, "."+brand.Name, claudePermissionDir)
 			t.Setenv("CLAUDE_CONFIG_DIR", "")
 			dir := filepath.Join(home, ".claude")
 			if err := os.Mkdir(dir, 0700); err != nil {
@@ -76,11 +81,68 @@ func TestClaudeToolPermission(t *testing.T) {
 				settings["permissions"].(map[string]any)["allow"] = append(allow, rule)
 			}
 			check(settings)
+			receipt := filepath.Join(receipts, permissionReceiptName(dir))
+			if test.preexisting == exists(receipt) || exists(filepath.Join(dir, legacyClaudePermissionReceipt)) {
+				t.Fatalf("receipt in the product folder: %v, want %v; none in %s", exists(receipt), !test.preexisting, dir)
+			}
 			if err := manageClaudePermission(t.Context(), true, nil); err != nil {
 				t.Fatal(err)
 			}
 			settings["permissions"].(map[string]any)["allow"] = allow
 			check(settings)
+			if exists(receipt) || (!test.preexisting && exists(receipt+".lock")) {
+				t.Fatal("removal left the receipt or its lock")
+			}
+		})
+	}
+}
+
+// A receipt a CLI older than v1.2.2 left in the Claude Code folder moves into
+// the data directory, and the old receipt and lock go away.
+func TestClaudePermissionAdoptsLegacyReceipt(t *testing.T) {
+	for _, state := range []string{"managed", "declined"} {
+		t.Run(state, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			receipts := filepath.Join(home, "."+brand.Name, claudePermissionDir)
+			dir := filepath.Join(home, "claude")
+			t.Setenv("CLAUDE_CONFIG_DIR", dir)
+			check := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			check(os.Mkdir(dir, 0700))
+			allow := []any{"Read"}
+			if state == "managed" {
+				allow = append(allow, claudeBoardRule)
+			}
+			settingsPath := filepath.Join(dir, "settings.json")
+			check(os.WriteFile(settingsPath, mustJSON(map[string]any{"permissions": map[string]any{"allow": allow}}), 0600))
+			legacy := filepath.Join(dir, legacyClaudePermissionReceipt)
+			check(os.WriteFile(legacy, []byte(state+"\n"), 0600))
+			check(os.WriteFile(legacy+".lock", nil, 0600))
+			if err := manageClaudePermission(t.Context(), false, func() string {
+				t.Fatal("asked again despite the old receipt")
+				return ""
+			}); err != nil {
+				t.Fatal(err)
+			}
+			receipt := filepath.Join(receipts, permissionReceiptName(dir))
+			raw, err := os.ReadFile(receipt)
+			if err != nil || !strings.HasPrefix(string(raw), state+"\n") || exists(legacy) || exists(legacy+".lock") {
+				t.Fatalf("adopted receipt %q (%v); old receipt left: %v", raw, err, exists(legacy))
+			}
+			// Uninstall from a CLI that still finds only the old receipt.
+			check(os.Remove(receipt))
+			check(os.WriteFile(legacy, []byte(state+"\n"), 0600))
+			check(manageClaudePermission(t.Context(), true, nil))
+			settings, err := readClaudeSettings(dir)
+			check(err)
+			if slices.Contains(settings.allow, claudeBoardRule) || exists(legacy) || exists(receipt) {
+				t.Fatalf("removal through the old receipt: allow %q", settings.allow)
+			}
 		})
 	}
 }

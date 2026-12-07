@@ -83,7 +83,43 @@ func (a Agent) Installation() (dir, binary string, err error) {
 	return "", "", fmt.Errorf("cannot identify the installation in %s", a.Path)
 }
 
+// Overrides returns the CONFIG, LISTEN_ADDRESS and PORT settings the installed
+// plist passes to the server, keyed by their full variable names.
+func (a Agent) Overrides() (map[string]string, error) {
+	raw, err := os.ReadFile(a.Path)
+	if err != nil {
+		return nil, err
+	}
+	var plist element
+	if err := xml.Unmarshal(raw, &plist); err != nil {
+		return nil, fmt.Errorf("read LaunchAgent %s: %w", a.Path, err)
+	}
+	if plist.XMLName.Local != "plist" || len(plist.Children) != 1 {
+		return nil, fmt.Errorf("cannot identify the installation in %s", a.Path)
+	}
+	env := plist.Children[0].property("EnvironmentVariables")
+	overrides := make(map[string]string)
+	for _, name := range []string{"CONFIG", "LISTEN_ADDRESS", "PORT"} {
+		key := brand.EnvPrefix() + name
+		if setting := env.property(key).Text; setting != "" {
+			overrides[key] = setting
+		}
+	}
+	return overrides, nil
+}
+
+// Write installs the plist and refuses to overwrite an existing one.
 func (a Agent) Write(binary, dir string, overrides map[string]string) error {
+	return a.write(binary, dir, overrides, false)
+}
+
+// Replace rewrites an installed plist with one rename, so a crash leaves
+// either the old or the new file.
+func (a Agent) Replace(binary, dir string, overrides map[string]string) error {
+	return a.write(binary, dir, overrides, true)
+}
+
+func (a Agent) write(binary, dir string, overrides map[string]string, replace bool) error {
 	if !filepath.IsAbs(binary) || !filepath.IsAbs(dir) {
 		return errors.New("LaunchAgent requires absolute binary and data directory paths")
 	}
@@ -125,6 +161,9 @@ func (a Agent) Write(binary, dir string, overrides map[string]string) error {
 	_, writeErr := fmt.Fprintf(file, "%s<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n%s\n</plist>\n", xml.Header, raw)
 	if err := errors.Join(writeErr, file.Close()); err != nil {
 		return err
+	}
+	if replace {
+		return os.Rename(file.Name(), a.Path)
 	}
 	// Publish the complete file and keep an existing installation intact.
 	return os.Link(file.Name(), a.Path)

@@ -93,8 +93,14 @@ Only quickstart downloads. Other launches (the MCP server, `/takk`) use the CLI
 path quickstart recorded, then `~/.takk/bin/takk`, then `takk` on PATH, then a
 checkout's `bin/takk`. The mod's autostart uses the recorded path too.
 
-To remove the plugin's CLI, run `rm -rf ~/.takk` after stopping the server.
-Board data is elsewhere and stays.
+To remove the plugin's CLI, run `~/.takk/bin/takk uninstall`. It stops the
+server, removes a LaunchAgent that serves the data directory, removes the board
+tool permission rule if setup added it, and deletes `~/.takk/bin` and
+`~/.takk/go`. It keeps the board data in `~/.takk/data` (see
+[the move from the old data directory](scripts.md#move-from-the-old-data-directory))
+unless you pass `--delete-data` or answer yes at the prompt; then it also
+deletes the data and removes `~/.takk` once it is empty. Run
+`claude plugin uninstall takk@takk` to remove the plugin itself.
 
 ## Rename checklist
 
