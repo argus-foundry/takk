@@ -43,7 +43,7 @@
   /* Controls and secondary surfaces */
   --chrome: rgba(9,9,16,.55);
   --phone-chrome: #0c0b16;
-  --toolbar-bg: rgba(7,7,13,.72);
+  --toolbar-bg: var(--bg);
   --rail-bg: rgba(255,255,255,.015);
   --dialog-bg: rgba(16,14,30,.88);
   --sheet-bg: #100e1e;

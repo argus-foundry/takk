@@ -74,7 +74,8 @@ async function desktop(browser) {
   assert.equal(await page.locator(".board-title .board-actions-trigger").count(), 0);
   const menuButton = trigger(page), bar = await page.locator(".toolbar").boundingBox(), button = await menuButton.boundingBox();
   assert.ok(await page.locator(".toolbar .board-actions-trigger").count() === 1, "the menu lives in the toolbar");
-  assert.ok(button.x + button.width >= bar.x + bar.width - 8, "the menu is at the right end");
+  const inset = await page.locator(".toolbar").evaluate(node => parseFloat(getComputedStyle(node).paddingRight));
+  assert.ok(button.x + button.width >= bar.x + bar.width - inset - 8, "the menu is at the right end");
   const tabs = await page.locator(".tabs").boundingBox();
   assert.ok(button.x > tabs.x + tabs.width, "the menu follows the tabs");
 
@@ -99,11 +100,11 @@ async function desktop(browser) {
   const rest = await barLook();
   assert.ok(!rest.stuck && rest.bg === "rgba(0, 0, 0, 0)" && rest.shadow === "none", `toolbar at rest has no box: ${JSON.stringify(rest)}`);
   await shot(page, "toolbar-at-rest");
-  await page.evaluate(() => { const filler = document.createElement("div"); filler.id = "e2e-filler"; filler.style.height = "3000px"; document.querySelector(".toolbar").parentElement.append(filler); document.scrollingElement.scrollTop = 400; });
+  await page.evaluate(() => { const filler = document.createElement("div"); filler.id = "e2e-filler"; filler.style.height = "3000px"; document.querySelector(".toolbar").parentElement.append(filler); document.querySelector(".board-column").scrollTop = 400; });
   await page.waitForFunction(() => document.querySelector(".toolbar").hasAttribute("data-stuck"));
   assert.equal((await barLook()).shadow, "none", "no hard border line while stuck");
   await shot(page, "toolbar-scrolled");
-  await page.evaluate(() => { document.querySelector("#e2e-filler").remove(); document.scrollingElement.scrollTop = 0; });
+  await page.evaluate(() => { document.querySelector("#e2e-filler").remove(); document.querySelector(".board-column").scrollTop = 0; });
   await page.waitForFunction(() => !document.querySelector(".toolbar").hasAttribute("data-stuck"));
   await page.getByRole("button", { name: "Hide deferred (1)" }).click();
   assert.equal(await page.getByRole("heading", { name: "Parked update" }).count(), 0);
@@ -235,11 +236,11 @@ async function narrow(browser) {
     await page.locator(".lede h1").waitFor();
     const clear = async what => {
       for (const scroll of [0, 300]) {
-        await page.evaluate(y => window.scrollTo(0, y), scroll);
+        await page.evaluate(y => document.querySelector(innerWidth <= 850 ? "#board-scroll" : ".board-column").scrollTo(0, y), scroll);
         const bar = await page.locator(".toolbar").boundingBox(), next = await page.locator(".toolbar + *").boundingBox();
         assert.ok(next.y >= bar.y + bar.height - 0.5, `${what} starts below the tab bar at ${width}px, scroll ${scroll} (content top ${next.y}, bar bottom ${bar.y + bar.height})`);
       }
-      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.evaluate(() => document.querySelector(innerWidth <= 850 ? "#board-scroll" : ".board-column").scrollTo(0, 0));
     };
     // Folded widths keep the product name and pager and move the rest into the Menu button; wider
     // ones keep every control in the bar. Either way the header fits on one line and clips nothing.

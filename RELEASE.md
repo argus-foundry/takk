@@ -118,6 +118,13 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.2.1
+
+**Fix: Decide no longer scrolls the whole page in wide layouts.** On an iPhone Duo in landscape the header scrolled away, the sidebar moved up and the action bar ended up three-quarters down the screen. The page is now one screen tall at every width: the header and action bar stay put, and the cards, sidebar and annotation panel scroll on their own. Card text no longer shows through the tab bar while it is stuck over scrolled content. No API, MCP, CLI or `embed` change.
+
+- **Embedding hosts:** no action. Decide's assets change in `style.css`, `app.js` and the Aurora toolbar colour.
+- Plugin 1.2.1 only moves the version, so that quickstart installs this binary.
+
 ### v1.2.0
 
 **The plugin no longer needs Go or writes to `~/go`.** Each release now publishes ready-built binaries for macOS (Apple silicon and Intel) and Linux (x86-64 and ARM64) with a checksums file. The plugin's quickstart downloads the binary for its own version, checks its SHA-256 digest and installs it as `~/.takk/bin/takk`, replacing an older one in a single rename. On another platform, or when the download fails, it builds the same version with `go install`, keeping Go's paths and caches in `~/.takk/go`. The plugin's version now equals the release version, so this is plugin 1.2.0. The mod's autostart (`TAKK_AUTOSTART=1`) runs the recorded CLI instead of `takk` on PATH.

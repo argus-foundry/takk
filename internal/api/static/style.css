@@ -1,4 +1,6 @@
-:root { padding-block: env(safe-area-inset-top, 0px) env(safe-area-inset-bottom, 0px); }
+/* Safe-area insets are padded into the bars themselves; root padding would make the fixed-height page scroll. */
+:root { --safe-top: env(safe-area-inset-top, 0px); }
+body { --bar-total: calc(var(--bar-h) + var(--safe-top)); }
 
 /* Base */
 [hidden] { display: none !important; }
@@ -48,7 +50,7 @@ h2 { font-size: var(--h2-size); line-height: 1.3; font-weight: 620; }
   --focus-color: var(--chrome-focus);
   color: var(--ink);
 }
-.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; height: var(--bar-h); background: var(--chrome); backdrop-filter: var(--bar-blur); -webkit-backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--line); border-color: var(--line); }
+.bar { position: sticky; top: 0; z-index: 20; height: var(--bar-total); padding-top: var(--safe-top); background: var(--chrome); backdrop-filter: var(--bar-blur); -webkit-backdrop-filter: var(--bar-blur); border-bottom: 1px solid var(--line); border-color: var(--line); }
 .bar-in { height: 100%; display: flex; align-items: center; gap: 14px; max-width: none; padding-inline: 16px; }
 .brand { display: flex; align-items: center; gap: 9px; font: 650 14px var(--display); letter-spacing: -.01em; }
 .bar a.brand { color: var(--chrome-link); }
@@ -76,10 +78,15 @@ h2 { font-size: var(--h2-size); line-height: 1.3; font-weight: 620; }
 .icon-btn { width: 32px; padding: 0; font: 600 14px var(--body); }
 .settings-link { font-size: 18px; text-decoration: none; }
 
+/* The page is exactly one screen tall: header and action bar stay put, and only the columns between them scroll. */
+html:has(#board-scroll) { overflow: hidden; overscroll-behavior: none; }
+body:has(#board-scroll) { display: flex; flex-direction: column; height: 100vh; height: 100svh; height: 100dvh; overflow: hidden; }
+body:has(#board-scroll) .bar { position: relative; flex: none; }
+
 /* Three-column layout */
-.page-layout { --rail-width: clamp(270px, 27vw, 388px); --annotation-width: 300px; display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr); min-height: calc(100vh - var(--bar-h)); }
+.page-layout { --rail-width: clamp(270px, 27vw, 388px); --annotation-width: 300px; display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
 body.panel-open .page-layout { grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--annotation-width); }
-.board-column { min-width: 0; background: var(--board-window); }
+.board-column { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior-y: contain; background: var(--board-window); }
 .board-column > .wrap { max-width: var(--card-max); padding: 0 var(--board-gutter) 120px; }
 #status:empty { display: none; }
 #status { margin: 16px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: 13px; }
@@ -92,7 +99,7 @@ body.panel-open .page-layout { grid-template-columns: var(--rail-width) minmax(0
 
 /* Rail */
 #rail, #drawer { --focus-color: var(--rail-focus); }
-#rail { display: flex; flex-direction: column; position: sticky; top: var(--bar-h); align-self: start; height: calc(100vh - var(--bar-h) - 56px); overflow: auto; padding: 16px 10px; border-right: 1px solid var(--line); border-color: var(--line); background: var(--rail-bg); }
+#rail { display: flex; flex-direction: column; min-height: 0; overflow: auto; overscroll-behavior-y: contain; padding: 16px 10px; border-right: 1px solid var(--line); border-color: var(--line); background: var(--rail-bg); }
 .rail-heading { display: flex; justify-content: space-between; align-items: center; padding: 0 10px 8px; font: 600 11px/1.4 var(--body); letter-spacing: var(--label-tracking); text-transform: var(--label-case); font-variant-caps: var(--label-caps); color: var(--rail-muted); }
 .rail-group { padding: 10px 10px 4px; color: var(--rail-muted); font: 600 11px/1.4 var(--body); }
 
@@ -172,13 +179,13 @@ body.panel-open .page-layout { grid-template-columns: var(--rail-width) minmax(0
 .tabs [aria-selected="true"] { background: var(--button-hover); border-color: var(--tab-line); color: var(--ink); box-shadow: var(--tab-shadow); font-weight: 600; }
 .tab-attention { color: var(--warn); font-weight: 700; }
 
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 6px; position: sticky; top: var(--bar-h); z-index: 4; margin-inline: -4px; padding-inline: 4px; padding-bottom: 12px; }
-/* The pills float on the page; a soft backdrop appears only while the bar is stuck over scrolled content. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 0 6px; position: sticky; top: 0; z-index: 4; margin-inline: -4px; padding-inline: 4px; padding-bottom: 12px; }
+/* The pills float on the page; an opaque, faded-edge backdrop appears only while the bar is stuck over scrolled content. */
 .toolbar[data-stuck] { background: var(--toolbar-bg); backdrop-filter: var(--toolbar-blur); -webkit-backdrop-filter: var(--toolbar-blur); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
 .toolbar .spacer { flex: 1; }
 
 /* Item cards */
-section.decision { position: relative; clip-path: var(--card-cut); display: grid; gap: var(--card-gap); margin-top: var(--card-margin); padding: var(--card-space); background: var(--card-bg); border: var(--card-border) var(--card-border-style) var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); scroll-margin-top: calc(var(--bar-h) + 64px); overflow-wrap: anywhere; transition: box-shadow .15s, border-color .15s; border-color: var(--line); backdrop-filter: var(--card-blur); -webkit-backdrop-filter: var(--card-blur); }
+section.decision { position: relative; clip-path: var(--card-cut); display: grid; gap: var(--card-gap); margin-top: var(--card-margin); padding: var(--card-space); background: var(--card-bg); border: var(--card-border) var(--card-border-style) var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); scroll-margin-top: 64px; overflow-wrap: anywhere; transition: box-shadow .15s, border-color .15s; border-color: var(--line); backdrop-filter: var(--card-blur); -webkit-backdrop-filter: var(--card-blur); }
 section.decision::before { content: ""; position: absolute; inset: 0; background: var(--card-rivets); pointer-events: none; }
 section.decision:hover { border-color: var(--line-strong); }
 section.decision.focused, section.decision.kb-active { border-color: transparent; box-shadow: var(--focus-shadow); background: var(--focus-fill) padding-box, var(--focus-edge) border-box; animation: var(--card-motion); }
@@ -288,7 +295,7 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--i
 .command { display: grid; gap: 6px; }
 .command pre { position: relative; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--command-bg); font: 12.5px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; border-color: var(--line); color: var(--command-text); }
 .command .btn { justify-self: start; }
-.focused { scroll-margin-top: calc(var(--bar-h) + 64px); }
+.focused { scroll-margin-top: 64px; }
 
 /* Submit notices, recovery, review */
 .submit-note { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--ok); border-radius: var(--r); background: var(--ok-bg); display: grid; gap: 2px; }
@@ -310,8 +317,8 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--i
 .confirmation h1 { font-size: 24px; }
 .fatal { padding-block: 48px; color: var(--warn); }
 
-/* Sticky action bar */
-.queue { position: sticky; bottom: 0; z-index: 15; background: var(--chrome); backdrop-filter: var(--bar-blur); -webkit-backdrop-filter: var(--bar-blur); border-top: 1px solid var(--line); padding: 10px 16px max(10px, env(safe-area-inset-bottom, 0px)); border-color: var(--line); }
+/* Action bar */
+.queue { position: relative; flex: none; z-index: 15; background: var(--chrome); backdrop-filter: var(--bar-blur); -webkit-backdrop-filter: var(--bar-blur); border-top: 1px solid var(--line); padding: 10px 16px max(10px, env(safe-area-inset-bottom, 0px)); border-color: var(--line); }
 .queue-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 16px; max-width: none; padding: 0; }
 .queue-status { min-width: 0; display: grid; gap: 1px; }
 .queue p { margin: 0; font-size: 12.5px; color: var(--muted); }
@@ -332,7 +339,7 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--i
 .range-delete { background: var(--delete-bg); text-decoration: line-through; text-decoration-color: var(--delete-line); }
 .range-flash { outline: var(--focus-size) solid var(--focus-color); outline-offset: 2px; animation: flash 1s ease-in-out 2; }
 @keyframes flash { 50% { background: var(--accent-soft); } }
-#annotation-panel { display: none; position: sticky; top: var(--bar-h); align-self: start; height: calc(100vh - var(--bar-h) - 56px); overflow: auto; padding: 18px 14px; border-left: 1px solid var(--line); background: var(--surface); }
+#annotation-panel { display: none; min-height: 0; overflow: auto; overscroll-behavior-y: contain; padding: 18px 14px; border-left: 1px solid var(--line); background: var(--surface); }
 body.panel-open #annotation-panel:not([hidden]) { display: block; }
 .annotation-panel-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 6px; }
 .annotation-panel-head h2 { font: 600 11px/1.4 var(--body); letter-spacing: var(--label-tracking); text-transform: var(--label-case); font-variant-caps: var(--label-caps); color: var(--muted); }
@@ -379,11 +386,16 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
 /* Responsive */
 @media (min-width: 1400px) { .page-layout { --rail-width: 408px; } }
 @media (max-width: 1100px) { .page-layout { --annotation-width: 270px; } .board-column > .wrap { padding-inline: 20px; } }
+/* The stuck tab bar spans the whole column, so cards pass fully beneath it and it has no side edges. */
+@media (min-width: 851px) {
+  .board-column { container-type: inline-size; }
+  .toolbar { margin-inline: calc((100% - 100cqw) / 2); padding-inline: calc((100cqw - 100%) / 2); }
+}
 @media (max-width: 850px) {
-  :root { padding-block-end: 0; }
-  body:has(#board-scroll) { display: flex; flex-direction: column; height: calc(100dvh - env(safe-area-inset-top, 0px)); }
-  .bar, .queue { position: static; flex: none; }
-  .page-layout, body.panel-open .page-layout { display: block; flex: 1; min-height: 0; overflow: auto; overscroll-behavior-y: contain; }
+  body:has(#board-scroll) .bar, .queue { position: static; }
+  .page-layout, body.panel-open .page-layout { display: block; overflow: auto; overscroll-behavior-y: contain; }
+  .board-column { overflow: visible; }
+  section.decision, .focused { scroll-margin-top: calc(var(--bar-total) + 64px); }
   #rail, #annotation-panel { display: none !important; }
   .phone-trigger { display: flex; justify-content: space-between; width: calc(100% - 24px); margin: 10px 12px 0; }
   .board-column > .wrap, .wrap { padding-inline: 12px; }
@@ -453,6 +465,10 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
 .header-menu .settings-link::after { content: "Settings"; }
 .header-menu .help-trigger::after { content: "Keyboard shortcuts"; }
 @media (hover: none) { #tip { display: none; } }
+@media print {
+  html:has(#board-scroll), body:has(#board-scroll) { display: block; height: auto; overflow: visible; }
+  .page-layout, .board-column, #rail, #annotation-panel { overflow: visible; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
   section.decision.waiting { transform: none; }
