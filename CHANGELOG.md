@@ -6,7 +6,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Added
 
-- A changelog, here and on the product site.
+- A changelog, here and on the product site. [#73](https://github.com/argus-foundry/takk/pull/73)
 
 ## [1.2.0] - 2026-12-06
 
