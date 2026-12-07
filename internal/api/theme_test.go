@@ -68,10 +68,10 @@ func TestThemeTokenCompleteness(t *testing.T) {
 	}
 
 	// The rail dimensions, its measured counters, and the spinning border's
-	// angle are layout state, not appearance tokens.
+	// angle, and the safe-area-padded header height are layout state, not appearance tokens.
 	layout := map[string]bool{
 		"--rail-width": true, "--annotation-width": true, "--rail-count-kinds": true,
-		"--rail-count-digits": true, "--spin": true,
+		"--rail-count-digits": true, "--spin": true, "--safe-top": true, "--bar-total": true,
 	}
 	reference := regexp.MustCompile(`var\((--[\w-]+)`)
 	for _, file := range []string{"palettes.css", "style.css", "settings.css", "local-paths.css"} {

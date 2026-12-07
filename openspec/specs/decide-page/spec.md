@@ -352,7 +352,7 @@ A board's rail dot SHALL show only when the reviewer has a response queued on an
 
 ### Requirement: Board toolbar controls
 
-The kind-tab pill bar SHALL float on the page background with no backdrop and no border line at rest. While it is stuck over scrolled content it MAY show a soft blurred backdrop with a faded lower edge, never a hard-edged dark block or a border line. The row of kind tabs on a board SHALL show "Show deferred (N)" only when the board has at least one deferred item or deferred items are currently shown, so the reviewer can always hide them again. When no deferred item exists, the control SHALL be absent, and the Show deferred shortcut SHALL do nothing. The row SHALL end with the "Board actions" menu. When the board has finished items or history is shown, the menu SHALL start with "Show history", which becomes "Hide history" while history is shown, and SHALL NOT also appear as a separate toolbar button. The menu SHALL be drawn only when it has at least one item. Opening it SHALL move focus to its first item, Arrow keys, Home and End SHALL move between items, and Escape, Tab, an outside click or choosing an item SHALL close it, returning focus to the menu button after Escape or a choice. Choosing Remove board SHALL open the inline confirmation.
+The kind-tab pill bar SHALL float on the page background with no backdrop and no border line at rest. While it is stuck over scrolled content it SHALL show a solid backdrop spanning the whole cards column, with a faded lower edge and no border line, so that no card text shows through it. The row of kind tabs on a board SHALL show "Show deferred (N)" only when the board has at least one deferred item or deferred items are currently shown, so the reviewer can always hide them again. When no deferred item exists, the control SHALL be absent, and the Show deferred shortcut SHALL do nothing. The row SHALL end with the "Board actions" menu. When the board has finished items or history is shown, the menu SHALL start with "Show history", which becomes "Hide history" while history is shown, and SHALL NOT also appear as a separate toolbar button. The menu SHALL be drawn only when it has at least one item. Opening it SHALL move focus to its first item, Arrow keys, Home and End SHALL move between items, and Escape, Tab, an outside click or choosing an item SHALL close it, returning focus to the menu button after Escape or a choice. Choosing Remove board SHALL open the inline confirmation.
 
 #### Scenario: Nothing deferred
 
@@ -379,7 +379,7 @@ At narrow widths, where the toolbar sits in the page flow instead of sticking, w
 #### Scenario: The pills float
 
 - **WHEN** a reader views a board at rest, then scrolls it so the pill bar sticks
-- **THEN** the bar has no background or border at rest, and only a soft faded backdrop while stuck
+- **THEN** the bar has no background or border at rest, and while stuck a column-wide backdrop with a faded lower edge that hides the cards beneath
 
 ### Requirement: Narrow header menu
 
@@ -401,4 +401,18 @@ At widths through 720 CSS pixels, which includes the 481 to 600 pixel Claude des
 
 - **WHEN** the window is wider than 720 pixels
 - **THEN** the totals, return link, Settings and Keyboard shortcuts show in the header on one line and no Menu button shows
+
+### Requirement: One screen with scrolling columns
+
+At every width and orientation Decide SHALL be exactly as tall as the viewport and the document SHALL NOT scroll. The header SHALL stay at the top edge and the queue controls bar at the bottom edge. In the wide layout the cards, the board sidebar and the annotation panel SHALL each scroll on their own; in the narrow layout the content between header and bar SHALL scroll as one. Scrolling to the end SHALL leave the last card ending at or above the bar's top edge. Safe-area insets SHALL be applied as padding inside the header and the bar, not on the page root. Scroll keys pressed with nothing focused SHALL scroll the cards.
+
+#### Scenario: Wide touch device in landscape
+
+- **WHEN** a touch device about 954 by 671 CSS pixels scrolls a long board to its end
+- **THEN** the document's scroll position stays 0, the header is at the top, and the bar's bottom edge meets the viewport's bottom edge below the last card
+
+#### Scenario: Scroll keys on desktop
+
+- **WHEN** nothing is focused and the reader presses Page Down
+- **THEN** the cards scroll and the header and bar stay in place
 
