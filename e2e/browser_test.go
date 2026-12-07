@@ -241,3 +241,13 @@ func TestDecideInteractionsInChromium(t *testing.T) {
 		"blocking": blocking, "action": action, "todo": todo, "secondBoard": second,
 	})
 }
+
+func TestDecideSubmitShortcutInChromium(t *testing.T) {
+	requireChromium(t)
+	f, _ := setup(t)
+	first := decode[board.Item](t, f.rest(t, f.client, "POST", f.boardPath+"/items", f.admin, "", 201, decision("Submit with Command")))
+	runBrowser(t, f, "decide-submit.cjs", args{
+		"launch": f.reviewURL(t).String(), "boardPath": f.boardPath, "admin": f.admin,
+		"first": first, "template": decision("Template"),
+	})
+}

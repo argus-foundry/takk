@@ -112,6 +112,8 @@
   };
   const draft=()=>({choice:'',action:'',note:'',annotations:[]});
   const anns=r=>Array.isArray(r.draft.annotations)?r.draft.annotations:[];
+  // Enter on a focused element. With Cmd or Ctrl it is the submit shortcut instead.
+  const plainEnter=e=>e.key==='Enter'&&!e.metaKey&&!e.ctrlKey;
   const toolbar=$('selection-toolbar'),sheet=$('annotation-sheet');
   let activeItem='',activeAnnotation='',selectionDraft=null,composer=null,selectionTimer,restoreFocus=null,annotationError=null;
   const fieldsFor=r=>[...document.querySelectorAll(`#decision-${r.item.id} [data-field]`)];
@@ -120,7 +122,7 @@
     node.dataset.field=path;node.classList.add('selectable');node.tabIndex=0;
     const name=path==='body'?'this passage':path==='reason'?'the recommendation reason':'this option '+path.split('.').at(-1);
     node.setAttribute('aria-label',`Annotate ${name}. Press Enter to select this passage.`);
-    node.onkeydown=e=>{if(e.target===node&&e.key==='Enter'){e.preventDefault();const range=document.createRange();range.selectNodeContents(node);const s=getSelection();s.removeAllRanges();s.addRange(range);captureSelection();toolbar.querySelector('button')?.focus();}};
+    node.onkeydown=e=>{if(e.target===node&&plainEnter(e)){e.preventDefault();const range=document.createRange();range.selectNodeContents(node);const s=getSelection();s.removeAllRanges();s.addRange(range);captureSelection();toolbar.querySelector('button')?.focus();}};
     return node;
   }
   // Synchronous SHA-256 also works on HTTP origins where SubtleCrypto is absent.
@@ -200,7 +202,7 @@
           }
           composer=null;persist();render();
         },'clear');remove.disabled=locked;controls.append(remove);card.append(controls);
-        card.onclick=e=>{if(!e.target.closest('a,button'))chooseAnnotation(r,a);};card.onkeydown=e=>{if(e.target===card&&['Enter',' '].includes(e.key)){e.preventDefault();chooseAnnotation(r,a);}};target.append(card);
+        card.onclick=e=>{if(!e.target.closest('a,button'))chooseAnnotation(r,a);};card.onkeydown=e=>{if(e.target===card&&(plainEnter(e)||e.key===' ')){e.preventDefault();chooseAnnotation(r,a);}};target.append(card);
       }
       if(!anns(r).length)target.append(el('p','subtle','No annotations yet. Select a phrase to get started.'));
       if(composer?.record===activeItem){
@@ -801,7 +803,7 @@
         const opened=document.getElementById(card.id);
         opened?.focus({preventScroll:true});opened?.scrollIntoView({block:'nearest'});
       };
-      card.onclick=e=>{if(!e.target.closest('button'))open();};card.onkeydown=e=>{if(e.target===card&&e.key==='Enter'){e.preventDefault();open();}};
+      card.onclick=e=>{if(!e.target.closest('button'))open();};card.onkeydown=e=>{if(e.target===card&&plainEnter(e)){e.preventDefault();open();}};
       const undo=button('Undo',()=>clearResponse(r),'btn ghost fold-undo');undo.dataset.tip='Clear this queued response';undo.dataset.keys='X';undo.disabled=busy||expired;
       const subject=fmt('span','fold-subject',i.subject);
       subject.textContent=subject.textContent;
