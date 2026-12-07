@@ -139,6 +139,14 @@ Other launches use the CLI path quickstart recorded, then `~/.takk/bin/takk`,
 then `takk` on PATH, then a checkout's `bin/takk`. The mod's autostart uses the
 recorded path too.
 
+Claude Code starts the plugin's MCP server with the session, before you can run
+quickstart. On a fresh install, when none of those CLIs exists, that launch
+installs the binary itself, the same verified way, so the session you run
+quickstart in already has the board tools. It does not start the service or
+create board data. If the tools are still missing (for example, you were offline
+when the session started), run `/mcp`, pick the takk server and choose
+**Reconnect**, or restart Claude Code.
+
 ## The binary follows the plugin
 
 When the plugin starts the MCP server and `~/.takk/bin/takk` is older than the
@@ -161,7 +169,8 @@ tool permission rule if setup added it, and deletes `~/.takk/bin` and
 [the move from the old data directory](scripts.md#move-from-the-old-data-directory))
 unless you pass `--delete-data` or answer yes at the prompt; then it also
 deletes the data and removes `~/.takk` once it is empty. Run
-`claude plugin uninstall takk@takk` to remove the plugin itself.
+`claude plugin uninstall takk@takk` to remove the plugin itself; while it stays
+installed, the next session installs the CLI again.
 
 ## Rename checklist
 

@@ -13,6 +13,8 @@ Use the board MCP tools for every board operation. Never call the board through 
 
 When the human asks you to "open the board" or "open Decide", run `"${CLAUDE_PLUGIN_ROOT}/scripts/board-cli.sh" open` with Bash from the project directory. Do not use raw HTTP or a hand-built URL. The command starts the service if needed and opens a fresh one-use link itself. Never print, log, store or reuse the review link, and never add `--print`. If the command says it could not open a browser, tell the human to run the board CLI's `open` command in their own terminal.
 
+If the board tools are not available in this session, stop looking for another way in: tell the human to run `/mcp`, pick this plugin's board server and choose **Reconnect**, or to restart Claude Code. If the CLI has not been set up yet, they run this plugin's `quickstart` skill first. Never run the CLI's `mcp` command by hand or script around the tools.
+
 If a board tool reports a setup error, run `./start.sh` from the service checkout or invoke this plugin’s `quickstart` skill, then retry the tool.
 
 ## Choose a kind

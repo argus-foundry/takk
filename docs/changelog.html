@@ -37,6 +37,12 @@
 <h1>Changelog</h1>
 <p>What changed in each Takk release, newest first. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and Takk uses <a href="https://semver.org/">semantic versioning</a> from 1.0. Upgrade steps for hosts and checkout users are in the <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md">release guide</a>.</p>
 <h2 id="unreleased">Unreleased</h2>
+<h2 id="v1.4.1"><a href="https://github.com/argus-foundry/takk/compare/v1.4.0...v1.4.1">1.4.1</a> <time datetime="2026-12-07">2026-12-07</time></h2>
+<h3>Fixed</h3>
+<ul>
+<li>On a fresh install, the session you run <code>/takk:quickstart</code> in now has the board tools. Before, they never loaded until you reconnected or restarted. To make that work, the plugin now downloads its verified binary when the first session starts, not only during quickstart. <a href="https://github.com/argus-foundry/takk/pull/PR">#PR</a></li>
+<li><code>takk mcp</code> answers a piped request before it exits. Before, it printed nothing. <a href="https://github.com/argus-foundry/takk/pull/PR">#PR</a></li>
+</ul>
 <h2 id="v1.4.0"><a href="https://github.com/argus-foundry/takk/compare/v1.3.0...v1.4.0">1.4.0</a> <time datetime="2026-12-07">2026-12-07</time></h2>
 <h3>Added</h3>
 <ul>

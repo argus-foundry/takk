@@ -183,6 +183,8 @@ Set `TAKK_PLUGIN_DISABLED` to `1`, `true` or `yes` (any case) in the environment
 
 The Chromium tests in `make e2e` are skipped unless `TAKK_E2E_BROWSER=1`. They need Node with the `playwright` package on `NODE_PATH` and a Chromium build Playwright can launch. Set `TAKK_E2E_CHROMIUM` to a browser executable to override Playwright's choice, and `TAKK_E2E_SCREENSHOTS` to a directory to save screenshots.
 
+Set `TAKK_E2E_CLAUDE=1` to also run the first-install test. It needs the `claude` CLI, installs the plugin into a temporary home and runs one session against local stand-ins for the Anthropic API and the release download, so it uses no account or network.
+
 Before committing, run `openspec validate --all --strict` and `make build test vet`.
 
 ## Move from the old data directory

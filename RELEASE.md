@@ -41,7 +41,7 @@ Replace `vX.Y.Z` with the release version in every command.
 4. **Run the end-to-end and browser suites.** With Node, the `playwright` package on `NODE_PATH` and a Chromium build available, run the following. The browser tests are skipped without `TAKK_E2E_BROWSER=1`, so check that the output shows them passing rather than skipped.
 
    ```sh
-   TAKK_E2E_BROWSER=1 make e2e
+   TAKK_E2E_BROWSER=1 TAKK_E2E_CLAUDE=1 make e2e
    ```
 
 5. **Build and smoke-test the release binaries.** This is the same build the release workflow runs. It writes the four platform binaries and `checksums.txt` to `dist/`.
@@ -117,6 +117,18 @@ Call `embed.New` with the host's data directory and board settings. Pass the ret
 On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.
 
 ## Release notes
+
+### v1.4.1
+
+**Board tools on a fresh install.** The Claude Code session that runs `/takk:quickstart` for the first time now has the board tools.
+
+- Claude Code starts the plugin's MCP server before quickstart can run and does not retry a failed one. When no CLI exists, that launch now installs the matching release (checksum-verified, in `~/.takk/bin`) and serves from it. It starts no service and creates no board data.
+- `takk mcp` writes its replies before exiting when its input ends.
+- If the tools are still missing, the skills now say to reconnect from `/mcp` or restart Claude Code.
+- No REST, MCP tool, CLI command or `embed` API change. Plugin 1.4.1.
+- **Plugin users:** run `claude plugin update takk@takk` and restart Claude Code.
+- **Checkout users:** `git pull`, `./quickstart.sh`, `./stop.sh`, `./start.sh`.
+- **Embedding hosts:** no action beyond the usual upgrade.
 
 ### v1.4.0
 

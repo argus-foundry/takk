@@ -31,7 +31,7 @@ const disabledInstructions = "The board plugin is disabled in this environment. 
 // contacts the daemon.
 func ServeDisabled(ctx context.Context, transport sdk.Transport) error {
 	server := sdk.NewServer(&sdk.Implementation{Name: brand.Name}, &sdk.ServerOptions{Instructions: disabledInstructions})
-	err := server.Run(ctx, transport)
+	err := server.Run(ctx, flushOnEOF{transport})
 	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
 		return nil
 	}
