@@ -96,7 +96,7 @@ func Proxy(ctx context.Context, connection, existing func(context.Context) (orig
 		}
 		return fetchInstructions(ctx, httpTransport, origin, secret)
 	})
-	err := server.Run(ctx, flushOnEOF{transport})
+	err := server.Run(ctx, transport)
 	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
 		return nil
 	}

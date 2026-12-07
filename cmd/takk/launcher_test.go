@@ -397,7 +397,8 @@ func TestLauncherOtherCommandsStayOffline(t *testing.T) {
 func TestLauncherFirstMCPLaunchInstalls(t *testing.T) {
 	r := newLauncherRig(t, "Darwin", "arm64")
 	// Echo standard input, so the test sees that provisioning left it alone.
-	body := strings.Replace(fakeCLI(r.version, "new"), "case \"$1\" in\n", "case \"$1\" in\nmcp) cat ;;\n", 1)
+	// Its --version reads standard input too, as any provisioning step might.
+	body := strings.Replace(fakeCLI(r.version, "new"), "case \"$1\" in\n--version) ", "case \"$1\" in\nmcp) cat ;;\n--version) cat >/dev/null; ", 1)
 	r.publish(brand.Name+"-darwin-arm64", body, "")
 	cmd := exec.CommandContext(t.Context(), r.launcher, "mcp")
 	cmd.Dir, cmd.Env = r.home, r.env

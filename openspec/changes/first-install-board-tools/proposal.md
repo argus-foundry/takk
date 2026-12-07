@@ -18,6 +18,7 @@ None.
 
 - `easy-quickstart`: the MCP launch may download when no CLI exists; skills explain recovery.
 - `board-mcp`: stdio replies survive end of input.
+- `release-updates`: a first install is the one MCP download without a managed binary, and is not subject to the hour's wait after a failure.
 
 ## Impact
 

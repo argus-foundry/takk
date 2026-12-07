@@ -124,15 +124,14 @@ cat "`+release+`/${1##*/}" > "$out"
 	if err != nil {
 		t.Fatal(err)
 	}
-	launcher := filepath.Join(repo, "plugin/scripts/board-cli.sh")
-	if len(installs) == 1 {
-		launcher = installs[0]
+	if len(installs) != 1 {
+		t.Fatalf("installed launchers = %q", installs)
 	}
 	managed := filepath.Join(home, "."+brand.Name, "bin", brand.Name)
 	if _, err := os.Stat(managed); !os.IsNotExist(err) {
 		t.Fatalf("installing the plugin already provided a CLI: %v", err)
 	}
-	api.quickstart = fmt.Sprintf("%q quickstart --no-browser --offer-service=false", launcher)
+	api.quickstart = fmt.Sprintf("%q quickstart --no-browser --offer-service=false", installs[0])
 	t.Cleanup(func() {
 		cmd := exec.Command(managed, "stop")
 		cmd.Env = env
