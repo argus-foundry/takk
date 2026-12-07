@@ -1651,13 +1651,20 @@
   $('help-open').onclick=()=>help.showModal();$('shortcuts-close').onclick=()=>help.close();
   help.addEventListener('close',()=>{if(foldHeader.matches&&!headerBtn.hidden)headerBtn.focus({preventScroll:true});});
   help.addEventListener('click',e=>{if(e.target===help)help.close();});
+  const dialogOpen=()=>$('drawer').open||sheet.open||queueSheet.open||!!document.querySelector('.local-path-copy[open]');
+  // Capture phase: the focused card or text takes plain Enter, so claim the submit shortcut before it does.
+  document.addEventListener('keydown',e=>{
+    if(!(e.metaKey||e.ctrlKey)||e.key!=='Enter'||e.isComposing||finished||help.open||dialogOpen())return;
+    if(e.target.closest?.('.annotation-composer'))return;
+    e.preventDefault();e.stopPropagation();
+    const b=$(e.shiftKey?'submit-close':'submit');if(!b.disabled)b.click();
+  },true);
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||finished)return;
-    if($('drawer').open||sheet.open||queueSheet.open||document.querySelector('.local-path-copy[open]'))return;
+    if(dialogOpen())return;
     if(e.key==='?'&&!L.editable(e.target)){e.preventDefault();help.open?help.close():help.showModal();return;}
     if(help.open)return;
     const mod=e.metaKey||e.ctrlKey;
-    if(mod&&e.key==='Enter'){if(e.target.closest?.('.annotation-composer'))return;e.preventDefault();const b=$(e.shiftKey?'submit-close':'submit');if(!b.disabled)b.click();return;}
     if(e.key==='Escape'&&L.editable(e.target)&&e.target.closest('#main')){e.preventDefault();e.target.blur();refold();activeCard()?.focus({preventScroll:true});applyKb();return;}
     if(busy||composer||getSelection()?.toString())return;
     const nav=L.navigate(e,railRows(),selected,tab,hasOpen);

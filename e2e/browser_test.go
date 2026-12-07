@@ -241,3 +241,13 @@ func TestDecideInteractionsInChromium(t *testing.T) {
 		"blocking": blocking, "action": action, "todo": todo, "secondBoard": second,
 	})
 }
+
+func TestSubmitShortcutInChromium(t *testing.T) {
+	requireChromium(t)
+	f, _ := setup(t)
+	post := decision("")
+	post["body"] = "Choose a rollout plan."
+	runBrowser(t, f, "decide-shortcut.cjs", args{
+		"launch": f.reviewURL(t).String(), "boardPath": f.boardPath, "admin": f.admin, "decision": post,
+	})
+}
