@@ -62,3 +62,36 @@ When the CLI starts without a data directory override, the new folder does not e
 
 - **WHEN** a file in the legacy folder cannot be read
 - **THEN** the mover fails before stopping any server, other commands skip the move for an hour, and quickstart retries it.
+
+### Requirement: Board tool permission receipt in the product folder
+
+The CLI SHALL record the board tool permission decision in `~/.<product>/claude-permissions`, whatever the data directory, in a receipt named for the Claude Code configuration folder it applies to, with its lock beside it, and SHALL NOT write a receipt or lock in the Claude Code configuration folder. When it finds a receipt that an older CLI left in the Claude Code configuration folder, it SHALL take that receipt's lock, adopt the decision unless the product folder already holds one, and remove the old receipt and lock. Removing the permission SHALL remove the receipt and its lock.
+
+#### Scenario: Upgrade with an existing decision
+
+- **WHEN** a user who declined, or let setup add the rule, with an older CLI runs setup with the new CLI
+- **THEN** setup does not ask again, the decision is in the product folder and the Claude Code configuration folder holds no receipt.
+
+#### Scenario: Different data directories
+
+- **WHEN** setup grants the permission without a data directory flag and uninstall later runs with `--data-dir`
+- **THEN** uninstall finds the receipt and removes the rule.
+
+#### Scenario: Uninstall finds an old receipt
+
+- **WHEN** uninstall runs and only the old receipt records that setup added the rule
+- **THEN** uninstall removes the rule and the old receipt.
+
+### Requirement: Uninstall cleans the product folder
+
+Uninstall SHALL also run from the plugin's CLI in `~/.<product>/bin`. It SHALL delete `~/.<product>/bin` and `~/.<product>/go`, including Go's read-only module cache, when it runs from the plugin's CLI or has uninstalled the plugin that the checkout's quickstart installed. When deleting data it SHALL also delete the database's `-journal` file, both lock files and the data move's backups. For the default data directory it SHALL then forget declined permission choices, keeping receipts for rules setup added in other Claude Code folders, and remove the data directory and the product folder if they are empty, leaving custom themes, an unfinished move's staging folder, and a running move's lock in place.
+
+#### Scenario: Remove the plugin's CLI and data
+
+- **WHEN** a plugin user runs the plugin's CLI with uninstall and data deletion
+- **THEN** the server stops, the board tool rule setup added is removed, and `~/.<product>` no longer exists.
+
+#### Scenario: Custom themes survive
+
+- **WHEN** data deletion leaves custom themes in the default data directory
+- **THEN** the themes and the folders holding them remain.

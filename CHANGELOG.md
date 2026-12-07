@@ -13,6 +13,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 ### Changed
 
 - Board data moves to `~/.takk/data`, next to the plugin's binary. The first run of the new CLI moves the old folder (`~/Library/Application Support/takk` on macOS, `~/.config/takk` on Linux) after checking every file and the database, keeps the old folder as a dated backup, updates the login service and restarts the board. Setting `TAKK_DATA_DIR` or `--data-dir` keeps your data where it is. [#76](https://github.com/argus-foundry/takk/pull/76)
+- The board tool permission choice is kept in `~/.takk/claude-permissions` instead of the Claude Code folder. An existing choice moves there automatically. [#76](https://github.com/argus-foundry/takk/pull/76)
+- `~/.takk/bin/takk uninstall` removes the plugin's CLI, and with `--delete-data` the board data and the whole `~/.takk` folder. Uninstall with `--delete-data` no longer leaves lock files, a `-journal` file or the move's backups behind. [#76](https://github.com/argus-foundry/takk/pull/76)
 
 ### Fixed
 

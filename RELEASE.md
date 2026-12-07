@@ -134,6 +134,11 @@ The plugin finds the recorded CLI in either place. See [the move from the old da
 - **Anyone who set `TAKK_DATA_DIR` or `--data-dir`:** no change, and nothing moves.
 - **Embedding hosts:** no change. `embed.New` uses the `DataDir` the host passes. Argus passes `~/.argus/takk`.
 
+Also in v1.2.2:
+
+- **Permission receipt:** the record of your board tool permission choice moves from `.takk-mcp-permission` in the Claude Code folder to `~/.takk/claude-permissions/`. The CLI adopts an existing receipt the next time it handles the permission. A CLI older than v1.2.2 no longer sees the choice, so it may ask again.
+- **Uninstall:** `~/.takk/bin/takk uninstall [--delete-data]` removes the plugin's CLI and Go fallback folder. With data deletion it removes everything Takk created in `~/.takk`, then the folder. Checkout uninstall also removes `~/.takk/bin` and `~/.takk/go` when it uninstalls the plugin it installed, and with data deletion it removes the lock files, the `-journal` file and the move's backups as well.
+
 Also in this release: Cmd+Enter and Ctrl+Enter submit answers on Decide even right after picking an option (#75), and the changelog is on the product site (#73).
 
 ### v1.2.1

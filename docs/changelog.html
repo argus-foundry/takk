@@ -45,6 +45,8 @@
 <h3>Changed</h3>
 <ul>
 <li>Board data moves to <code>~/.takk/data</code>, next to the plugin&#39;s binary. The first run of the new CLI moves the old folder (<code>~/Library/Application Support/takk</code> on macOS, <code>~/.config/takk</code> on Linux) after checking every file and the database, keeps the old folder as a dated backup, updates the login service and restarts the board. Setting <code>TAKK_DATA_DIR</code> or <code>--data-dir</code> keeps your data where it is. <a href="https://github.com/argus-foundry/takk/pull/76">#76</a></li>
+<li>The board tool permission choice is kept in <code>~/.takk/claude-permissions</code> instead of the Claude Code folder. An existing choice moves there automatically. <a href="https://github.com/argus-foundry/takk/pull/76">#76</a></li>
+<li><code>~/.takk/bin/takk uninstall</code> removes the plugin&#39;s CLI, and with <code>--delete-data</code> the board data and the whole <code>~/.takk</code> folder. Uninstall with <code>--delete-data</code> no longer leaves lock files, a <code>-journal</code> file or the move&#39;s backups behind. <a href="https://github.com/argus-foundry/takk/pull/76">#76</a></li>
 </ul>
 <h3>Fixed</h3>
 <ul>

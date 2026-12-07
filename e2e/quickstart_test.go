@@ -325,4 +325,13 @@ esac
 		_, err := os.Stat(filepath.Join(data, name))
 		check(t, err)
 	}
+	// The permission receipt lives in the product folder whatever the data
+	// directory, and uninstall removes it; nothing is left in the Claude Code
+	// folder.
+	leftovers, err := filepath.Glob(filepath.Join(claudeDir, "."+brand.Name+"-mcp-permission*"))
+	check(t, err)
+	receipts, err := os.ReadDir(filepath.Join(home, "."+brand.Name, "claude-permissions"))
+	if len(leftovers) != 0 || (err == nil && len(receipts) != 0) {
+		t.Fatalf("permission receipt left behind: %q %v", leftovers, receipts)
+	}
 }

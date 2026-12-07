@@ -22,7 +22,7 @@ Each script finds the checkout from its own path, so you can run it from any dir
 - **Data directory:** By default this is `~/.takk/data` on every platform. `--data-dir DIR` or `TAKK_DATA_DIR` moves it. When a LaunchAgent is installed and neither is set, the commands use the LaunchAgent's data directory. See [the move from the old location](#move-from-the-old-data-directory).
 - **Data directory contents:** `board.sqlite` and its `-wal` and `-shm` files hold the boards. `config.toml` holds settings. `tokens/` holds project agent credentials and `local/` holds the local reviewer credential. `cli-path` records the CLI that quickstart last ran. `server.pid` identifies the running server and `server.log` collects its output. `serve.lock` and `quickstart.lock` keep two servers or lifecycle commands from running at once. Custom themes live in `themes/`.
 - **LaunchAgent (macOS only):** `~/Library/LaunchAgents/io.argus-foundry.takk.plist`, with the label `io.argus-foundry.takk`. It runs the checkout's `bin/takk serve` at login with the chosen data directory.
-- **Claude Code (optional):** the plugin installed at user scope, and a `mcp__plugin_takk_takk__*` allow rule in your Claude Code user settings if you accepted the board tool permission. Quickstart writes a receipt file in the Claude Code configuration directory so uninstall removes only a rule it added.
+- **Claude Code (optional):** the plugin installed at user scope, and a `mcp__plugin_takk_takk__*` allow rule in your Claude Code user settings if you accepted the board tool permission. Quickstart records the choice in `~/.takk/claude-permissions/`, one receipt per Claude Code configuration directory, so uninstall removes only a rule it added. A CLI older than v1.2.2 kept this receipt as `.takk-mcp-permission` in the Claude Code configuration directory; the new CLI moves it the next time it handles the permission.
 
 ## `quickstart.sh`
 
@@ -108,7 +108,7 @@ Without `bin/.quickstart-cli`, the script prints **No checkout installation foun
 
 1. It stops the server and removes the LaunchAgent if it serves this data directory.
 2. It uninstalls the Claude Code plugin if this checkout's quickstart installed it, and removes the board tool permission rule if quickstart added it.
-3. It deletes `bin/takk` and `bin/.quickstart-cli`.
+3. It deletes `bin/takk` and `bin/.quickstart-cli`. If it uninstalled the plugin, it also deletes the plugin's CLI in `~/.takk/bin` and its Go fallback folder `~/.takk/go`.
 4. It keeps board data unless you choose to delete it.
 
 | Flag | Effect |
@@ -121,9 +121,9 @@ Without `bin/.quickstart-cli`, the script prints **No checkout installation foun
 At an interactive terminal without `--delete-data`, uninstall asks **Delete board data and local configuration in DIR? [y/N]**. The answer defaults to No. Without a terminal, it keeps the data.
 
 - **Keep data:** answer No or press Enter. Uninstall prints where the data stays. A later `./quickstart.sh` reuses it.
-- **Delete data:** answer `y` or pass `--delete-data`. Uninstall removes `board.sqlite` and its `-wal` and `-shm` files, `config.toml`, `tokens/`, `local/`, `cli-path`, `server.pid` and `server.log`. It leaves the directory itself, the lock files and any custom `themes/`.
+- **Delete data:** answer `y` or pass `--delete-data`. Uninstall removes `board.sqlite` and its `-wal`, `-shm` and `-journal` files, `config.toml`, `tokens/`, `local/`, `cli-path`, `server.pid`, `server.log` and both lock files, plus any backups the move from the old data directory kept. It keeps any custom `themes/`. For the default data directory it then forgets declined board tool permission choices and removes `~/.takk/data` and `~/.takk` if nothing else is left in them; a custom data directory stays.
 
-Uninstall refuses to run unless the binary is the checkout's `bin/takk` and `bin/.quickstart-cli` points at it. If the LaunchAgent runs this checkout's binary with a different data directory, uninstall stops and names that directory. Rerun with `--data-dir` set to it.
+Uninstall refuses to run unless the binary is the checkout's `bin/takk` and `bin/.quickstart-cli` points at it, or is the plugin's `~/.takk/bin/takk` (see [the plugin guide](plugin.md)). If the LaunchAgent runs this checkout's binary with a different data directory, uninstall stops and names that directory. Rerun with `--data-dir` set to it.
 
 Without `bin/.quickstart-cli`, the script prints **No checkout installation found.** and exits with status 0.
 
