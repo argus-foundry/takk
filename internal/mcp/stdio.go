@@ -50,6 +50,16 @@ type frame struct {
 	} `json:"params"`
 }
 
+// usable reports whether id is a JSON-RPC request id. Anything else is left to
+// the SDK to reject, and must not be used as a map key.
+func usable(id any) bool {
+	switch id.(type) {
+	case string, float64:
+		return true
+	}
+	return false
+}
+
 // frames decodes one JSON value, which holds a message or a batch of them.
 func frames(value []byte) []frame {
 	var batch []frame
@@ -90,10 +100,10 @@ func (r *replies) sent(value []byte) {
 	defer r.mu.Unlock()
 	for _, f := range frames(value) {
 		switch {
-		case f.Method == "notifications/cancelled":
+		case f.Method == "notifications/cancelled" && usable(f.Params.RequestID):
 			delete(r.pending, f.Params.RequestID)
 		// A subscription is answered only when it is cancelled.
-		case f.Method != "" && f.ID != nil && f.Method != "subscriptions/listen":
+		case f.Method != "" && usable(f.ID) && f.Method != "subscriptions/listen":
 			r.pending[f.ID] = true
 		}
 	}
@@ -143,7 +153,7 @@ func (w replyWriter) Write(p []byte) (int, error) {
 	n, err := w.r.out.Write(p)
 	w.r.mu.Lock()
 	for _, f := range frames(bytes.TrimSpace(p)) {
-		if f.Method == "" {
+		if f.Method == "" && usable(f.ID) {
 			delete(w.r.pending, f.ID)
 		}
 	}

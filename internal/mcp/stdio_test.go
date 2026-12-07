@@ -46,6 +46,8 @@ func TestEndOfInputWait(t *testing.T) {
 		"batch":        {"[" + strings.TrimSpace(call) + "]\n", true},
 		"cancelled":    {call + `{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}` + "\n", false},
 		"subscription": {`{"jsonrpc":"2.0","id":8,"method":"subscriptions/listen"}` + "\n", false},
+		"object id":    {`{"jsonrpc":"2.0","id":{},"method":"ping"}` + "\n", false},
+		"array cancel": {`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":[1]}}` + "\n", false},
 		"notification": {`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n", false},
 	} {
 		t.Run(name, func(t *testing.T) {
