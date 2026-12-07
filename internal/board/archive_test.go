@@ -9,6 +9,7 @@ import (
 
 	"github.com/argus-foundry/takk/internal/board"
 	"github.com/argus-foundry/takk/internal/config"
+	"github.com/argus-foundry/takk/internal/store"
 )
 
 func reviewerToken(t *testing.T, s *board.Service, id string) board.Credential {
@@ -200,12 +201,13 @@ func TestGettingStartedArchivesWhenFinished(t *testing.T) {
 		preferences.Theme = theme
 		must(s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }))
 	}
-	advance("sparse") // the first pass records the starting theme
-	advance("sparse")
+	starting := preferences.Theme // recorded when the card was posted
+	advance(starting)
+	advance(starting)
 	if cards := openAction(); len(cards) != 1 || !strings.HasPrefix(cards[0].Subject, "Open Settings") {
 		t.Fatalf("first-post card appeared with the theme unchanged: %+v", cards)
 	}
-	advance("prism")
+	advance("sparse")
 	if cards := openAction(); len(cards) != 1 || !strings.HasPrefix(cards[0].Subject, "Open Claude") {
 		t.Fatalf("first-post card = %+v", cards)
 	}
@@ -289,8 +291,6 @@ func TestFirstPostBeforeThemeCardClosesSkipsFirstPostCard(t *testing.T) {
 	must(s.Post(ctx, agent, 0, board.PostInput{Kind: "fyi", Subject: "Early post"}))
 	preferences.Theme = "sparse"
 	must(s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }))
-	preferences.Theme = "prism"
-	must(s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }))
 	if done := must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "fyi"})).Items; len(done) != 1 || done[0].Subject != "You're set up" {
 		t.Fatalf("completion card = %+v", done)
 	}
@@ -298,5 +298,66 @@ func TestFirstPostBeforeThemeCardClosesSkipsFirstPostCard(t *testing.T) {
 		if !item.Terminal {
 			t.Fatalf("open action left behind: %+v", item)
 		}
+	}
+}
+
+func TestThemeSavedBeforeNextPassClosesThemeCard(t *testing.T) {
+	ctx := t.Context()
+	s, _, _, _ := fixture(t, board.ProjectMode)
+	human := reviewerToken(t, s, "reviewer")
+	setup := must(s.PrepareOnboarding(ctx, human))
+	preferences := config.Defaults("").OnboardingPreferences(false)
+	for _, choice := range []string{"yes", "localhost", "project", "allow", "wait", "browser"} {
+		item := must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "decision"})).Items[0]
+		must(s.Resolve(ctx, human, setup.ID, board.Response{ActionID: "a" + choice, ItemID: item.ID, ExpectedRevision: item.Revision, Action: "answer", Choice: choice}))
+		must(s.AdvanceOnboarding(ctx, preferences, func(p board.SetupPreferences) error { preferences = p; return nil }))
+	}
+	// The theme changes before any further pass has looked at the new card.
+	preferences.Theme = "sparse"
+	must(s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }))
+	var open []string
+	for _, item := range must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "action"})).Items {
+		if !item.Terminal {
+			open = append(open, item.Subject)
+		}
+	}
+	if len(open) != 1 || open[0] != "Open Claude and ask it to add something to your board." {
+		t.Fatalf("open actions = %q", open)
+	}
+}
+
+// A theme card posted by an earlier release can have no starting theme recorded.
+func TestThemeCardWithoutBaselineRecordsItOnFirstPass(t *testing.T) {
+	ctx := t.Context()
+	s, path, _, _ := fixture(t, board.ProjectMode)
+	human := reviewerToken(t, s, "reviewer")
+	setup := must(s.PrepareOnboarding(ctx, human))
+	preferences := config.Defaults("").OnboardingPreferences(false)
+	for _, choice := range []string{"yes", "localhost", "project", "allow", "wait", "browser"} {
+		item := must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "decision"})).Items[0]
+		must(s.Resolve(ctx, human, setup.ID, board.Response{ActionID: "a" + choice, ItemID: item.ID, ExpectedRevision: item.Revision, Action: "answer", Choice: choice}))
+		must(s.AdvanceOnboarding(ctx, preferences, func(p board.SetupPreferences) error { preferences = p; return nil }))
+	}
+	db := must(store.Open(ctx, path))
+	defer db.Close()
+	must(db.ExecContext(ctx, `UPDATE onboarding SET theme_baseline=NULL`))
+	openAfter := func(theme string) string {
+		t.Helper()
+		preferences.Theme = theme
+		must(s.AdvanceOnboarding(ctx, preferences, func(board.SetupPreferences) error { return nil }))
+		for _, item := range must(s.List(ctx, human, setup.ID, board.ListFilter{Kind: "action"})).Items {
+			if !item.Terminal {
+				return item.Subject
+			}
+		}
+		return ""
+	}
+	for range 2 {
+		if got := openAfter("sparse"); !strings.HasPrefix(got, "Open Settings") {
+			t.Fatalf("open action with the theme unchanged = %q", got)
+		}
+	}
+	if got := openAfter("prism"); !strings.HasPrefix(got, "Open Claude") {
+		t.Fatalf("open action after a theme change = %q", got)
 	}
 }
