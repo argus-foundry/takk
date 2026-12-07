@@ -8,7 +8,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Fixed
 
-- **Show empty boards** now stays at the bottom of the board sidebar. Before, it floated over a long board list and let board names show through its text. Only the list scrolls, on desktop and in the phone drawer.
+- **Show empty boards** now stays at the bottom of the board sidebar. Before, it floated over a long board list and let board names show through its text. Only the list scrolls, on desktop and in the phone drawer. [#82](https://github.com/argus-foundry/takk/pull/82)
 
 ## [1.4.2] - 2026-12-07
 
