@@ -488,7 +488,7 @@ globalThis.DemoFixtures = {
    {
     "fields": [
      {
-      "hint": "An object, not an array: {\"options\": [{\"id\": \"ship\", \"label\": \"Ship now\", \"summary\": \"what happens\", \"upside\": \"...\", \"downside\": \"...\"}, ...2 to 4 options], \"recommended\": \"ship\", \"reason\": \"why\"}. Each id is lowercase letters, digits and hyphens (not \"other\"); label is required; recommended must be one of the ids.",
+      "hint": "An object, not an array: {\"options\": [{\"id\": \"ship\", \"label\": \"Ship now\", \"summary\": \"what happens\", \"upside\": \"...\", \"downside\": \"...\"}, ...2 to 4 options], \"recommended\": \"ship\", \"reason\": \"why\"}. Each id is up to 40 letters, digits and hyphens, starting with a letter or digit (not \"other\"); label is required; recommended must be one of the ids.",
       "key": "options",
       "label": "Options",
       "type": "options"
@@ -640,7 +640,7 @@ globalThis.DemoFixtures = {
    {
     "fields": [
      {
-      "hint": "An object, not an array: {\"options\": [{\"id\": \"ship\", \"label\": \"Ship now\", \"summary\": \"what happens\", \"upside\": \"...\", \"downside\": \"...\"}, ...2 to 4 options], \"recommended\": \"ship\", \"reason\": \"why\"}. Each id is lowercase letters, digits and hyphens (not \"other\"); label is required; recommended must be one of the ids.",
+      "hint": "An object, not an array: {\"options\": [{\"id\": \"ship\", \"label\": \"Ship now\", \"summary\": \"what happens\", \"upside\": \"...\", \"downside\": \"...\"}, ...2 to 4 options], \"recommended\": \"ship\", \"reason\": \"why\"}. Each id is up to 40 letters, digits and hyphens, starting with a letter or digit (not \"other\"); label is required; recommended must be one of the ids.",
       "key": "options",
       "label": "Options",
       "type": "options"
@@ -772,7 +772,7 @@ globalThis.DemoFixtures = {
    {
     "fields": [
      {
-      "hint": "An object, not an array: {\"options\": [{\"id\": \"ship\", \"label\": \"Ship now\", \"summary\": \"what happens\", \"upside\": \"...\", \"downside\": \"...\"}, ...2 to 4 options], \"recommended\": \"ship\", \"reason\": \"why\"}. Each id is lowercase letters, digits and hyphens (not \"other\"); label is required; recommended must be one of the ids.",
+      "hint": "An object, not an array: {\"options\": [{\"id\": \"ship\", \"label\": \"Ship now\", \"summary\": \"what happens\", \"upside\": \"...\", \"downside\": \"...\"}, ...2 to 4 options], \"recommended\": \"ship\", \"reason\": \"why\"}. Each id is up to 40 letters, digits and hyphens, starting with a letter or digit (not \"other\"); label is required; recommended must be one of the ids.",
       "key": "options",
       "label": "Options",
       "type": "options"
@@ -900,7 +900,7 @@ globalThis.DemoFixtures = {
    {
     "fields": [
      {
-      "hint": "An object, not an array: {\"options\": [{\"id\": \"ship\", \"label\": \"Ship now\", \"summary\": \"what happens\", \"upside\": \"...\", \"downside\": \"...\"}, ...2 to 4 options], \"recommended\": \"ship\", \"reason\": \"why\"}. Each id is lowercase letters, digits and hyphens (not \"other\"); label is required; recommended must be one of the ids.",
+      "hint": "An object, not an array: {\"options\": [{\"id\": \"ship\", \"label\": \"Ship now\", \"summary\": \"what happens\", \"upside\": \"...\", \"downside\": \"...\"}, ...2 to 4 options], \"recommended\": \"ship\", \"reason\": \"why\"}. Each id is up to 40 letters, digits and hyphens, starting with a letter or digit (not \"other\"); label is required; recommended must be one of the ids.",
       "key": "options",
       "label": "Options",
       "type": "options"

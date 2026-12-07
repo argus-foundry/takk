@@ -404,8 +404,9 @@ section[id], #top { scroll-margin-top: 76px; }
 }
 @keyframes split { from { clip-path: inset(0 50% 0 50%); opacity: .4; } to { clip-path: inset(0); opacity: 1; } }
 @media (max-width: 850px) {
-  /* Decide's phone layout: the frame fills most of the screen below the site header. */
-  .demo-stage { height: clamp(480px, calc(100svh - 150px), 680px); }
+  /* Decide's phone layout: the frame fills the screen below the site header
+     (two rows of links on a phone) and the caption above the frame. */
+  .demo-stage { height: clamp(480px, calc(100svh - 190px), 680px); }
   .demo-panes { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 8px; }
   .demo-panes .term { font-size: 12px; }
   .demo-panes .term-body { padding: 10px 12px 2px; }

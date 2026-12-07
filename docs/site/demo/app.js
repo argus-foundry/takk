@@ -56,10 +56,18 @@
   // The header folds into the menu button at 720px and below: wider than that the totals, Back to Argus, Settings and the pager fit on one line, and the Claude desktop app's browser pane (up to 600px) is always folded.
   const foldHeader=matchMedia('(max-width: 720px)');
   const queueMore=$('queue-more'),queueSheet=$('queue-sheet'),queueDeferred=$('queue-deferred');
-  const boardScroller=()=>phoneLayout.matches?$('board-scroll'):document.scrollingElement;
+  const boardScroller=()=>phoneLayout.matches?$('board-scroll'):$('board-scroll').querySelector('.board-column');
   // Mark the sticky toolbar only while it sits over scrolled content, so it has no backdrop at rest.
-  const markStuck=()=>{for(const t of document.querySelectorAll('.toolbar')){const top=parseFloat(getComputedStyle(t).top)||0,r=t.getBoundingClientRect();t.toggleAttribute('data-stuck',!phoneLayout.matches&&r.top<=top+1&&boardScroller().scrollTop>0);}};
+  const markStuck=()=>{for(const t of document.querySelectorAll('.toolbar')){const top=parseFloat(getComputedStyle(t).top)||0,scroller=boardScroller(),offset=t.getBoundingClientRect().top-scroller.getBoundingClientRect().top;t.toggleAttribute('data-stuck',!phoneLayout.matches&&offset<=top+1&&scroller.scrollTop>0);}};
   addEventListener('scroll',markStuck,{passive:true,capture:true});addEventListener('resize',markStuck);
+  // The document never scrolls, so hand scroll keys pressed with nothing focused to the board.
+  addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.target!==document.body||e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]'))return;
+    const scroller=boardScroller(),page=scroller.clientHeight*.85;
+    const by={ArrowDown:40,ArrowUp:-40,PageDown:page,PageUp:-page,' ':e.shiftKey?-page:page,Home:-scroller.scrollHeight,End:scroller.scrollHeight}[e.key];
+    if(by===undefined)return;
+    e.preventDefault();scroller.scrollBy({top:by,behavior:'instant'});
+  });
   const fmt=(tag,cls,text,localPaths)=>{const n=el(tag,cls);L.inline(n,String(text||''),document,localPaths);return n;};
   const pathText=(tag,text)=>{const n=el(tag);if(globalThis.BoardLocalPaths)globalThis.BoardLocalPaths.append(n,text);else n.textContent=text||'';return n;};
   // Drafts on an archived board are set aside, not sent, until the board returns.
@@ -1566,8 +1574,10 @@
     const toolbar=$('main').querySelector('.toolbar');
     const stickyHeight=toolbar&&getComputedStyle(toolbar).position==='sticky'?toolbar.offsetHeight:0;
     const obstruction=document.querySelector('.bar').getBoundingClientRect().bottom+stickyHeight;
-    const margin=Math.max(parseFloat(getComputedStyle(card).scrollMarginTop)+12,obstruction+headroom+16);
     const scroller=boardScroller();
+    // The wide layout's scroll margin counts from the column's top edge, which is below the header.
+    const lead=phoneLayout.matches?0:scroller.getBoundingClientRect().top;
+    const margin=Math.max(lead+parseFloat(getComputedStyle(card).scrollMarginTop)+12,obstruction+headroom+16);
     if(top<margin||top>innerHeight*.45)scroller.scrollTo({top:scroller.scrollTop+top-margin,behavior:'instant'});
     paintArrival(card,true);
   }
@@ -1651,13 +1661,20 @@
   $('help-open').onclick=()=>help.showModal();$('shortcuts-close').onclick=()=>help.close();
   help.addEventListener('close',()=>{if(foldHeader.matches&&!headerBtn.hidden)headerBtn.focus({preventScroll:true});});
   help.addEventListener('click',e=>{if(e.target===help)help.close();});
+  const dialogOpen=()=>$('drawer').open||sheet.open||queueSheet.open||!!document.querySelector('.local-path-copy[open]');
+  // Capture phase: the focused card or text takes plain Enter, so claim the submit shortcut before it does.
+  document.addEventListener('keydown',e=>{
+    if(!(e.metaKey||e.ctrlKey)||e.key!=='Enter'||e.isComposing||finished||help.open||dialogOpen())return;
+    if(e.target.closest?.('.annotation-composer'))return;
+    e.preventDefault();e.stopPropagation();
+    const b=$(e.shiftKey?'submit-close':'submit');if(!b.disabled)b.click();
+  },true);
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||finished)return;
-    if($('drawer').open||sheet.open||queueSheet.open||document.querySelector('.local-path-copy[open]'))return;
+    if(dialogOpen())return;
     if(e.key==='?'&&!L.editable(e.target)){e.preventDefault();help.open?help.close():help.showModal();return;}
     if(help.open)return;
     const mod=e.metaKey||e.ctrlKey;
-    if(mod&&e.key==='Enter'){if(e.target.closest?.('.annotation-composer'))return;e.preventDefault();const b=$(e.shiftKey?'submit-close':'submit');if(!b.disabled)b.click();return;}
     if(e.key==='Escape'&&L.editable(e.target)&&e.target.closest('#main')){e.preventDefault();e.target.blur();refold();activeCard()?.focus({preventScroll:true});applyKb();return;}
     if(busy||composer||getSelection()?.toString())return;
     const nav=L.navigate(e,railRows(),selected,tab,hasOpen);

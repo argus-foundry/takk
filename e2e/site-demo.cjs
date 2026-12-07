@@ -99,6 +99,14 @@ async function desktop(browser) {
   await expectStep(demo, "tab-decision");
   await frame.getByRole("tab", { name: /^Decisions/ }).click();
   await expectStep(demo, "choose");
+  // The board scrolls the first option into view and the tip leaves the question readable.
+  await eventually(async () => assert.ok(await frame.locator("body").evaluate(() => {
+    const tip = document.querySelector(".demo-tip").getBoundingClientRect();
+    const option = document.querySelector("#decision-2 .opt").getBoundingClientRect();
+    const question = document.querySelector("#decision-2 h2, #decision-2 h3").getBoundingClientRect();
+    const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+    return option.top >= 0 && option.top < innerHeight - 40 && apart(tip, question) && apart(tip, option);
+  })), "the choose tip covers the question or the option is out of view");
   assert.equal(await frame.locator(".opt.other").isVisible(), false);
   assert.equal(await frame.locator(".opt:not(.other)").count(), 2);
   await shot(page, "desktop-3-choose");

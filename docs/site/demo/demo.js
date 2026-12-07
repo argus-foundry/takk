@@ -165,6 +165,16 @@
     return { key: 'submit', at: '#submit', text: 'Press Submit', detail: 'Each answer goes to its agent.' };
   }
 
+  // The nearest box that scrolls the target: Decide keeps itself one screen
+  // tall and scrolls the board inside it.
+  function scrollerOf(node) {
+    for (let box = node.parentElement; box; box = box.parentElement) {
+      const overflow = getComputedStyle(box).overflowY;
+      if ((overflow === 'auto' || overflow === 'scroll') && box.scrollHeight > box.clientHeight) return box;
+    }
+    return document.scrollingElement;
+  }
+
   function place() {
     frame = 0;
     const next = touring ? step() : null;
@@ -197,7 +207,7 @@
       // only; scrollIntoView would scroll the site page too.
       const r = node.getBoundingClientRect();
       if (node.closest('#main') && (r.top < bandTop || r.bottom > bandBottom)) {
-        const scroller = phone.matches ? $('#board-scroll') : document.scrollingElement;
+        const scroller = scrollerOf(node);
         const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
         scroller?.scrollBy({ top: r.top - bandTop - Math.max(16, (bandBottom - bandTop - r.height) / 3), behavior: reduce ? 'auto' : 'smooth' });
       }
