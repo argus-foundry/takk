@@ -1,0 +1,46 @@
+<!doctype html><html lang="en" data-theme="prism"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>Decide demo</title><meta name="robots" content="noindex">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="local-paths.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body data-return-url="" data-return-label="" data-task-kind="" data-task-key-prefix="" data-example-prompt="Use the board_post tool to post a sample decision titled “Trying out my board” with two options, a recommendation, and a reason. If decisions are disabled, use board_list to find an enabled kind and post a sample item of that kind." data-review-command="takk quickstart --no-demo --no-browser" data-local-host="takk.localhost" data-domain-host="takk.board">
+<header class="bar"><div class="wrap bar-in"><span class="brand"><span class="brand-mark" aria-hidden="true">T</span><span>Takk</span></span><span class="tally" id="tally" aria-live="polite" data-tip="Responses queued in this browser. Nothing is sent until you submit.">Loading boards…</span>
+<nav id="decide-progress" class="decide-progress" aria-label="Item progress" hidden>
+  <button id="decide-prev" class="progress-arrow" type="button" aria-label="Previous item" data-tip="Previous item" data-keys="K">‹</button>
+  <span id="decide-position" class="roll" aria-live="polite"></span>
+  <button id="decide-next" class="progress-arrow" type="button" aria-label="Next item" data-tip="Next item" data-keys="J">›</button>
+  <div id="decide-dots" class="progress-dots"></div>
+</nav>
+<div class="bar-tools"><span id="return-link" hidden></span><button class="btn ghost icon-btn help-trigger" id="help-open" aria-label="Keyboard shortcuts" data-tip="Keyboard shortcuts" data-keys="?">?</button><button class="btn ghost icon-btn" id="header-menu-btn" type="button" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="header-menu" hidden>☰</button></div></div></header>
+<div id="header-menu" class="header-menu" role="group" aria-label="Page menu" hidden></div>
+<div class="page-layout" id="board-scroll"><aside id="rail"><h2 class="rail-heading"><span>Boards</span><span class="kbd" aria-hidden="true" data-tip="Previous / next board" data-keys="⌘ ↑ ↓">⌘↕</span></h2><nav id="desktop-nav" aria-label="Boards"></nav></aside><div class="board-column"><button class="btn phone-trigger" id="drawer-trigger">Boards ▾</button><div class="wrap"><p id="status" role="status"></p><p id="updates" role="status" hidden>Live updates paused – <button class="clear" id="refresh" aria-label="Reload">reload</button></p><main id="main" tabindex="-1"></main></div></div><aside id="annotation-panel" aria-label="Item annotations"></aside></div>
+<footer class="queue" id="queue"><div class="wrap queue-inner"><div class="queue-status"><p id="queued-description"></p><p id="summary" aria-live="polite"></p></div><div class="actions" id="queue-actions"><button class="btn ghost" id="copy" data-tip="Copy every queued response as text">Copy responses</button><button class="btn" id="review" disabled data-tip="See everything queued, grouped by board" data-keys="V">Review queued</button><button class="btn" id="submit-close" disabled data-tip="Send, then close this tab" data-keys="⇧ ⌘ ↵"><span class="label">Submit &amp; close</span></button><button class="btn primary" id="submit" disabled data-tip="Send queued responses. Unselected items stay open." data-keys="⌘ ↵"><span class="label">Submit</span><span class="kbd" aria-hidden="true">⌘↵</span></button><p id="queue-empty" hidden>Nothing queued</p><button class="btn" id="queue-more" type="button" aria-label="More queue actions" aria-haspopup="dialog" aria-controls="queue-sheet" aria-expanded="false" hidden>⋯</button></div><textarea id="copy-fallback" readonly hidden aria-label="Responses to copy"></textarea></div></footer>
+<dialog id="queue-sheet" aria-label="Queue actions" aria-describedby="queued-description"><div class="queue-sheet-content"><div id="queue-sheet-actions"><button class="btn" id="queue-deferred" type="button" hidden>Show deferred</button></div></div></dialog>
+<dialog id="drawer"><div class="drawer-head"><h2>Boards</h2><button class="btn" id="drawer-close">Close</button></div><nav id="phone-nav" aria-label="Choose board"></nav></dialog>
+<div id="selection-toolbar" role="toolbar" aria-label="Annotate selected text" hidden></div><dialog id="annotation-sheet" aria-labelledby="sheet-title"><div class="sheet-head"><h2 id="sheet-title">Annotations</h2><button class="btn" id="sheet-close">Close</button></div><div id="sheet-content"></div></dialog>
+<dialog id="shortcuts" aria-labelledby="shortcuts-title"><div class="sheet-head"><h2 id="shortcuts-title">Keyboard shortcuts</h2><button class="btn ghost" id="shortcuts-close">Close</button></div><div class="keys">
+<h3>Move around</h3>
+<div><span>J goes next. K goes back.</span><span><kbd>J</kbd><kbd>K</kbd></span></div><div><span>Next / previous tab with items</span><span><kbd>]</kbd><kbd>[</kbd></span></div>
+<div><span>Next / previous board</span><span><kbd>⌘</kbd><kbd>↓</kbd><kbd>↑</kbd></span></div><div><span>Next / previous tab with items</span><span><kbd>⌘</kbd><kbd>←</kbd><kbd>→</kbd></span></div>
+<h3>Respond to the selected item</h3>
+<div><span>Pick option or action 1–9</span><span><kbd>1</kbd>…<kbd>9</kbd></span></div><div><span>Take the recommendation</span><span><kbd>R</kbd></span></div>
+<div><span>Write a note</span><span><kbd>N</kbd></span></div><div><span>Leave the note</span><span><kbd>Esc</kbd></span></div>
+<div><span>Defer / restore</span><span><kbd>E</kbd></span></div><div><span>Clear queued response</span><span><kbd>X</kbd></span></div>
+<div><span>Annotations panel</span><span><kbd>A</kbd></span></div><div><span>Copy the step</span><span><kbd>C</kbd></span></div>
+<div><span>Reopen a queued response</span><span><kbd>↵</kbd></span></div>
+<h3>Whole page</h3>
+<div><span>Show / hide deferred</span><span><kbd>D</kbd></span></div>
+<div><span>Review queued</span><span><kbd>V</kbd></span></div><div><span>Submit</span><span><kbd>⌘</kbd><kbd>↵</kbd></span></div>
+<div><span>Submit &amp; close</span><span><kbd>⇧</kbd><kbd>⌘</kbd><kbd>↵</kbd></span></div><div><span>This list</span><span><kbd>?</kbd></span></div>
+</div></dialog>
+<div id="tip" role="tooltip" aria-hidden="true"></div>
+<template id="receipt-check"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6 9.6 3.6" pathLength="1" /></svg></template>
+<script src="fixtures.js"></script>
+<script src="demo.js"></script>
+<script src="local-paths.js"></script>
+<script src="markup.js"></script>
+<script src="transport.js"></script>
+<script src="app.js"></script>
+</body></html>

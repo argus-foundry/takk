@@ -1,0 +1,37 @@
+/* The product site's demo of Decide (see demo.js). Not part of the product. */
+
+/* The demo takes only the ready-made answers: no notes, no Something else, no
+   annotations, and nothing that needs a real server or another tab. */
+.note, .action-row > .subtle, .opt.other, [data-act="defer"], [data-act="annotate"],
+.annotation-trigger, #annotation-panel, #selection-toolbar, .board-actions,
+#copy, #submit-close, #queue-deferred, #copy-fallback { display: none !important; }
+
+.demo-tip {
+  position: fixed; z-index: 1000; left: 0; top: 0; max-width: min(260px, calc(100vw - 24px));
+  padding: 9px 13px; border-radius: 10px;
+  background: var(--accent); color: var(--on-accent);
+  font: 600 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .12);
+  pointer-events: none; opacity: 0; transition: opacity .2s;
+}
+.demo-tip[data-show] { opacity: 1; }
+.demo-tip::after {
+  content: ""; position: absolute; left: var(--arrow, 50%); width: 12px; height: 12px; margin-left: -6px;
+  background: inherit; transform: rotate(45deg);
+}
+.demo-tip[data-side="below"]::after { top: -6px; }
+.demo-tip[data-side="above"]::after { bottom: -6px; }
+.demo-tip[data-side="right"]::after { left: -6px; top: 50%; margin: -6px 0 0; }
+.demo-tip small { display: block; margin-top: 2px; font-weight: 500; opacity: .85; }
+
+.demo-target { outline: 2px solid var(--accent) !important; outline-offset: 3px; border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .demo-tip[data-show] { animation: demo-bob 1.6s ease-in-out infinite; }
+  @keyframes demo-bob { 50% { translate: 0 var(--bob, 3px); } }
+  .demo-tip[data-side="above"] { --bob: -3px; }
+  .demo-tip[data-side="right"] { --bob: 0; }
+}
+@media (forced-colors: active) { .demo-tip { border: 2px solid CanvasText; } }
+
+/* One tip at a time: Decide's own tooltip gives way over the tour's target. */
+[data-demo-over] #tip, [data-demo-done] #tip { visibility: hidden !important; }
