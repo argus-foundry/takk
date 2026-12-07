@@ -128,7 +128,8 @@ async function startService($: Engine, m: Mod): Promise<string> {
   m.isSpawning = true
   void (async () => {
     try {
-      for await (const _ of $.process.spawn({ argv: ['takk', 'serve'] })) {
+      // The plugin-managed CLI is not on PATH, so run the recorded one.
+      for await (const _ of $.process.spawn({ argv: [await cliPath($), 'serve'] })) {
         // Drain output; the child lives as long as this loop and the module.
       }
     } catch {

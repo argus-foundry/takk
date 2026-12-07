@@ -1,0 +1,419 @@
+package main
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/argus-foundry/takk/internal/brand"
+)
+
+// pluginVersion is the version the launcher installs: the plugin manifest's.
+func pluginVersion(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(pluginDir, ".claude-plugin/plugin.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct{ Version string }
+	if err := json.Unmarshal(raw, &manifest); err != nil || manifest.Version == "" {
+		t.Fatalf("plugin manifest version: %q (%v)", manifest.Version, err)
+	}
+	return manifest.Version
+}
+
+// launcherRig runs plugin/scripts/board-cli.sh against a fake home, a fake
+// release server (curl), a fake uname and optionally a fake Go, with only the
+// system tools the launcher needs on PATH.
+type launcherRig struct {
+	t        *testing.T
+	home     string
+	bin      string // the PATH directory
+	release  string // files the fake curl serves
+	log      string // fake curl and go calls
+	version  string
+	launcher string
+	env      []string
+}
+
+func newLauncherRig(t *testing.T, osName, arch string) *launcherRig {
+	t.Helper()
+	root := t.TempDir()
+	r := &launcherRig{
+		t:       t,
+		home:    filepath.Join(root, "home"),
+		bin:     filepath.Join(root, "path"),
+		release: filepath.Join(root, "release"),
+		log:     filepath.Join(root, "calls.log"),
+		version: pluginVersion(t),
+	}
+	for _, dir := range []string{r.home, r.bin, r.release} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var err error
+	if r.launcher, err = filepath.Abs(filepath.Join(pluginDir, "scripts/board-cli.sh")); err != nil {
+		t.Fatal(err)
+	}
+	// Link only the tools the launcher uses, so a Go or takk elsewhere on the
+	// host PATH cannot leak into the test.
+	for _, tool := range []string{"sh", "cat", "sed", "head", "awk", "mkdir", "rm", "mv", "chmod", "dirname", "grep", "sha256sum", "shasum", "perl"} {
+		if path, err := exec.LookPath(tool); err == nil {
+			if err := os.Symlink(path, filepath.Join(r.bin, tool)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	r.write(filepath.Join(r.bin, "uname"), `#!/bin/sh
+case "$1" in
+    -s) printf '%s\n' "$FAKE_OS" ;;
+    -m) printf '%s\n' "$FAKE_ARCH" ;;
+    *) exit 2 ;;
+esac
+`)
+	r.write(filepath.Join(r.bin, "curl"), `#!/bin/sh
+out=
+while [ $# -gt 1 ]; do
+    if [ "$1" = -o ]; then out=$2; shift; fi
+    shift
+done
+printf 'curl %s\n' "$1" >> "$FAKE_LOG"
+file=$FAKE_RELEASE/${1##*/}
+case "$1" in "$FAKE_BASE"/*) ;; *) exit 22 ;; esac
+[ -f "$file" ] || exit 22
+cat "$file" > "$out"
+`)
+	r.env = []string{
+		"HOME=" + r.home,
+		"PATH=" + r.bin,
+		"FAKE_OS=" + osName,
+		"FAKE_ARCH=" + arch,
+		"FAKE_LOG=" + r.log,
+		"FAKE_RELEASE=" + r.release,
+		"FAKE_BASE=https://github.com/argus-foundry/" + brand.Name + "/releases/download/v" + r.version,
+		"XDG_CONFIG_HOME=" + filepath.Join(r.home, ".config"),
+		brand.EnvPrefix() + "DATA_DIR=",
+	}
+	return r
+}
+
+func (r *launcherRig) write(path, body string) {
+	r.t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0755); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// fakeCLI is a takk binary that reports version and echoes its arguments.
+func fakeCLI(version, label string) string {
+	return fmt.Sprintf("#!/bin/sh\nif [ \"$1\" = --version ]; then printf '%%s\\n' '%s v%s'; else printf '%s %%s\\n' \"$*\"; fi\n", brand.Name, version, label)
+}
+
+// publish puts a release asset and its checksums entry on the fake server.
+func (r *launcherRig) publish(asset, body string, sum string) {
+	r.t.Helper()
+	r.write(filepath.Join(r.release, asset), body)
+	if sum == "" {
+		digest := sha256.Sum256([]byte(body))
+		sum = hex.EncodeToString(digest[:])
+	}
+	sums := filepath.Join(r.release, "checksums.txt")
+	f, err := os.OpenFile(sums, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s  %s\n", sum, asset)
+}
+
+// withGo installs a fake go that records its environment and builds a fake CLI.
+func (r *launcherRig) withGo() {
+	r.write(filepath.Join(r.bin, "go"), `#!/bin/sh
+printf 'go %s GOBIN=%s GOPATH=%s GOMODCACHE=%s GOCACHE=%s GOFLAGS=%s\n' "$*" "$GOBIN" "$GOPATH" "$GOMODCACHE" "$GOCACHE" "$GOFLAGS" >> "$FAKE_LOG"
+[ "$1" = install ] || exit 2
+cat > "$GOBIN/`+brand.Name+`" <<'EOF'
+`+fakeCLI(r.version, "built")+`EOF
+chmod 755 "$GOBIN/`+brand.Name+`"
+`)
+}
+
+func (r *launcherRig) managed() string {
+	return filepath.Join(r.home, "."+brand.Name, "bin", brand.Name)
+}
+
+func (r *launcherRig) run(args ...string) (string, error) {
+	r.t.Helper()
+	cmd := exec.CommandContext(r.t.Context(), r.launcher, args...)
+	cmd.Dir = r.home
+	cmd.Env = r.env
+	out, err := cmd.CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+func (r *launcherRig) calls() []string {
+	r.t.Helper()
+	f, err := os.Open(r.log)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer f.Close()
+	var lines []string
+	for s := bufio.NewScanner(f); s.Scan(); {
+		lines = append(lines, s.Text())
+	}
+	return lines
+}
+
+// binDir lists the managed bin folder, so a test can catch leftover temp files.
+func (r *launcherRig) binDir() []string {
+	r.t.Helper()
+	entries, err := os.ReadDir(filepath.Dir(r.managed()))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+func TestLauncherDetectsPlatform(t *testing.T) {
+	for _, tc := range []struct{ os, arch, asset string }{
+		{"Darwin", "arm64", "darwin-arm64"},
+		{"Darwin", "x86_64", "darwin-amd64"},
+		{"Linux", "x86_64", "linux-amd64"},
+		{"Linux", "amd64", "linux-amd64"},
+		{"Linux", "aarch64", "linux-arm64"},
+		{"Linux", "arm64", "linux-arm64"},
+	} {
+		t.Run(tc.os+"/"+tc.arch, func(t *testing.T) {
+			r := newLauncherRig(t, tc.os, tc.arch)
+			asset := brand.Name + "-" + tc.asset
+			r.publish(asset, fakeCLI(r.version, "downloaded"), "")
+			out, err := r.run("quickstart", "--no-browser")
+			if err != nil || !strings.HasSuffix(out, "downloaded quickstart --no-browser") {
+				t.Fatalf("quickstart: %q (%v)", out, err)
+			}
+			base := "https://github.com/argus-foundry/" + brand.Name + "/releases/download/v" + r.version + "/"
+			want := []string{"curl " + base + asset, "curl " + base + "checksums.txt"}
+			if got := r.calls(); strings.Join(got, "\n") != strings.Join(want, "\n") {
+				t.Fatalf("requests = %q, want %q", got, want)
+			}
+			if names := r.binDir(); len(names) != 1 || names[0] != brand.Name {
+				t.Fatalf("managed bin folder holds %q", names)
+			}
+			info, err := os.Stat(r.managed())
+			if err != nil || info.Mode().Perm()&0100 == 0 {
+				t.Fatalf("managed binary is not executable: %v", err)
+			}
+		})
+	}
+}
+
+func TestLauncherUnsupportedPlatformFallsBackToGo(t *testing.T) {
+	for _, tc := range []struct{ os, arch string }{{"FreeBSD", "amd64"}, {"Linux", "riscv64"}} {
+		t.Run(tc.os+"/"+tc.arch, func(t *testing.T) {
+			r := newLauncherRig(t, tc.os, tc.arch)
+			r.withGo()
+			out, err := r.run("quickstart")
+			if err != nil || !strings.HasSuffix(out, "built quickstart") {
+				t.Fatalf("quickstart: %q (%v)", out, err)
+			}
+			for _, call := range r.calls() {
+				if strings.HasPrefix(call, "curl ") {
+					t.Fatalf("downloaded for an unsupported platform: %q", call)
+				}
+			}
+		})
+	}
+}
+
+func TestLauncherGoFallbackStaysInManagedFolder(t *testing.T) {
+	r := newLauncherRig(t, "Linux", "x86_64") // nothing published: the download fails
+	r.withGo()
+	r.env = append(r.env, "GOFLAGS=-mod=mod")
+	out, err := r.run("quickstart")
+	if err != nil || !strings.HasSuffix(out, "built quickstart") {
+		t.Fatalf("quickstart: %q (%v)", out, err)
+	}
+	var install string
+	for _, call := range r.calls() {
+		if strings.HasPrefix(call, "go ") {
+			install = call
+		}
+	}
+	root := filepath.Join(r.home, "."+brand.Name)
+	pattern := regexp.MustCompile(`^go install github\.com/argus-foundry/` + brand.Name + `/cmd/` + brand.Name + `@v` + regexp.QuoteMeta(r.version) +
+		` GOBIN=` + regexp.QuoteMeta(filepath.Join(root, "bin")) + `/\.[^ /]+` +
+		` GOPATH=` + regexp.QuoteMeta(filepath.Join(root, "go")) +
+		` GOMODCACHE=` + regexp.QuoteMeta(filepath.Join(root, "go", "pkg", "mod")) +
+		` GOCACHE=` + regexp.QuoteMeta(filepath.Join(root, "go", "cache")) +
+		` GOFLAGS=-mod=mod -modcacherw$`)
+	if !pattern.MatchString(install) {
+		t.Fatalf("go fallback = %q", install)
+	}
+	if _, err := os.Stat(filepath.Join(r.home, "go")); !os.IsNotExist(err) {
+		t.Fatalf("the fallback touched ~/go: %v", err)
+	}
+	if names := r.binDir(); len(names) != 1 || names[0] != brand.Name {
+		t.Fatalf("managed bin folder holds %q", names)
+	}
+}
+
+func TestLauncherRejectsChecksumMismatch(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	asset := brand.Name + "-darwin-arm64"
+	r.publish(asset, fakeCLI(r.version, "tampered"), strings.Repeat("0", 64))
+	if err := os.MkdirAll(filepath.Dir(r.managed()), 0700); err != nil {
+		t.Fatal(err)
+	}
+	old := fakeCLI("0.0.1", "old")
+	r.write(r.managed(), old)
+
+	// Without Go, the existing binary stays and quickstart continues on it.
+	out, err := r.run("quickstart")
+	if err != nil || !strings.Contains(out, "checksum") || !strings.HasSuffix(out, "old quickstart") {
+		t.Fatalf("checksum mismatch without Go: %q (%v)", out, err)
+	}
+	if body, _ := os.ReadFile(r.managed()); string(body) != old {
+		t.Fatal("a binary with a bad checksum replaced the managed one")
+	}
+	if names := r.binDir(); len(names) != 1 {
+		t.Fatalf("managed bin folder holds %q", names)
+	}
+
+	// With Go, it falls back to building the same version.
+	r.withGo()
+	if out, err := r.run("quickstart"); err != nil || !strings.HasSuffix(out, "built quickstart") {
+		t.Fatalf("checksum mismatch with Go: %q (%v)", out, err)
+	}
+}
+
+func TestLauncherReusesAndUpgradesManagedBinary(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	r.publish(brand.Name+"-darwin-arm64", fakeCLI(r.version, "new"), "")
+	if err := os.MkdirAll(filepath.Dir(r.managed()), 0700); err != nil {
+		t.Fatal(err)
+	}
+	r.write(r.managed(), fakeCLI(r.version, "current"))
+	if out, err := r.run("quickstart"); err != nil || out != "current quickstart" || len(r.calls()) != 0 {
+		t.Fatalf("matching version: %q (%v), calls %q", out, err, r.calls())
+	}
+	r.write(r.managed(), fakeCLI("0.0.1", "old"))
+	if out, err := r.run("quickstart"); err != nil || !strings.HasSuffix(out, "new quickstart") {
+		t.Fatalf("upgrade: %q (%v)", out, err)
+	}
+	if names := r.binDir(); len(names) != 1 || names[0] != brand.Name {
+		t.Fatalf("managed bin folder holds %q", names)
+	}
+}
+
+func TestLauncherWithoutDownloadOrGo(t *testing.T) {
+	r := newLauncherRig(t, "Linux", "aarch64")
+	out, err := r.run("quickstart")
+	if err == nil {
+		t.Fatalf("quickstart succeeded: %q", out)
+	}
+	for _, want := range []string{"v" + r.version, "linux-arm64", "Install Go from https://go.dev/dl/"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("message %q lacks %q", out, want)
+		}
+	}
+	if _, err := os.Stat(r.managed()); !os.IsNotExist(err) {
+		t.Fatalf("a failed install left a binary: %v", err)
+	}
+}
+
+func TestLauncherOtherCommandsStayOffline(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	if out, err := r.run("mcp"); err == nil || !strings.Contains(out, "Run the quickstart skill") {
+		t.Fatalf("no CLI: %q (%v)", out, err)
+	}
+	r.write(filepath.Join(r.bin, brand.Name), fakeCLI(r.version, "path"))
+	if out, err := r.run("mcp"); err != nil || out != "path mcp" {
+		t.Fatalf("CLI on PATH: %q (%v)", out, err)
+	}
+	if err := os.MkdirAll(filepath.Dir(r.managed()), 0700); err != nil {
+		t.Fatal(err)
+	}
+	r.write(r.managed(), fakeCLI("0.0.1", "managed"))
+	if out, err := r.run("mcp"); err != nil || out != "managed mcp" {
+		t.Fatalf("managed CLI: %q (%v)", out, err)
+	}
+	if calls := r.calls(); len(calls) != 0 {
+		t.Fatalf("a non-quickstart launch reached the network: %q", calls)
+	}
+}
+
+func TestLauncherQuickstartInCheckoutRunsScript(t *testing.T) {
+	r := newLauncherRig(t, "Darwin", "arm64")
+	if err := os.MkdirAll(filepath.Join(r.home, "cmd", brand.Name), 0700); err != nil {
+		t.Fatal(err)
+	}
+	r.write(filepath.Join(r.home, "go.mod"), "module github.com/argus-foundry/"+brand.Name+"\n")
+	r.write(filepath.Join(r.home, "quickstart.sh"), "#!/bin/sh\nprintf 'script %s\\n' \"$*\"\n")
+	if out, err := r.run("quickstart", "--no-browser"); err != nil || out != "script --offer-service=false --no-browser" {
+		t.Fatalf("checkout quickstart: %q (%v)", out, err)
+	}
+	if _, err := os.Stat(r.managed()); !os.IsNotExist(err) || len(r.calls()) != 0 {
+		t.Fatalf("checkout quickstart installed a managed binary: %v %q", err, r.calls())
+	}
+}
+
+// The plugin installs the release that matches its own version, so the
+// manifest must move with every release.
+func TestPluginVersionMatchesNewestRelease(t *testing.T) {
+	raw, err := os.ReadFile("../../RELEASE.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := string(raw)
+	if i := strings.Index(notes, "\n## Release notes\n"); i >= 0 {
+		notes = notes[i:]
+	} else {
+		t.Fatal("RELEASE.md has no release notes section")
+	}
+	newest := regexp.MustCompile(`(?m)^### v(\d+\.\d+\.\d+)$`).FindStringSubmatch(notes)
+	if newest == nil {
+		t.Fatal("no release-notes version")
+	}
+	if got := pluginVersion(t); got != newest[1] {
+		t.Fatalf("plugin version %s, newest release notes v%s", got, newest[1])
+	}
+}
+
+// The launcher downloads <name>-<os>-<arch>; make dist must publish every
+// platform it detects.
+func TestDistBuildsEveryLauncherPlatform(t *testing.T) {
+	makefile, err := os.ReadFile("../../Makefile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow, err := os.ReadFile("../../.github/workflows/release.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, platform := range []string{"darwin/arm64", "darwin/amd64", "linux/amd64", "linux/arm64"} {
+		if !strings.Contains(string(makefile), platform) {
+			t.Errorf("make dist does not build %s", platform)
+		}
+	}
+	for _, want := range []string{"make dist VERSION=", "plugin/.claude-plugin/plugin.json", "checksums.txt"} {
+		if !strings.Contains(string(workflow), want) {
+			t.Errorf("release workflow lacks %q", want)
+		}
+	}
+}

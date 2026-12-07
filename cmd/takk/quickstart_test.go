@@ -12,58 +12,6 @@ import (
 	"github.com/argus-foundry/takk/internal/config"
 )
 
-func TestQuickstartSkillLauncher(t *testing.T) {
-	root := t.TempDir()
-	t.Setenv("HOME", root)
-	t.Setenv("PATH", root)
-	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(root, ".claude"))
-	t.Setenv("CODEX_HOME", filepath.Join(root, ".codex"))
-	t.Setenv("FAKE_BIN", root)
-	launcher, err := filepath.Abs(filepath.Join(pluginDir, "scripts/board-cli.sh"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	run := func() (string, error) {
-		cmd := exec.CommandContext(t.Context(), launcher, "quickstart", "--no-browser")
-		cmd.Dir = root
-		out, err := cmd.CombinedOutput()
-		return strings.TrimSpace(string(out)), err
-	}
-	if out, err := run(); err == nil || !strings.Contains(out, "Install Go from https://go.dev/dl/") {
-		t.Fatalf("missing Go: %q (%v)", out, err)
-	}
-	fakeCLI := "#!/bin/sh\nprintf '%s\\n' \"$*\"\n"
-	fakeGo := `#!/bin/sh
-case "$*" in
-    'env GOBIN') printf '%s\n' "$FAKE_BIN" ;;
-    'install github.com/argus-foundry/` + brand.Name + `/cmd/` + brand.Name + `@latest') printf '%s\n' installed ;;
-    *) exit 2 ;;
-esac
-`
-	if err := os.WriteFile(filepath.Join(root, "go"), []byte(fakeGo), 0700); err != nil {
-		t.Fatal(err)
-	}
-	// The install fixture places the resulting binary outside of PATH, as
-	// happens when an operator has not added GOBIN to their shell.
-	dir := filepath.Join(root, "go-bin")
-	if err := os.Mkdir(dir, 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("FAKE_BIN", dir)
-	if err := os.WriteFile(filepath.Join(dir, brand.Name), []byte(fakeCLI), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := run(); err != nil || out != "installed\nquickstart --no-browser" {
-		t.Fatalf("Go install: %q (%v)", out, err)
-	}
-	if err := os.WriteFile(filepath.Join(root, brand.Name), []byte(fakeCLI), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := run(); err != nil || out != "quickstart --no-browser" {
-		t.Fatalf("binary on PATH: %q (%v)", out, err)
-	}
-}
-
 func TestInstalledPluginFindsCheckoutCLI(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)

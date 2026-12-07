@@ -67,8 +67,8 @@ you run one agent and sit watching it, you do not need it.
 
 ## Getting started
 
-You need Go installed. In Claude Code, install the plugin, then run its
-quickstart skill:
+In Claude Code, install the plugin, then run its quickstart skill. You do not
+need Go:
 
 ```sh
 claude plugin install takk --marketplace argus-foundry/takk --scope user
@@ -78,9 +78,10 @@ claude plugin install takk --marketplace argus-foundry/takk --scope user
 /takk:quickstart
 ```
 
-Quickstart starts the local service, creates a demo board with one of each
-type and opens Decide on a **Getting started** card. From a checkout instead,
-run `./quickstart.sh`.
+Quickstart installs the `takk` binary for the plugin's version in `~/.takk/bin`,
+starts the local service, creates a demo board with one of each type and opens
+Decide on a **Getting started** card. From a checkout instead, run
+`./quickstart.sh`, which needs Go.
 
 ## More
 

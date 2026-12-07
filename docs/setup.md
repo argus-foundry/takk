@@ -55,7 +55,7 @@ against that service. Hosted MCP clients connect over Streamable HTTP.
 ## Connect an MCP client
 
 For local stdio, run quickstart once, then configure your MCP client to run
-`takk mcp` from the project. Use the full path to `bin/takk` if the CLI is
+`takk mcp` from the project. Use the full path to `bin/takk` (checkout) or `~/.takk/bin/takk` (plugin install) if the CLI is
 outside PATH. The first tool call registers the project automatically.
 For an existing credential, set `TAKK_TOKEN` or `TAKK_TOKEN_FILE`.
 
