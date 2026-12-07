@@ -8,8 +8,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Fixed
 
-- On a fresh install, the session you run `/takk:quickstart` in now has the board tools. Before, they never loaded until you reconnected or restarted. To make that work, the plugin now downloads its verified binary when the first session starts, not only during quickstart. [#PR](https://github.com/argus-foundry/takk/pull/PR)
-- `takk mcp` answers a piped request before it exits. Before, it printed nothing. [#PR](https://github.com/argus-foundry/takk/pull/PR)
+- On a fresh install, the session you run `/takk:quickstart` in now has the board tools. Before, they never loaded until you reconnected or restarted. To make that work, the plugin now downloads its verified binary when the first session starts, not only during quickstart. [#80](https://github.com/argus-foundry/takk/pull/80)
+- `takk mcp` answers a piped request before it exits. Before, it printed nothing. [#80](https://github.com/argus-foundry/takk/pull/80)
 
 ## [1.4.0] - 2026-12-07
 
