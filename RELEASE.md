@@ -118,6 +118,15 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.4.3
+
+**Show empty boards stays put.** The switch at the bottom of the board sidebar no longer floats over a long board list.
+
+- No REST, MCP tool, CLI command or `embed` API change. Plugin 1.4.3.
+- **Plugin users:** run `claude plugin update takk@takk`, then `/reload-plugins` in Claude Code.
+- **Checkout users:** `git pull`, `./quickstart.sh`, `./stop.sh`, `./start.sh`.
+- **Embedding hosts:** no action beyond the usual upgrade.
+
 ### v1.4.2
 
 **Clearer update messages.** `takk update` now ends with what it did, and the guidance says `/reload-plugins` where it said to restart Claude Code.

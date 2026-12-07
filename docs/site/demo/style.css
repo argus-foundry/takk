@@ -104,7 +104,7 @@ body.panel-open .page-layout { grid-template-columns: var(--rail-width) minmax(0
 
 /* Rail */
 #rail, #drawer { --focus-color: var(--rail-focus); }
-#rail { display: flex; flex-direction: column; min-height: 0; overflow: auto; overscroll-behavior-y: contain; padding: 16px 10px; border-right: 1px solid var(--line); border-color: var(--line); background: var(--rail-bg); }
+#rail { display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 16px 10px 0; border-right: 1px solid var(--line); border-color: var(--line); background: var(--rail-bg); }
 .rail-heading { display: flex; justify-content: space-between; align-items: center; padding: 0 10px 8px; font: 600 11px/1.4 var(--body); letter-spacing: var(--label-tracking); text-transform: var(--label-case); font-variant-caps: var(--label-caps); color: var(--rail-muted); }
 .rail-group { padding: 10px 10px 4px; color: var(--rail-muted); font: 600 11px/1.4 var(--body); }
 
@@ -131,9 +131,12 @@ body.panel-open .page-layout { grid-template-columns: var(--rail-width) minmax(0
 .rail-legend .seg { font-size: 9.5px; font-weight: 600; letter-spacing: .02em; cursor: default; }
 .rail-row .queued-dot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: var(--rail-marker); box-shadow: 0 0 0 3px var(--accent-soft); }
 .rail-row .queued-dot.off { visibility: hidden; }
-#desktop-nav { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-#desktop-nav .rail-footer { margin-top: auto; }
-.rail-footer { position: sticky; bottom: 0; margin: 14px -10px -16px; padding: 8px 10px 10px; border-top: 1px solid var(--line); background: var(--rail-bg); }
+/* The board list is its own scroll box and the footer is its sibling, so rows never pass beneath the footer. */
+#desktop-nav, #phone-nav { display: flex; flex-direction: column; min-height: 0; }
+#desktop-nav { flex: 1; }
+.rail-list { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior-y: contain; margin: 0 -10px; padding: 0 10px 16px; }
+/* Theme rail colours may be translucent, so they are layered over the page colour. */
+.rail-footer { flex: none; margin: 0 -10px; padding: 8px 10px 10px; border-top: 1px solid var(--line); background: linear-gradient(var(--rail-bg), var(--rail-bg)), var(--bg); }
 .rail-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 6px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--rail-text); font: 500 12px/1.3 var(--body); text-align: left; cursor: pointer; }
 .rail-fold:hover { background: var(--rail-current-bg); color: var(--rail-ink); }
 .rail-fold .fold-label { flex: 1; min-width: 0; }
@@ -145,7 +148,7 @@ body.panel-open .page-layout { grid-template-columns: var(--rail-width) minmax(0
 .rail-archived { margin: 0 0 4px; padding: 0; color: var(--rail-text); }
 .rail-archived summary { min-height: var(--rail-row-height); display: flex; align-items: center; padding: 6px 10px; border-radius: var(--r-sm); font: 600 12.5px/1.3 var(--body); cursor: pointer; }
 .rail-archived summary:hover { background: var(--rail-current-bg); color: var(--rail-ink); }
-.rail-archived ul { margin: 0; padding: 0; list-style: none; }
+.rail-archived ul { max-height: 28vh; max-height: 28dvh; overflow: auto; overscroll-behavior-y: contain; margin: 0; padding: 0; list-style: none; }
 .rail-archived li { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 22px; font: 500 13px/1.3 var(--body); }
 .rail-archived .rail-restore { min-height: 28px; padding: 0 8px; color: var(--rail-text); font-size: 12px; }
 .rail-archived .rail-restore:hover { background: var(--rail-current-bg); color: var(--rail-ink); }
@@ -369,7 +372,12 @@ dialog { background: var(--dialog-bg); color: var(--ink); border: 1px solid var(
 dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-blur); }
 .drawer-head, .sheet-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
 .drawer-head { margin-bottom: 12px; }
-#drawer { background: var(--drawer-bg); color: var(--rail-ink); }
+#drawer { background: var(--drawer-bg); color: var(--rail-ink); padding-bottom: 0; }
+#drawer[open] { display: flex; flex-direction: column; overflow: hidden; }
+#drawer .drawer-head { flex: none; }
+/* The drawer's side padding is wider than the rail's. */
+#drawer .rail-list, #drawer .rail-footer { margin-inline: -16px; padding-inline: 16px; }
+#drawer .rail-footer { background: linear-gradient(var(--drawer-bg), var(--drawer-bg)), var(--bg); padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
 .drawer-head h2, .sheet-head h2 { font-size: 15px; }
 .phone-trigger { display: none; }
 #annotation-sheet { padding: 0; max-width: 100%; width: 100%; max-height: 80dvh; margin: auto 0 0; position: fixed; inset: auto 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; }
@@ -472,7 +480,7 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
 @media (hover: none) { #tip { display: none; } }
 @media print {
   html:has(#board-scroll), body:has(#board-scroll) { display: block; height: auto; overflow: visible; }
-  .page-layout, .board-column, #rail, #annotation-panel { overflow: visible; }
+  .page-layout, .board-column, #rail, .rail-list, #annotation-panel { overflow: visible; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

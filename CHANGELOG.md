@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-07
+
+### Fixed
+
+- **Show empty boards** now stays at the bottom of the board sidebar. Before, it floated over a long board list and let board names show through its text. Only the list scrolls, on desktop and in the phone drawer.
+
 ## [1.4.2] - 2026-12-07
 
 ### Changed
@@ -381,7 +387,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.2...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.4.3...HEAD
+[1.4.3]: https://github.com/argus-foundry/takk/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/argus-foundry/takk/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/argus-foundry/takk/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/argus-foundry/takk/compare/v1.3.0...v1.4.0

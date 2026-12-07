@@ -393,23 +393,24 @@
     const visible=rows.filter(row=>retained.has(row.board_id)).map(row=>({row,counts:kinds.map(kind=>[kind,countOf(row,kind)])}));
     const digits=visible.reduce((max,{counts})=>Math.max(max,...counts.map(([,count])=>String(count).length)),1);
     for(const id of ['desktop-nav','phone-nav']){
-      const nav=$(id);nav.replaceChildren();
+      // The list scrolls above the footer and is kept across redraws, so it holds its place.
+      const nav=$(id),list=nav.querySelector('.rail-list'),scrolled=list.scrollTop;list.replaceChildren();
       nav.style.setProperty('--rail-count-digits',digits);
       nav.style.setProperty('--rail-count-kinds',kinds.length);
       if(boards.length){
         const legend=el('div','rail-legend'),labels=el('span','row-counts');
         legend.setAttribute('aria-hidden','true');
         for(const kind of kinds){const label=el('span','seg',kind==='task'?'Tk':TAB_LABEL[kind][0]);label.dataset.tip=TAB_LABEL[kind];labels.append(label);}
-        legend.append(labels);nav.append(legend);
+        legend.append(labels);list.append(legend);
       }
       let taskHeading=false;
       for(const {row,counts} of visible){
-        if(row.task_owner&&!taskHeading){nav.append(el('h3','rail-group','Tasks'));taskHeading=true;}
+        if(row.task_owner&&!taskHeading){list.append(el('h3','rail-group','Tasks'));taskHeading=true;}
         let depth=0,parent=rowFor(row.parent_board_id),seen=new Set([row.board_id]);
         while(parent&&!seen.has(parent.board_id)){seen.add(parent.board_id);depth++;parent=rowFor(parent.parent_board_id);}
         if(!selectable.has(row.board_id)){
           const header=el('h3','rail-row rail-context');header.append(el('span','row-name',boardName(row)));
-          header.style.paddingLeft=`${10+depth*16}px`;header.dataset.role=row.board_id;nav.append(header);
+          header.style.paddingLeft=`${10+depth*16}px`;header.dataset.role=row.board_id;list.append(header);
           continue;
         }
         const n=counts.some(([,count])=>count>0);
@@ -434,14 +435,17 @@
           group.append(segment);
         }
         b.append(dot,group);
-        nav.append(b);
+        list.append(b);
       }
       railFooter(nav);
+      list.scrollTop=scrolled;
     }
     $('drawer-trigger').textContent=`${boardName(rowFor(selected))||'Boards'} ▾`;
   }
   function railFooter(nav){
     const hidden=emptyRows().length;
+    const old=nav.querySelector('.rail-footer'),archivedScroll=old?.querySelector('.rail-archived ul')?.scrollTop;
+    old?.remove();
     const foot=el('div','rail-footer');
     if(archivedRows.length)foot.append(archivedList());
     if(hidden){
@@ -456,7 +460,9 @@
       fold.dataset.tip=showEmpty?'Fold boards with nothing open':'Boards with nothing open or deferred';
       foot.append(fold);
     }
-    if(foot.children.length)nav.append(foot);
+    if(!foot.children.length)return;
+    nav.append(foot);
+    if(archivedScroll)foot.querySelector('.rail-archived ul').scrollTop=archivedScroll;
   }
   function archivedList(){
     const details=el('details','rail-archived');details.open=archivedOpen;
@@ -1075,7 +1081,7 @@
     const controls=root?[...root.querySelectorAll(selector)]:[];
     const index=controls.indexOf(focused);
     const caret=typeof focused?.selectionStart==='number'?[focused.selectionStart,focused.selectionEnd,focused.selectionDirection]:null;
-    const offsets=[$('rail'),$('drawer'),$('annotation-panel'),$('sheet-content'),boardScroller()]
+    const offsets=[$('desktop-list'),$('phone-list'),$('annotation-panel'),$('sheet-content'),boardScroller()]
       .map(node=>[node,node.scrollLeft,node.scrollTop]);
     renderUpdate();
     if(focused&&!focused.isConnected){
