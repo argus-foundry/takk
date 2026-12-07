@@ -23,6 +23,8 @@
   const TABS=T.taskKind?L.TABS:L.TABS.filter(kind=>kind!=='task');
   const {examplePrompt,reviewCommand,localHost,domainHost}=document.body.dataset;
   const storage={read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{if(!finished)$('summary').textContent='Draft storage unavailable. Copy responses before leaving.';}}};
+  // A host's frame cannot be closed from here, and pages that refuse framing would show blank in it.
+  const framed=window.top!==window.self;
   const principalKey='review.principal',returnKey='review.return-link';
   let principal='',savedReturnLink=null;
   try{
@@ -270,7 +272,7 @@
     try{
       const url=new URL(returnUrl,location.href);
       if(!['http:','https:'].includes(url.protocol))return null;
-      const link=el('a','btn',returnLabel);link.href=url.href;return link;
+      const link=el('a','btn',returnLabel);link.href=url.href;if(framed)link.target='_top';return link;
     }catch{return null;}
   }
   function localReviewInstructions(target){
@@ -332,6 +334,7 @@
     $('submit').hidden=compact&&empty;
     $('queue-empty').hidden=!compact||!empty;
     $('review').hidden=$('copy').hidden=$('submit-close').hidden=$('queued-description').hidden=compact&&empty;
+    if(framed)$('submit-close').hidden=true;
     const parked=compact&&screen==='browse'?deferredCount():0;
     queueDeferred.hidden=!compact||screen!=='browse'||!selected||!(parked||showDeferred);
     queueDeferred.textContent=showDeferred?'Hide deferred':`Show deferred (${parked})`;
@@ -838,7 +841,7 @@
     }
     const domainReady=i.setup&&i.kind==='fyi'&&domainHost&&reviewCommand&&i.subject==='Your board now lives at https://'+domainHost;
     count.append(tools);card.append(count,domainReady?el('h2','',i.subject):fmt('h2','',i.subject));const body=el('div','situation'),bodyMarkup=L.markup(i.body,document,true);body.append(done?bodyMarkup:selectable(r,'body',bodyMarkup));card.append(body);if(attention(r)&&r.status)card.append(el('p','hint item-status',r.status));
-    if(domainReady&&['127.0.0.1','localhost',localHost].includes(location.hostname)){
+    if(domainReady&&!framed&&['127.0.0.1','localhost',localHost].includes(location.hostname)){
       const open=button('Open on the new address',()=>openReviewOnDomain(open));
       open.disabled=!session||expired;
       const help=el('p','subtle','To open the new address from a terminal, get a fresh review link. ');
@@ -1263,7 +1266,7 @@
       }
       persist();
     }
-    if(!failed&&closeAfter&&!pendingLaunch){busy=false;sent();return;}
+    if(!failed&&closeAfter&&!framed&&!pendingLaunch){busy=false;sent();return;}
     screen='browse';selected=roundRole;tab=roundTab;
     let refreshError='';
     try{const next=await snapshot();reconcile(next);}catch(e){refreshError='Board refresh failed: '+e.message;}
@@ -1664,6 +1667,11 @@
   foldHeader.addEventListener('change',layoutHeader);
   narrowHeader.addEventListener('change',()=>{boardMenu=false;if(!finished&&!expired)render();});layoutHeader();
   const help=$('shortcuts');
+  if(framed){
+    $('help-submit-close').remove();
+    const settings=$('settings-link');
+    if(settings){settings.target='_blank';settings.rel='noopener';}
+  }
   $('help-open').onclick=()=>help.showModal();$('shortcuts-close').onclick=()=>help.close();
   help.addEventListener('close',()=>{if(foldHeader.matches&&!headerBtn.hidden)headerBtn.focus({preventScroll:true});});
   help.addEventListener('click',e=>{if(e.target===help)help.close();});
