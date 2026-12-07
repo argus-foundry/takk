@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"context"
 	"errors"
 	"io/fs"
@@ -282,6 +283,7 @@ func TestDataMoveResumesAfterEveryStep(t *testing.T) {
 				t.Fatalf("after %s: legacy intact reported %v, present %v", step, intact, exists(r.legacy))
 			}
 			resumed, _ := r.move(nil)
+			resumed.retry = true // as quickstart; a real crash records no failure
 			if err := resumed.run(t.Context()); err != nil {
 				t.Fatalf("resume after %s: %v", step, err)
 			}
@@ -459,7 +461,7 @@ func TestMigrationSkipsExplicitDataDir(t *testing.T) {
 	r := newMoveRig(t)
 	r.seed()
 	t.Setenv(brand.EnvPrefix()+"DATA_DIR", r.legacy)
-	if err := migrateDefaultDataDir(t.Context(), nil, &bytes.Buffer{}); err != nil || !exists(r.legacy) || exists(r.target) {
+	if err := migrateDefaultDataDir(t.Context(), "status", nil, &bytes.Buffer{}); err != nil || !exists(r.legacy) || exists(r.target) {
 		t.Fatalf("explicit data dir moved data: %v", err)
 	}
 }
@@ -477,5 +479,224 @@ func TestFailedMoveRestartsOnLegacy(t *testing.T) {
 	m.restoreLegacy(t.Context())
 	if len(r.started) != 1 || r.started[0] != "agent "+r.legacy || exists(filepath.Join(m.root, moveStateFile)) {
 		t.Fatalf("restart after a failed move: %q", r.started)
+	}
+}
+
+func TestDataMoveGivesUpWhileLegacyIsBusy(t *testing.T) {
+	r := newMoveRig(t)
+	r.seed()
+	held, err := lockFile(t.Context(), filepath.Join(r.legacy, "quickstart.lock"), false)
+	if err != nil || held == nil {
+		t.Fatalf("hold the legacy lock: %v", err)
+	}
+	defer held.Close()
+	legacyLockWait = 100 * time.Millisecond
+	t.Cleanup(func() { legacyLockWait = 15 * time.Second })
+	m, _ := r.move(nil)
+	err = m.run(t.Context())
+	var failed *moveError
+	if !errors.As(err, &failed) || !failed.legacyIntact || exists(r.target) || len(r.backups()) != 0 {
+		t.Fatalf("busy legacy folder: %v", err)
+	}
+}
+
+// A crash after the legacy folder became a backup, then a login: launchd
+// recreates the legacy folder empty. The verified copy must win.
+func TestDataMoveSurvivesLegacyRecreatedAfterCrash(t *testing.T) {
+	r := newMoveRig(t)
+	r.seed()
+	if err := r.agent.Write("/opt/takk/bin/"+brand.Name, r.legacy, nil); err != nil {
+		t.Fatal(err)
+	}
+	r.loaded = true
+	before := snapshot(t, r.legacy)
+	m, _ := r.move(func(name string) error {
+		if name == "backed-up" {
+			return errCrash
+		}
+		return nil
+	})
+	if err := m.run(t.Context()); !errors.Is(err, errCrash) {
+		t.Fatal(err)
+	}
+	// Login: launchd loads the old plist and serve recreates the folder.
+	r.loaded = true
+	if err := os.MkdirAll(r.legacy, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(r.legacy, "config.toml"), []byte("# fresh\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r.calls = nil
+	resumed, out := r.move(nil)
+	if err := resumed.run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	aside, _ := filepath.Glob(r.legacy + reappearInfix + "*")
+	if len(aside) != 1 || !strings.Contains(out.String(), aside[0]) {
+		t.Fatalf("recreated folder not set aside: %q %q", aside, out)
+	}
+	if err := os.RemoveAll(aside[0]); err != nil {
+		t.Fatal(err)
+	}
+	r.checkMoved(before)
+	if dir, _, _ := r.agent.Installation(); dir != r.target {
+		t.Fatalf("LaunchAgent names %q", dir)
+	}
+	// The loaded job is booted out before its plist changes, then loaded fresh.
+	if strings.Join(r.calls, " ") == "" || !strings.Contains(strings.Join(r.calls, " "), "bootout") {
+		t.Fatalf("launchctl calls %q lack a bootout", r.calls)
+	}
+	if len(r.started) != 1 || r.started[0] != "agent "+r.target {
+		t.Fatalf("restarts: %q", r.started)
+	}
+}
+
+func TestDataMoveBlocksDatabaseWritersDuringCopy(t *testing.T) {
+	r := newMoveRig(t)
+	r.seed()
+	var writeErr error
+	m, _ := r.move(func(name string) error {
+		if name == "copied" {
+			dsn := "file:" + filepath.Join(r.legacy, "board.sqlite") + "?_pragma=busy_timeout(50)"
+			db, err := sqlOpen(dsn)
+			if err != nil {
+				return err
+			}
+			defer db.Close()
+			_, writeErr = db.Exec("INSERT INTO items (subject) VALUES ('late')")
+		}
+		return nil
+	})
+	if err := m.run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if writeErr == nil {
+		t.Fatal("a database writer committed during the copy")
+	}
+}
+
+func TestDataMoveKeepsUnverifiedStagingWhenOnlyBackupHoldsData(t *testing.T) {
+	r := newMoveRig(t)
+	r.seed()
+	m, _ := r.move(nil)
+	backup := r.legacy + backupInfix + "20261207-010203"
+	if err := os.MkdirAll(m.root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyTree(r.legacy, m.staging); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(r.legacy, backup); err != nil {
+		t.Fatal(err)
+	}
+	err := m.run(t.Context())
+	if err == nil || !strings.Contains(err.Error(), backup) || !exists(m.staging) || exists(r.target) {
+		t.Fatalf("unverified staging with a backup: %v", err)
+	}
+}
+
+func TestDataMoveBacksOffAfterFailureAndChecksReadabilityFirst(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads unreadable files")
+	}
+	r := newMoveRig(t)
+	r.seed()
+	if err := r.agent.Write("/opt/takk/bin/"+brand.Name, r.legacy, nil); err != nil {
+		t.Fatal(err)
+	}
+	r.loaded = true
+	unreadable := filepath.Join(r.legacy, "tokens", "demo.token")
+	if err := os.Chmod(unreadable, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(unreadable, 0600) })
+	m, _ := r.move(nil)
+	err := m.run(t.Context())
+	var failed *moveError
+	if !errors.As(err, &failed) || !failed.legacyIntact || !strings.Contains(err.Error(), "demo.token") {
+		t.Fatalf("unreadable file: %v", err)
+	}
+	for _, call := range r.calls {
+		if call == "bootout" {
+			t.Fatal("stopped the LaunchAgent before finding the unreadable file")
+		}
+	}
+	again, _ := r.move(nil)
+	if err := again.run(t.Context()); err == nil || !strings.Contains(err.Error(), "failed recently") {
+		t.Fatalf("second attempt within the back-off: %v", err)
+	}
+	if err := os.Chmod(unreadable, 0600); err != nil {
+		t.Fatal(err)
+	}
+	retry, _ := r.move(nil)
+	retry.retry = true
+	if err := retry.run(t.Context()); err != nil || !exists(r.target) {
+		t.Fatalf("quickstart retry: %v", err)
+	}
+	if exists(filepath.Join(retry.root, moveFailedFile)) {
+		t.Fatal("the failure record outlived a successful move")
+	}
+}
+
+func TestUninstallUsesLegacyFolderWithoutMoving(t *testing.T) {
+	r := newMoveRig(t)
+	r.seed()
+	if err := migrateDefaultDataDir(t.Context(), "uninstall", nil, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv(brand.EnvPrefix()+"DATA_DIR") != r.legacy || exists(r.target) {
+		t.Fatalf("uninstall data dir %q", os.Getenv(brand.EnvPrefix()+"DATA_DIR"))
+	}
+}
+
+func TestDeletingDataRemovesMoveBackups(t *testing.T) {
+	r := newMoveRig(t)
+	r.seed()
+	m, _ := r.move(nil)
+	if err := m.run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := removeMoveBackups(r.target, &out); err != nil || len(r.backups()) != 0 || !strings.Contains(out.String(), "Removed") {
+		t.Fatalf("backups after delete: %q %v", r.backups(), err)
+	}
+	r.seed()
+	if err := removeMoveBackups(r.legacy, &out); err != nil || !exists(r.legacy) {
+		t.Fatal("removed backups for a non-default data directory")
+	}
+}
+
+func sqlOpen(dsn string) (*sql.DB, error) { return sql.Open("sqlite", dsn) }
+
+// launchd caches a loaded job, so a crash after the switch followed by a login
+// must lead to a bootout before the plist is rewritten and loaded again.
+func TestDataMoveReloadsAJobLoadedFromTheOldPlist(t *testing.T) {
+	r := newMoveRig(t)
+	r.seed()
+	if err := r.agent.Write("/opt/takk/bin/"+brand.Name, r.legacy, nil); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := r.move(func(name string) error {
+		if name == "switched" {
+			return errCrash
+		}
+		return nil
+	})
+	if err := m.run(t.Context()); !errors.Is(err, errCrash) {
+		t.Fatal(err)
+	}
+	r.loaded = true // login loaded the plist that still names the old folder
+	r.calls = nil
+	resumed, _ := r.move(nil)
+	if err := resumed.run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	calls := strings.Join(r.calls, " ")
+	if !strings.Contains(calls, "bootout") || r.loaded {
+		t.Fatalf("launchctl calls %q: the cached job was not booted out", calls)
+	}
+	if len(r.started) != 1 || r.started[0] != "agent "+r.target {
+		t.Fatalf("restarts: %q", r.started)
 	}
 }

@@ -389,6 +389,9 @@ func uninstallCommand(ctx context.Context, args []string, in *os.File, out, errO
 		if err := removeLocalData(dir); err != nil {
 			return err
 		}
+		if err := removeMoveBackups(dir, out); err != nil {
+			return err
+		}
 	}
 	if err := os.Remove(binary); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err

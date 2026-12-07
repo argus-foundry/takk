@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/argus-foundry/takk/internal/brand"
@@ -30,7 +31,17 @@ const (
 	stagingDirName = ".data.staging"
 	verifiedMarker = ".move-verified"
 	backupInfix    = ".moved-"
+	reappearInfix  = ".reappeared-"
+	moveFailedFile = ".data-move-failed"
 )
+
+// retryAfter spaces repeated attempts after a failed move, so a lasting
+// problem does not stop and restart the server on every command. Quickstart
+// always retries.
+const retryAfter = time.Hour
+
+// legacyLockWait bounds the wait for another command on the legacy folder.
+var legacyLockWait = 15 * time.Second
 
 // Runtime files that belong to the old location and are not copied.
 var notCopied = map[string]bool{"quickstart.lock": true, "serve.lock": true, serverPIDFile: true}
@@ -45,6 +56,9 @@ type dataMove struct {
 	// Restarts after the switch. Tests replace them.
 	startAgent    func(context.Context, *service.Agent, string) error
 	startDetached func(context.Context, config.Config) error
+
+	// retry ignores the back-off after a failed attempt.
+	retry bool
 
 	// step, when set, runs after each named step. A non-nil error stops the
 	// move there, as a crash would.
@@ -99,7 +113,7 @@ func newDataMove(agent *service.Agent, errOut io.Writer) (*dataMove, error) {
 // directory. It returns an error only when the command must not run, because
 // the data is between locations; other failures fall back to the legacy
 // folder with a warning.
-func migrateDefaultDataDir(ctx context.Context, args []string, errOut io.Writer) error {
+func migrateDefaultDataDir(ctx context.Context, command string, args []string, errOut io.Writer) error {
 	if os.Getenv(brand.EnvPrefix()+"DATA_DIR") != "" || hasDataDirFlag(args) {
 		return nil
 	}
@@ -112,6 +126,15 @@ func migrateDefaultDataDir(ctx context.Context, args []string, errOut io.Writer)
 	if err != nil {
 		return nil
 	}
+	if command == "uninstall" {
+		// Uninstall removes an installation as it is; it never moves data
+		// first. Point it at the legacy folder while that holds the data.
+		if !exists(move.target) && exists(move.legacy) {
+			return os.Setenv(brand.EnvPrefix()+"DATA_DIR", move.legacy)
+		}
+		return nil
+	}
+	move.retry = command == "quickstart"
 	err = move.run(ctx)
 	var failed *moveError
 	switch {
@@ -176,13 +199,96 @@ func (m *dataMove) run(ctx context.Context) error {
 	switch {
 	case exists(m.target):
 		return m.restore(ctx)
-	case !exists(m.legacy) && exists(filepath.Join(m.staging, verifiedMarker)):
+	case m.reappeared():
+		// The legacy folder was already kept as a backup, so one present now
+		// was recreated afterwards, for example by a LaunchAgent or an older
+		// CLI. Never discard the verified copy: set the new folder aside.
+		if exists(m.legacy) {
+			if err := m.stopLegacy(ctx, nil); err != nil {
+				return err
+			}
+			aside := m.legacy + reappearInfix + m.now().UTC().Format("20060102-150405")
+			if err := os.Rename(m.legacy, aside); err != nil {
+				return err
+			}
+			fmt.Fprintf(m.errOut, "%s reappeared after an interrupted move. It is kept at %s.\n", m.legacy, aside)
+		}
 		return m.finish(ctx, "")
 	case exists(m.legacy):
-		return m.move(ctx)
-	default:
+		// Includes a verified copy whose legacy folder was never renamed: the
+		// legacy folder may have changed since, so copy it again.
+		if !m.retry {
+			if info, err := os.Stat(filepath.Join(m.root, moveFailedFile)); err == nil && m.now().Sub(info.ModTime()) < retryAfter {
+				return &moveError{err: errors.New("the last attempt failed recently; quickstart retries now"), legacyIntact: true}
+			}
+		}
+		err := m.move(ctx)
+		var failed *moveError
+		if errors.As(err, &failed) && failed.legacyIntact {
+			_ = writeSynced(filepath.Join(m.root, moveFailedFile), []byte(err.Error()+"\n"))
+		} else if err == nil {
+			_ = os.Remove(filepath.Join(m.root, moveFailedFile))
+		}
+		return err
+	case exists(m.staging):
+		if backups, _ := filepath.Glob(m.legacy + backupInfix + "*"); len(backups) != 0 {
+			return fmt.Errorf("%s holds an unverified copy and the board data is in %s. Move that backup back to %s and run the command again",
+				m.staging, backups[len(backups)-1], m.legacy)
+		}
 		return os.RemoveAll(m.staging)
+	default:
+		return nil
 	}
+}
+
+// reappeared reports a verified staging folder whose legacy folder is
+// already a backup. The marker names the backup the move was about to make.
+func (m *dataMove) reappeared() bool {
+	raw, err := os.ReadFile(filepath.Join(m.staging, verifiedMarker))
+	if err != nil {
+		return false
+	}
+	backup := strings.TrimSpace(string(raw))
+	return backup != "" && (exists(backup) || !exists(m.legacy))
+}
+
+func (m *dataMove) markerBackup() string {
+	raw, _ := os.ReadFile(filepath.Join(m.staging, verifiedMarker))
+	return strings.TrimSpace(string(raw))
+}
+
+// stopLegacy stops a loaded LaunchAgent and a detached server that serve the
+// legacy folder, recording what it stopped in state when state is non-nil.
+func (m *dataMove) stopLegacy(ctx context.Context, state *moveState) error {
+	if _, named := m.agentNamesLegacy(); named {
+		loaded, err := m.agent.Loaded(ctx)
+		if err != nil {
+			return err
+		}
+		if loaded != "" {
+			if state != nil {
+				state.AgentLoaded = true
+				if err := m.saveState(*state); err != nil {
+					return err
+				}
+			}
+			if err := stopAgent(ctx, m.agent, m.legacy); err != nil {
+				return fmt.Errorf("stop the LaunchAgent: %w", err)
+			}
+		}
+	}
+	if record, active, err := managedServer(ctx, m.legacy); err == nil && active && !record.Launchd {
+		if state != nil {
+			state.Detached = true
+			if err := m.saveState(*state); err != nil {
+				return err
+			}
+		}
+		if err := stopDetached(ctx, m.legacy); err != nil {
+			return fmt.Errorf("stop the server: %w", err)
+		}
+	}
+	return nil
 }
 
 func (m *dataMove) checkpoint(name string) error {
@@ -194,44 +300,39 @@ func (m *dataMove) checkpoint(name string) error {
 
 func (m *dataMove) move(ctx context.Context) error {
 	intact := func(err error) error { return &moveError{err: err, legacyIntact: true} }
-	legacyLock, err := lockFile(ctx, filepath.Join(m.legacy, "quickstart.lock"), true)
+	// Another command may hold the legacy folder, for example a quickstart
+	// waiting at a prompt. Give up and use the legacy folder this time.
+	wait, cancel := context.WithTimeout(ctx, legacyLockWait)
+	legacyLock, err := lockFile(wait, filepath.Join(m.legacy, "quickstart.lock"), true)
+	cancel()
 	if err != nil {
-		return intact(err)
+		return intact(fmt.Errorf("another command is using %s: %w", m.legacy, err))
 	}
 	defer legacyLock.Close()
 
+	// Fail before stopping anything when a file cannot be read.
+	if err := readableTree(m.legacy); err != nil {
+		return intact(err)
+	}
 	state := m.loadState()
-	if _, named := m.agentNamesLegacy(); named {
-		loaded, err := m.agent.Loaded(ctx)
-		if err != nil {
-			return intact(err)
-		}
-		if loaded != "" {
-			state.AgentLoaded = true
-			if err := m.saveState(state); err != nil {
-				return intact(err)
-			}
-			if err := stopAgent(ctx, m.agent, m.legacy); err != nil {
-				return intact(fmt.Errorf("stop the LaunchAgent: %w", err))
-			}
-		}
+	if err := m.stopLegacy(ctx, &state); err != nil {
+		return intact(err)
 	}
-	if record, active, err := managedServer(ctx, m.legacy); err == nil && active && !record.Launchd {
-		state.Detached = true
-		if err := m.saveState(state); err != nil {
-			return intact(err)
-		}
-		if err := stopDetached(ctx, m.legacy); err != nil {
-			return intact(fmt.Errorf("stop the server: %w", err))
-		}
-	}
-	wait, cancel := context.WithTimeout(ctx, 10*time.Second)
+	wait, cancel = context.WithTimeout(ctx, 10*time.Second)
 	serveLock, err := lockFile(wait, filepath.Join(m.legacy, "serve.lock"), true)
 	cancel()
 	if err != nil {
 		return intact(fmt.Errorf("a server is still using %s: %w", m.legacy, err))
 	}
 	defer serveLock.Close()
+	// Writers that do not use the server lock, such as init, token or an
+	// older CLI, still take the database's own write lock. Hold it from
+	// before the copy until the legacy folder is a backup.
+	writeLock, err := holdWriteLock(ctx, (config.Config{DataDir: m.legacy}).DatabasePath())
+	if err != nil {
+		return intact(fmt.Errorf("lock the database: %w", err))
+	}
+	defer writeLock()
 	if err := m.checkpoint("stopped"); err != nil {
 		return intact(err)
 	}
@@ -250,21 +351,26 @@ func (m *dataMove) move(ctx context.Context) error {
 		os.RemoveAll(m.staging)
 		return intact(fmt.Errorf("verify the copy: %w", err))
 	}
-	if err := writeSynced(filepath.Join(m.staging, verifiedMarker), []byte(m.legacy+"\n")); err != nil {
+	if err := syncTree(m.staging); err != nil {
 		os.RemoveAll(m.staging)
 		return intact(err)
 	}
-	if err := syncDir(m.root); err != nil {
+	backup := m.legacy + backupInfix + m.now().UTC().Format("20060102-150405")
+	if err := writeSynced(filepath.Join(m.staging, verifiedMarker), []byte(backup+"\n")); err != nil {
+		os.RemoveAll(m.staging)
+		return intact(err)
+	}
+	if err := errors.Join(syncDir(m.staging), syncDir(m.root)); err != nil {
 		return intact(err)
 	}
 	if err := m.checkpoint("verified"); err != nil {
 		return intact(err)
 	}
 
-	backup := m.legacy + backupInfix + m.now().UTC().Format("20060102-150405")
 	if err := os.Rename(m.legacy, backup); err != nil {
 		return intact(fmt.Errorf("keep %s as a backup: %w", m.legacy, err))
 	}
+	writeLock()
 	if err := syncDir(filepath.Dir(m.legacy)); err != nil {
 		return err
 	}
@@ -277,6 +383,9 @@ func (m *dataMove) move(ctx context.Context) error {
 // finish switches a verified staging folder into place, then restores the
 // services.
 func (m *dataMove) finish(ctx context.Context, backup string) error {
+	if backup == "" {
+		backup = m.markerBackup()
+	}
 	if err := os.Rename(m.staging, m.target); err != nil {
 		return err
 	}
@@ -286,7 +395,7 @@ func (m *dataMove) finish(ctx context.Context, backup string) error {
 	if err := m.checkpoint("switched"); err != nil {
 		return err
 	}
-	if backup == "" {
+	if backup == "" || !exists(backup) {
 		backup = m.latestBackup()
 	}
 	fmt.Fprintf(m.errOut, "Moved board data from %s to %s. The previous folder is kept at %s. Delete it once the board works.\n", m.legacy, m.target, backup)
@@ -301,6 +410,21 @@ func (m *dataMove) restore(ctx context.Context) error {
 	}
 	state := m.loadState()
 	if binary, named := m.agentNamesLegacy(); named {
+		// launchd keeps a loaded job's definition, so a rewritten plist only
+		// takes effect after a bootout and a fresh bootstrap.
+		loaded, err := m.agent.Loaded(ctx)
+		if err != nil {
+			return err
+		}
+		if loaded != "" {
+			state.AgentLoaded = true
+			if err := m.saveState(state); err != nil {
+				return err
+			}
+			if err := m.agent.Stop(ctx); err != nil {
+				return fmt.Errorf("stop the LaunchAgent: %w", err)
+			}
+		}
 		overrides, err := m.agent.Overrides()
 		if err != nil {
 			return err
@@ -350,6 +474,29 @@ func (m *dataMove) restoreLegacy(ctx context.Context) {
 	_ = os.Remove(filepath.Join(m.root, moveStateFile))
 }
 
+// removeMoveBackups deletes the copies a data move kept, when dir is the
+// default data directory, so deleting board data leaves none behind.
+func removeMoveBackups(dir string, out io.Writer) error {
+	target, err := config.DefaultDataDir()
+	if err != nil || dir != target {
+		return err
+	}
+	legacy, err := config.LegacyDataDir()
+	if err != nil {
+		return err
+	}
+	for _, infix := range []string{backupInfix, reappearInfix} {
+		matches, _ := filepath.Glob(legacy + infix + "*")
+		for _, backup := range matches {
+			if err := os.RemoveAll(backup); err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "Removed %s.\n", backup)
+		}
+	}
+	return nil
+}
+
 func (m *dataMove) latestBackup() string {
 	matches, _ := filepath.Glob(m.legacy + backupInfix + "*")
 	if len(matches) == 0 {
@@ -373,6 +520,65 @@ func (m *dataMove) saveState(state moveState) error {
 		return err
 	}
 	return writeSynced(filepath.Join(m.root, moveStateFile), raw)
+}
+
+// holdWriteLock takes SQLite's write lock on the database, if there is one,
+// and returns the function that releases it. Calling it twice is safe.
+func holdWriteLock(ctx context.Context, path string) (func(), error) {
+	if !exists(path) {
+		return func() {}, nil
+	}
+	db, err := openDatabase(path)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		conn.Close()
+		db.Close()
+		return nil, err
+	}
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			_, _ = conn.ExecContext(context.Background(), "ROLLBACK")
+			conn.Close()
+			db.Close()
+		})
+	}, nil
+}
+
+// readableTree fails on the first file the copy would not be able to read.
+func readableTree(src string) error {
+	return filepath.WalkDir(src, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil || notCopied[rel] || !entry.Type().IsRegular() {
+			return err
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		return file.Close()
+	})
+}
+
+// syncTree flushes every directory under root, root included, so the copied
+// entries survive a power loss.
+func syncTree(root string) error {
+	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.IsDir() {
+			return err
+		}
+		return syncDir(path)
+	})
 }
 
 func writeSynced(path string, data []byte) error {

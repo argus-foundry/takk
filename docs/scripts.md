@@ -192,5 +192,5 @@ Before v1.2.2 the default data directory was `takk` in the user configuration di
 3. It renames the old folder to `takk.moved-<date>-<time>` next to where it was, and puts the copy in place.
 4. It points an installed LaunchAgent at the new folder, keeping its port and other settings, and restarts whatever it stopped.
 
-It prints the backup's path. Delete the backup once the board works. If the copy cannot be verified, the CLI leaves the old folder in place, uses it for that run and says why. If the move is interrupted, the next run finishes it. A CLI older than v1.2.2 still uses the old location, so update every copy you run.
+It prints the backup's path. Delete the backup once the board works; `./uninstall.sh --delete-data` also removes it. If the copy cannot be verified, the CLI leaves the old folder in place, uses it for that run and says why, and other commands wait an hour before trying again (quickstart always retries). If the move is interrupted, the next run finishes it. If the old folder reappears after an interrupted move, for example because the LaunchAgent started at login, the CLI keeps it as `takk.reappeared-<date>-<time>` and finishes from the verified copy. A CLI older than v1.2.2 still uses the old location, so update every copy you run.
 
