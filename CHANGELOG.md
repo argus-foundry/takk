@@ -9,6 +9,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 ### Added
 
 - A changelog, here and on the product site. [#73](https://github.com/argus-foundry/takk/pull/73)
+- A "try the board" demo on the product site, running the real Decide page against sample items in your browser. [#68](https://github.com/argus-foundry/takk/pull/68)
 
 ### Changed
 
