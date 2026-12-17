@@ -238,6 +238,12 @@ func (s server) getItem(r request) {
 	reply(r.ResponseWriter, http.StatusOK, item, err)
 }
 
+// itemChange returns the latest authored comparison under the item read rules.
+func (s server) itemChange(r request) {
+	change, err := s.service.ItemChange(r.Context(), r.cred, r.id)
+	reply(r.ResponseWriter, http.StatusOK, change, err)
+}
+
 func (s server) itemKind(r request) {
 	kind, err := s.service.ItemKind(r.Context(), r.cred, r.id)
 	reply(r.ResponseWriter, http.StatusOK, kind, err)

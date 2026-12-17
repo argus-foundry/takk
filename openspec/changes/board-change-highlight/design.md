@@ -30,7 +30,7 @@ Show a concise field summary, a line comparison for the body, and option additio
 
 ### Preserve the meaning of submitted answers
 
-The draft deltas use an explicit `reopen_answered` update flag as the working proposal. Require a material edit and the existing update permission on a built-in decision whose terminal outcome came from a human answer. Keep the same item, board and pinned kind version, restore the initial state, and return the decision to the unread queue in the same transaction. Exclude first-run setup decisions because their answers can apply settings. Other terminal items retain the closed-item guard.
+Use the explicit `reopen_answered` update flag that Aaron approved. Require a material edit and the existing update permission on a built-in decision whose terminal outcome came from a human answer. Keep the same item, board and pinned kind version, restore the initial state, and return the decision to the unread queue in the same transaction. Exclude first-run setup decisions because their answers can apply settings. Other terminal items retain the closed-item guard.
 
 Carry a prior-answer summary independently of the latest comparison so subsequent edits can still display the historical choice or text answer even if its option was removed. Capture the old option label before editing. Use the existing receipt as the durable record, including its original revision and delivery history, and clear the active resolution fields on reopening. A fresh answer uses the current revision and a new action ID and follows normal delivery. Retrying the old action ID replays its original receipt without changing the reopened item. Keep the stale-answer callout visible until the decision is answered again or otherwise closed. Reopening creates the usual update invalidation.
 
@@ -48,20 +48,8 @@ Preserve typed notes and recoverable annotations through live refresh and reload
 
 Add optional change and prior-answer data with empty defaults for existing items. An answered legacy decision can acquire a comparison on its first eligible edit after upgrade. Verify upgrade and rollback behavior before release so older service versions can still read board items. Preserve existing response receipts through either version.
 
-## Open questions
+## Decision on submitted answers
 
-**The decision** — When an author revises a decision after you submit an answer, what should happen to that answer and the decision?
+Aaron approved explicit reopening. When an author revises a decision after the human submits an answer, the author can reopen it on purpose with `reopen_answered: true` and a material edit. The decision returns to the human's queue unread, and the previous answer stays visible, marked stale, until the decision is answered again or otherwise closed. Editing a closed decision without the flag is still refused, so a minor wording change never asks the human to answer again.
 
-**Your options**
-
-- Keep the decision closed and show the edit and original answer in history.
-- Let the author explicitly reopen the decision and show the original answer as stale until you respond again.
-- Automatically reopen every eligible edited decision and show the original answer as stale.
-
-**Tradeoffs**
-
-- Keeping it closed avoids adding to your queue, but the edit is easier to miss and a new answer requires a follow-up decision.
-- Explicit reopening brings the revised question back to your queue and preserves what you answered, but the author has to ask for another review.
-- Automatic reopening brings every eligible edit to your queue, but even minor wording changes can ask you to answer again.
-
-**My recommendation** — Use explicit reopening and keep the previous answer visible as stale. This makes another review deliberate and keeps a record of what you answered.
+The alternatives were to keep the decision closed and show the edit only in history, or to reopen every eligible edit automatically. Keeping it closed makes the edit easy to miss. Reopening automatically would return the decision to the queue for minor wording changes.

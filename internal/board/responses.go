@@ -239,6 +239,8 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 			i.Outcome, i.Choice, i.Note = response.Action, response.Choice, response.Note
 			i.ResolvedBy = actorName
 			i.ResolvedByRole = a.Role
+			// A stale answer and an unread edit stop mattering once the item closes.
+			i.PriorAnswer, i.ChangeUnread = nil, false
 		}
 		setAttention(&i, k)
 		if err := s.saveItem(ctx, tx, a, i, response.ExpectedRevision, response.Action, now); err != nil {

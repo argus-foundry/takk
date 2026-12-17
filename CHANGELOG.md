@@ -4,6 +4,11 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- An edited item now shows what changed. Decide marks an unread edit **Changed**, shows the author's note, and compares the previous version with the current one: changed fields, added and removed body lines, and added, removed, edited and reordered decision options. **Mark read** clears the badge, and **Previous version** stays available on open cards and in history. Agents can say what changed and why with the new optional `change_note` on `board_update` and `PATCH /items/{item}`, and `GET /items/{item}/change` returns the comparison. [#84](https://github.com/argus-foundry/takk/pull/84)
+- An agent can reopen a decision you already answered by editing it with `reopen_answered: true`. It returns to your queue as **Changed after you answered**, with your earlier answer shown as stale until you answer again. Without the flag, a closed decision still cannot be edited. [#84](https://github.com/argus-foundry/takk/pull/84)
+
 ## [1.4.4] - 2026-12-07
 
 ### Changed

@@ -148,6 +148,55 @@ type Item struct {
 	ResolvedBy         string                     `json:"resolved_by,omitempty"`
 	ResolvedByRole     Role                       `json:"resolved_by_role,omitempty"`
 	Annotations        []Annotation               `json:"annotations,omitempty"`
+	// ChangeRevision is the revision produced by the latest authored edit that
+	// has a comparison. Zero means the item has none.
+	ChangeRevision int64 `json:"change_revision,omitempty"`
+	// ChangeUnread reports that the latest authored edit made the item unread
+	// and no one has marked it read since.
+	ChangeUnread bool `json:"change_unread,omitempty"`
+	// PriorAnswer is the answer a reopened decision had before its author revised it.
+	PriorAnswer *PriorAnswer `json:"prior_answer,omitempty"`
+}
+
+// PriorAnswer summarizes a human answer to an earlier version of a decision.
+// It stays on the open item until the decision closes again.
+type PriorAnswer struct {
+	ActionID    string    `json:"action_id,omitempty"`
+	Revision    int64     `json:"revision"`
+	Choice      string    `json:"choice,omitempty"`
+	ChoiceLabel string    `json:"choice_label,omitempty"`
+	Note        string    `json:"note,omitempty"`
+	ResolvedBy  string    `json:"resolved_by,omitempty"`
+	At          time.Time `json:"at"`
+	Stale       bool      `json:"stale"`
+}
+
+// ItemVersion is the reviewable content of one item revision: the kind,
+// subject, body and authored fields. Integration-only fields and action or
+// todo trigger readiness are left out.
+type ItemVersion struct {
+	Revision    int64                      `json:"revision"`
+	Kind        string                     `json:"kind"`
+	KindVersion int                        `json:"kind_version"`
+	Subject     string                     `json:"subject"`
+	Body        string                     `json:"body"`
+	Fields      map[string]json.RawMessage `json:"fields,omitempty"`
+	UpdatedAt   time.Time                  `json:"updated_at"`
+	UpdatedBy   string                     `json:"updated_by"`
+}
+
+// ItemChange compares the version before an item's latest authored edit with
+// the version that edit produced.
+type ItemChange struct {
+	ItemID int64       `json:"item_id"`
+	Before ItemVersion `json:"before"`
+	After  ItemVersion `json:"after"`
+	Note   string      `json:"note,omitempty"`
+	// Reopened reports that the edit reopened an answered decision.
+	Reopened bool      `json:"reopened,omitempty"`
+	At       time.Time `json:"at"`
+	// Pending reports that the edit is unread on an open item.
+	Pending bool `json:"pending"`
 }
 
 type PostInput struct {
@@ -171,6 +220,12 @@ type UpdateInput struct {
 	ForceRefresh          bool                       `json:"force_refresh,omitempty"`
 	IntegrationOnlyUpdate bool                       `json:"integration_only_update,omitempty"`
 	ExpectedGeneration    *int64                     `json:"expected_generation,omitempty"`
+	// ChangeNote says what changed and why. It is plain text of at most 480
+	// bytes after trimming and is kept with the latest authored comparison.
+	ChangeNote string `json:"change_note,omitempty" jsonschema:"Optional plain text of at most 480 bytes saying what changed and why. The human sees it beside the comparison."`
+	// ReopenAnswered reopens a decision a human has answered. It needs a
+	// material edit and keeps the earlier answer as stale history.
+	ReopenAnswered bool `json:"reopen_answered,omitempty" jsonschema:"Set true with a material edit to reopen a decision the human already answered. The earlier answer is kept and shown as stale."`
 }
 
 // OrderRecentTerminal selects terminal items by finish time and then ID, descending.
