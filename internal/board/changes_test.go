@@ -403,3 +403,63 @@ func TestReopenSetupDecisionIsRefused(t *testing.T) {
 		t.Fatalf("setup decision changed: %+v", got)
 	}
 }
+
+func TestReopenReturnsDeferredDecisionToQueue(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	decision := must(s.Post(ctx, agent, 0, board.PostInput{Kind: "decision", Subject: "Parked", Body: "Before", Fields: optionsField(changeOptions)}))
+	reviewer := humanReviewer(t, s, admin, decision.BoardID)
+	deferred := must(s.Defer(ctx, reviewer, decision.ID, decision.Revision, true))
+	if r := must(s.Resolve(ctx, reviewer, decision.BoardID, board.Response{ActionID: "deferred-answer", ItemID: decision.ID, ExpectedRevision: deferred.Revision, Action: "answer", Choice: "wait"})); r.Outcome != "resolved" {
+		t.Fatalf("answer: %+v", r)
+	}
+	closed := must(s.GetItem(ctx, agent, decision.ID))
+	reopened := must(s.Update(ctx, agent, decision.ID, closed.Revision, board.UpdateInput{ReopenAnswered: true, Body: text("After")}))
+	if reopened.DeferredAt != nil || !reopened.AttentionUnread {
+		t.Fatalf("reopened deferred decision: %+v", reopened)
+	}
+}
+
+func TestClosingReopenedDecisionClearsStaleAnswer(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	decision := must(s.Post(ctx, agent, 0, board.PostInput{Kind: "decision", Subject: "Close it", Body: "Before", Fields: optionsField(changeOptions)}))
+	reviewer := humanReviewer(t, s, admin, decision.BoardID)
+	if r := must(s.Resolve(ctx, reviewer, decision.BoardID, board.Response{ActionID: "answer-once", ItemID: decision.ID, ExpectedRevision: decision.Revision, Action: "answer", Choice: "ship"})); r.Outcome != "resolved" {
+		t.Fatalf("answer: %+v", r)
+	}
+	closed := must(s.GetItem(ctx, agent, decision.ID))
+	reopened := must(s.Update(ctx, agent, decision.ID, closed.Revision, board.UpdateInput{ReopenAnswered: true, Body: text("After")}))
+	if r := must(s.Resolve(ctx, agent, decision.BoardID, board.Response{ActionID: "agent-dismiss", ItemID: decision.ID, ExpectedRevision: reopened.Revision, Action: "dismiss"})); r.Outcome != "resolved" {
+		t.Fatalf("dismiss: %+v", r)
+	}
+	got := must(s.GetItem(ctx, agent, decision.ID))
+	if !got.Terminal || got.PriorAnswer != nil || got.ChangeUnread {
+		t.Fatalf("dismissed reopened decision: %+v", got)
+	}
+	if change := must(s.ItemChange(ctx, agent, decision.ID)); change.Pending || change.After.Revision != reopened.Revision {
+		t.Fatalf("comparison after closing: %+v", change)
+	}
+}
+
+func TestImportCannotClaimAComparison(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	b := must(s.ResolveBoard(ctx, agent, 0))
+	now := time.Now().UTC()
+	base := board.Item{BoardID: b.ID, Kind: "decision", KindVersion: 2, Subject: "Imported", Body: "Old", Revision: 4, CreatedAt: now, UpdatedAt: now,
+		Author: "agent", UpdatedBy: "agent", Assignee: "agent", AuthorPrincipal: "agent", UpdatedByPrincipal: "agent",
+		ChangeRevision: 4, ChangeUnread: true, PriorAnswer: &board.PriorAnswer{Revision: 2, Choice: "ship", Stale: true}}
+	open, closed := base, base
+	open.ID, open.State = 901, "open"
+	closed.ID, closed.State, closed.Terminal, closed.Outcome = 902, "resolved", true, "dismiss"
+	for _, item := range must(s.ImportItems(ctx, admin, []board.ImportItem{{Item: open}, {Item: closed}})) {
+		got := must(s.GetItem(ctx, agent, item.ID))
+		if got.ChangeRevision != 0 || got.ChangeUnread || got.Terminal && got.PriorAnswer != nil {
+			t.Fatalf("imported item claims a comparison: %+v", got)
+		}
+		if _, err := s.ItemChange(ctx, agent, item.ID); !errors.Is(err, board.ErrNotFound) {
+			t.Fatalf("imported comparison: %v", err)
+		}
+	}
+}

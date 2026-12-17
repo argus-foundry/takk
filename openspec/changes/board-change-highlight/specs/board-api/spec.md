@@ -2,7 +2,7 @@
 
 ### Requirement: Item edit comparison resources
 
-Item PATCH SHALL accept optional `change_note` and the explicit `reopen_answered` flag from the shared update contract. Scoped item reads and board snapshots SHALL indicate whether a latest authored comparison exists and whether it is pending for an unread item. A dedicated item comparison resource SHALL return the latest change record when present under the same visibility rules as the item itself. If a note is invalid, the update error SHALL identify `change_note` and the accepted shape.
+Item PATCH SHALL accept optional `change_note` and the explicit `reopen_answered` flag from the shared update contract. Scoped item reads and board snapshots SHALL indicate whether a latest authored comparison exists and whether it is pending for an unread item. A dedicated item comparison resource SHALL return the latest change record when present under the same visibility rules as the item itself. The comparison SHALL report whether it is pending and whether the edit reopened an answered decision. If a note is invalid, the update error SHALL identify `change_note` and the accepted shape.
 
 #### Scenario: Inspect a previous version
 
@@ -18,3 +18,4 @@ Item PATCH SHALL accept optional `change_note` and the explicit `reopen_answered
 
 - **WHEN** a caller reads an item whose latest authored comparison has never been recorded, including a legacy item
 - **THEN** the item is returned without a change indicator or fabricated comparison
+- **AND** a request for its comparison reports that none exists

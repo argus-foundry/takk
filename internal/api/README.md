@@ -91,8 +91,10 @@ unread, with `prior_answer` holding the earlier answer's `action_id`, the
 and `stale: true`. Its receipts and deliveries stay as they were, so retrying
 the original action ID replays the original receipt. A new answer needs a new
 action ID and the current revision, and closing the item clears
-`prior_answer`. Reopening without a material edit, on an open item, or with
-`kind`, `force_refresh` or `integration_only_update` returns HTTP 400.
+`prior_answer`. Reopening a deferred decision also restores it. Reopening
+without a material edit, on an open item, or with `kind`, `force_refresh` or
+`integration_only_update` returns HTTP 400, or HTTP 403 when the caller may
+not use those integration flags at all.
 Setup-board decisions and items closed any other way stay closed (HTTP 409).
 Reopening does not unarchive the board.
 

@@ -45,3 +45,19 @@ The service SHALL allow an authorized normal update with `reopen_answered: true`
 - **WHEN** a previously accepted answer is retried with the same action ID and payload
 - **THEN** the service replays the original receipt and leaves the revised item open
 - **AND** a new answer to the current revision can resolve the revised decision and generate its own receipt and notice
+
+#### Scenario: Reopening cannot be combined with integration updates
+
+- **WHEN** a caller sets `reopen_answered` together with a kind change, a forced refresh or an integration-only update
+- **THEN** the service rejects the request without changing the item
+
+#### Scenario: A reopened decision closes again
+
+- **WHEN** a reopened decision is answered again or otherwise closed
+- **THEN** its stale prior answer and pending edit indicator are cleared
+- **AND** the latest comparison remains available
+
+#### Scenario: A deferred decision is reopened
+
+- **WHEN** a decision that was deferred when the human answered it is reopened
+- **THEN** it returns to the open queue unread rather than staying deferred

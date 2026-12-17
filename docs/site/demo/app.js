@@ -770,7 +770,9 @@
     meta.append(el('span','kind',`${definition?.label||i.kind} #${i.id}`),el('span','state',r.elsewhere?'Resolved elsewhere':r.changed?changeLabel:r.status||(d.action?'Queued':i.prior_answer?reopenedLabel:'Open')));
     const badge=changedBadge(i);if(badge)meta.append(badge);
     const tools=el('span','card-tools');
-    const defer=button(i.deferred_at?'Restore':'Defer',()=>deferItem(r),'btn ghost');defer.disabled=locked;defer.dataset.act='defer';tools.append(defer);meta.append(tools);
+    const defer=button(i.deferred_at?'Restore':'Defer',()=>deferItem(r),'btn ghost');defer.disabled=locked;defer.dataset.act='defer';tools.append(defer);
+    if(i.change_unread&&!i.read&&session?.can_respond){const read=button('Mark read',()=>setAttention(r,{read:true}),'btn ghost');read.disabled=locked;tools.append(read);}
+    meta.append(tools);
     const canAnnotate=!locked&&i.transitions.some(t=>t.allow_annotations||t.feedback==='comment'||t.feedback==='answer');
     const field=(path,node)=>canAnnotate?selectable(r,path,node):node;
     const body=el('div','situation');body.append(field('body',L.markup(i.body,document,true)));
@@ -1213,6 +1215,8 @@
       if(r.closed||r.unavailable||JSON.stringify(r.item)!==JSON.stringify(item))changed.add(k);
       const previous=r.item.revision;
       const edited=previous!==item.revision;
+      // A closed card that comes back open at a new revision was reopened; its old result no longer applies.
+      if(r.closed&&edited){r.status='';r.attention=false;}
       if(r.legacy){
         if(item.kind==='decision'&&r.draft.action==='answer'&&!r.draft.choice&&r.draft.note.trim())r.draft.choice='other';
         delete r.legacy;

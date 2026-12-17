@@ -4,7 +4,7 @@ const { chromium } = require("playwright");
 
 async function main() {
   const fixture = JSON.parse(fs.readFileSync(0, "utf8"));
-  const { admin, edited, launch, queued, reopened, revised } = fixture;
+  const { admin, custom, edited, launch, queued, reopened, revised, sameTab } = fixture;
   const browser = await chromium.launch({ executablePath: fixture.executablePath || undefined, timeout: 10_000 });
   try {
     const page = await browser.newPage();
@@ -74,6 +74,65 @@ async function main() {
     await card(reopened).locator(".pill.changed").waitFor({ state: "detached" });
     await prior.getByText("Your earlier answer, now stale: Immediate").waitFor();
     await shot("reopened");
+
+    // An answer submitted from this tab, then reopened, is labelled stale rather than Accepted.
+    await card(sameTab).locator(".opt", { hasText: "Gradual" }).click();
+    await page.locator("body:not([data-answering])").waitFor();
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    let answered;
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const current = await page.request.get(new URL("/api/v1/items/" + sameTab.id, launch).href, { headers: { Authorization: "Bearer " + admin, Cookie: "" } });
+      answered = await current.json();
+      if (answered.terminal) break;
+      await page.waitForTimeout(100);
+    }
+    assert.equal(answered.terminal, true, "the in-page answer was submitted");
+    const reopen = await page.request.patch(new URL("/api/v1/items/" + sameTab.id, launch).href, {
+      headers: { Authorization: "Bearer " + admin, Cookie: "" },
+      data: { expected_revision: answered.revision, reopen_answered: true, fields: revised, change_note: "New options." },
+    });
+    assert.equal(reopen.status(), 200);
+    await state(sameTab).filter({ hasText: "Changed after you answered" }).waitFor();
+    assert.equal(await state(sameTab).filter({ hasText: "Accepted" }).count(), 0);
+    await card(sameTab).getByText("Your earlier answer, now stale: Gradual").waitFor();
+
+    // Custom kinds show the edit and can be marked read.
+    await page.getByRole("tab", { name: /Other/ }).click();
+    await card(custom).locator(".pill.changed").waitFor();
+    await card(custom).getByText("Clarified the check.").waitFor();
+    await card(custom).getByRole("button", { name: "Mark read", exact: true }).click();
+    await card(custom).locator(".pill.changed").waitFor({ state: "detached" });
+
+    // The previous version stays available in closed history.
+    const current = await (await page.request.get(new URL("/api/v1/items/" + edited.id, launch).href, { headers: { Authorization: "Bearer " + admin, Cookie: "" } })).json();
+    const close = await page.request.post(new URL("/api/v1/boards/" + edited.board_id + "/responses", launch).href, {
+      headers: { Authorization: "Bearer " + fixture.human, Cookie: "" },
+      data: { actions: [{ action_id: "history-answer", item_id: edited.id, expected_revision: current.revision, action: "answer", choice: "canary" }] },
+    });
+    assert.equal((await close.json()).results[0].outcome, "resolved");
+    await page.getByRole("tab", { name: /Decisions/ }).click();
+    await page.locator("#decision-" + edited.id + ".resolved-elsewhere").waitFor();
+    await page.getByRole("button", { name: "Board actions" }).click();
+    await page.getByRole("menuitem", { name: "Show history" }).click();
+    const history = page.locator("#board-history #decision-" + edited.id);
+    await history.locator("summary", { hasText: "Previous version" }).click();
+    await history.getByText("Removed option: Immediate").waitFor();
+
+    // Option order, reason and answer-note rule changes are described; long unchanged runs fold.
+    const described = await page.evaluate(() => {
+      const C = globalThis.BoardChanges;
+      const before = { options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], recommended: "a", reason: "old" };
+      const after = { options: [{ id: "b", label: "B" }, { id: "a", label: "A" }], recommended: "a", reason: "new", require_alternate_note: true };
+      const diff = C.optionDiff(before, after);
+      const body = Array.from({ length: 12 }, (_, n) => "line " + n).join("\n");
+      const node = C.render({ before: { revision: 1, kind: "fyi", subject: "s", body, fields: {} },
+        after: { revision: 2, kind: "fyi", subject: "s", body: body.replace("line 6", "line six"), fields: {} } }, null,
+        (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; });
+      return { order: diff.order, reason: !!diff.reason, noteRule: diff.noteRule, added: diff.added.length, removed: diff.removed.length,
+        edited: diff.edited.length, skips: [...node.querySelectorAll(".diff-skip")].map(n => n.textContent) };
+    });
+    assert.deepEqual(described, { order: ["B", "A"], reason: true, noteRule: { before: false, after: true }, added: 0, removed: 0, edited: 0,
+      skips: ["… 5 unchanged lines", "… 4 unchanged lines"] });
 
     assert.deepEqual(errors, []);
   } finally {

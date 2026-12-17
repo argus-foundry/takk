@@ -137,7 +137,8 @@ func reopen(ctx context.Context, tx *sql.Tx, i *Item, answered Item, k Kind) err
 	i.PriorAnswer = prior
 	i.State, i.Terminal = k.Initial, false
 	i.Outcome, i.Choice, i.Note, i.ResolvedBy, i.ResolvedByRole = "", "", "", "", ""
-	i.Read = false
+	// A reopened decision returns to the open queue even if it was deferred when answered.
+	i.Read, i.DeferredAt = false, nil
 	return nil
 }
 
