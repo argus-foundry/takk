@@ -2,7 +2,7 @@
 
 ### Requirement: Latest authored item comparison
 
-The service SHALL retain the previous and resulting reviewable content and their revisions for each item's latest material authored update. Reviewable content includes kind, subject, body and authored typed fields, except action and todo trigger readiness alone. The service SHALL accept an optional plain-text `change_note` of up to 480 bytes after trimming and associate it with that edit. An omitted or blank note SHALL leave the new comparison without a note. The item update, comparison and invalidation SHALL commit atomically. The service SHALL track whether the latest edit has been acknowledged through the existing revision-checked read operation.
+The service SHALL retain the previous and resulting reviewable content and their revisions for each item's latest material authored update. Reviewable content includes kind, subject, body and authored typed fields, except action and todo trigger readiness alone. The service SHALL accept an optional plain-text `change_note` of up to 480 bytes after trimming and associate it with that edit. An omitted or blank note SHALL leave the new comparison without a note. The item update, comparison and invalidation SHALL commit atomically. The service SHALL track whether the latest edit has been acknowledged through the existing revision-checked read operation. Marking an item read at its current revision SHALL acknowledge its latest authored edit even if the item is already read. Closing an item SHALL clear its pending edit indicator and keep the comparison.
 
 #### Scenario: Edit with a note
 
@@ -19,6 +19,12 @@ The service SHALL retain the previous and resulting reviewable content and their
 
 - **WHEN** a request supplies only a valid change note, updates only integration fields or action or todo trigger readiness, or forces a refresh without changing reviewable content
 - **THEN** it creates no comparison and leaves any existing comparison and its acknowledgment intact
+
+#### Scenario: An edited item closes
+
+- **WHEN** an item with an unacknowledged edit reaches a terminal state
+- **THEN** its pending edit indicator is cleared
+- **AND** the latest comparison remains available
 
 #### Scenario: A rejected edit leaves the comparison intact
 

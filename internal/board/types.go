@@ -162,7 +162,7 @@ type Item struct {
 // It stays on the open item until the decision closes again.
 type PriorAnswer struct {
 	ActionID    string    `json:"action_id,omitempty"`
-	Revision    int64     `json:"revision"`
+	Revision    int64     `json:"revision,omitempty"`
 	Choice      string    `json:"choice,omitempty"`
 	ChoiceLabel string    `json:"choice_label,omitempty"`
 	Note        string    `json:"note,omitempty"`

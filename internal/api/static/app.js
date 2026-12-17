@@ -130,8 +130,10 @@
     return wrap.children.length?wrap:null;
   }
   const changedBadge=i=>i.change_unread&&!i.terminal?el('span','pill changed','Changed'):null;
+  // A queued draft only opens a comparison that records an edit made after the draft's revision.
+  const pendingChange=r=>!!r.item.change_unread||!!r.changed&&r.item.change_revision>(r.changedFrom||0);
   function forgetEdit(r){
-    delete r.changed;delete r.previousChoice;
+    delete r.changed;delete r.previousChoice;delete r.changedFrom;
     r.attention=false;r.status='';
   }
   function recover(r){
@@ -767,7 +769,8 @@
     const card=el('section','decision');card.id=`decision-${i.id}`;card.dataset.key=key(r.role,i.id);card.tabIndex=-1;
     const locked=busy||expired||!session?.can_respond||!!d.sent||r.closed;
     const meta=el('p','count');
-    meta.append(el('span','kind',`${definition?.label||i.kind} #${i.id}`),el('span','state',r.elsewhere?'Resolved elsewhere':r.changed?changeLabel:r.status||(d.action?'Queued':i.prior_answer?reopenedLabel:'Open')));
+    const stateLabel=el('span','state',r.elsewhere?'Resolved elsewhere':r.changed?changeLabel:r.status||(d.action?'Queued':i.prior_answer?reopenedLabel:'Open'));stateLabel.dataset.s=stateLabel.textContent;
+    meta.append(el('span','kind',`${definition?.label||i.kind} #${i.id}`),stateLabel);
     const badge=changedBadge(i);if(badge)meta.append(badge);
     const tools=el('span','card-tools');
     const defer=button(i.deferred_at?'Restore':'Defer',()=>deferItem(r),'btn ghost');defer.disabled=locked;defer.dataset.act='defer';tools.append(defer);
@@ -777,7 +780,7 @@
     const field=(path,node)=>canAnnotate?selectable(r,path,node):node;
     const body=el('div','situation');body.append(field('body',L.markup(i.body,document,true)));
     card.append(meta,fmt('h2','',i.subject),body);
-    const changes=changeBlock(i,key(r.role,i.id),{pending:i.change_unread||!!r.changed});if(changes)card.append(changes);
+    const changes=changeBlock(i,key(r.role,i.id),{pending:pendingChange(r)});if(changes)card.append(changes);
     if(r.elsewhere){
       if(r.recovery)card.append(button('Copy unsent note',()=>copyText(recoveryText(r))));
       main.append(card);return;
@@ -896,7 +899,7 @@
       read.disabled=busy||expired||!!d.sent;tools.append(read);
     }
     const domainReady=i.setup&&i.kind==='fyi'&&domainHost&&reviewCommand&&i.subject==='Your board now lives at https://'+domainHost;
-    count.append(tools);card.append(count,domainReady?el('h2','',i.subject):fmt('h2','',i.subject));const body=el('div','situation'),bodyMarkup=L.markup(i.body,document,true);body.append(done?bodyMarkup:selectable(r,'body',bodyMarkup));card.append(body);{const changes=changeBlock(i,k,{pending:i.change_unread||!!r.changed});if(changes)card.append(changes);}if(attention(r)&&r.status)card.append(el('p','hint item-status',r.status));
+    count.append(tools);card.append(count,domainReady?el('h2','',i.subject):fmt('h2','',i.subject));const body=el('div','situation'),bodyMarkup=L.markup(i.body,document,true);body.append(done?bodyMarkup:selectable(r,'body',bodyMarkup));card.append(body);{const changes=changeBlock(i,k,{pending:pendingChange(r)});if(changes)card.append(changes);}if(attention(r)&&r.status)card.append(el('p','hint item-status',r.status));
     if(domainReady&&!framed&&['127.0.0.1','localhost',localHost].includes(location.hostname)){
       const open=button('Open on the new address',()=>openReviewOnDomain(open));
       open.disabled=!session||expired;
@@ -1165,6 +1168,7 @@
     const d=r.draft;
     if(!r.changed){
       r.previousChoice=r.item.structured?.options.find(option=>option.id===d.choice)?.label;
+      r.changedFrom=revision;
       r.changed=true;
     }
     if(anns(r).length&&!d.sent){

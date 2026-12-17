@@ -463,3 +463,78 @@ func TestImportCannotClaimAComparison(t *testing.T) {
 		}
 	}
 }
+
+func TestReopenRefusesIntegrationFlags(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	decision := must(s.Post(ctx, agent, 0, board.PostInput{Kind: "decision", Subject: "Flags", Body: "Before", Fields: optionsField(changeOptions)}))
+	reviewer := humanReviewer(t, s, admin, decision.BoardID)
+	if r := must(s.Resolve(ctx, reviewer, decision.BoardID, board.Response{ActionID: "flags-answer", ItemID: decision.ID, ExpectedRevision: decision.Revision, Action: "answer", Choice: "ship"})); r.Outcome != "resolved" {
+		t.Fatalf("answer: %+v", r)
+	}
+	closed := must(s.GetItem(ctx, agent, decision.ID))
+	generation := closed.StorageGeneration
+	for name, input := range map[string]board.UpdateInput{
+		"force refresh":    {ReopenAnswered: true, ForceRefresh: true, Body: text("After")},
+		"kind":             {ReopenAnswered: true, Kind: "decision", Body: text("After")},
+		"integration only": {ReopenAnswered: true, IntegrationOnlyUpdate: true, ExpectedGeneration: &generation},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := s.Update(ctx, admin, decision.ID, closed.Revision, input); !errors.Is(err, board.ErrInvalid) {
+				t.Fatalf("reopen with %s: %v", name, err)
+			}
+			if got := must(s.GetItem(ctx, agent, decision.ID)); !got.Terminal || got.Revision != closed.Revision || got.Choice != "ship" {
+				t.Fatalf("item changed: %+v", got)
+			}
+		})
+	}
+}
+
+func TestKindChangesAndMigration(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	fyi := must(s.Post(ctx, agent, 0, board.PostInput{Kind: "fyi", Subject: "Kind", Body: "Same"}))
+	rekinded := must(s.Update(ctx, admin, fyi.ID, fyi.Revision, board.UpdateInput{Kind: "decision"}))
+	change := must(s.ItemChange(ctx, agent, fyi.ID))
+	if change.Before.Kind != "fyi" || change.After.Kind != "decision" || rekinded.ChangeRevision != rekinded.Revision || !rekinded.ChangeUnread {
+		t.Fatalf("re-kind comparison: %+v item %+v", change, rekinded)
+	}
+
+	kind := board.Kind{Key: "host/note", Label: "Note", Purpose: "Notes", Initial: "open", States: []board.State{{Key: "open"}}}
+	must(s.PublishKind(ctx, admin, kind))
+	b := must(s.ResolveBoard(ctx, agent, 0))
+	must(s.SetBoardKinds(ctx, admin, b.ID, []string{"decision", "fyi", "host/note"}))
+	note := must(s.Post(ctx, agent, b.ID, board.PostInput{Kind: "host/note", Subject: "Note", Body: "Before"}))
+	edited := must(s.Update(ctx, agent, note.ID, note.Revision, board.UpdateInput{Body: text("After")}))
+	newer := must(s.PublishKind(ctx, admin, kind))
+	migrated := must(s.MigrateItem(ctx, admin, note.ID, edited.Revision, newer.Version, nil))
+	change = must(s.ItemChange(ctx, agent, note.ID))
+	if change.After.Revision != edited.Revision || migrated.ChangeRevision != edited.Revision || migrated.Revision <= edited.Revision {
+		t.Fatalf("migration moved the comparison: %+v item %+v", change, migrated)
+	}
+}
+
+func TestChangeNoteAcceptsWindowsLineEndings(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, _ := fixture(t, board.ProjectMode)
+	item := must(s.Post(ctx, agent, 0, board.PostInput{Kind: "fyi", Subject: "Note", Body: "Before"}))
+	must(s.Update(ctx, agent, item.ID, item.Revision, board.UpdateInput{Body: text("After"), ChangeNote: "First line\r\nSecond line\r\n"}))
+	if change := must(s.ItemChange(ctx, agent, item.ID)); change.Note != "First line\nSecond line" {
+		t.Fatalf("note = %q", change.Note)
+	}
+}
+
+func TestPriorAnswerWithoutReceipt(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	b := must(s.ResolveBoard(ctx, agent, 0))
+	now := time.Now().UTC()
+	imported := must(s.ImportItems(ctx, admin, []board.ImportItem{{Item: board.Item{ID: 950, BoardID: b.ID, Kind: "decision", KindVersion: 2,
+		Subject: "Imported answer", Body: "Old", Fields: optionsField(changeOptions), State: "resolved", Terminal: true, Revision: 5,
+		Outcome: "answer", Choice: "wait", ResolvedBy: "Reviewer", ResolvedByRole: board.Human, CreatedAt: now, UpdatedAt: now,
+		Author: "agent", UpdatedBy: "agent", Assignee: "agent", AuthorPrincipal: "agent", UpdatedByPrincipal: "agent"}}}))
+	reopened := must(s.Update(ctx, admin, imported[0].ID, imported[0].Revision, board.UpdateInput{ReopenAnswered: true, Body: text("New")}))
+	if p := reopened.PriorAnswer; p == nil || p.Revision != 0 || p.ActionID != "" || p.ChoiceLabel != "Wait a week" {
+		t.Fatalf("prior answer without receipt: %+v", p)
+	}
+}

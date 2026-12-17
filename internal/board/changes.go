@@ -20,7 +20,7 @@ const maxChangeNote = 480
 
 // changeNote trims the note and checks that it is plain text of at most 480 bytes.
 func changeNote(note string) (string, error) {
-	note = strings.TrimSpace(note)
+	note = strings.TrimSpace(strings.ReplaceAll(note, "\r\n", "\n"))
 	if !validText(note, maxChangeNote, false) || strings.ContainsFunc(note, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) {
 		return "", fmt.Errorf("%w: change_note must be plain text (no control characters other than newlines and tabs) of at most %d bytes after trimming", ErrInvalid, maxChangeNote)
 	}
@@ -114,6 +114,8 @@ func priorAnswer(ctx context.Context, tx *sql.Tx, i Item) (*PriorAnswer, error) 
 	) SELECT payload FROM matches WHERE board_id=? AND json_extract(payload,'$.item.id')=? AND json_extract(payload,'$.item.revision')=?
 		AND json_extract(payload,'$.action')='answer' LIMIT 1`, i.BoardID, i.ID, i.Revision).Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
+		// Without a receipt the answered revision is unknown; the closed revision is not it.
+		prior.Revision = 0
 		return prior, nil
 	}
 	if err != nil {

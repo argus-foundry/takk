@@ -87,7 +87,7 @@ A built-in decision answered by a human is closed, and editing it returns
 HTTP 409. To revise it, send a material edit with `reopen_answered: true` and
 the update grant the edit needs. The same item returns to its initial state,
 unread, with `prior_answer` holding the earlier answer's `action_id`, the
-`revision` it answered, `choice`, `choice_label`, `note`, `resolved_by`, `at`
+`revision` it answered (omitted when no receipt records it), `choice`, `choice_label`, `note`, `resolved_by`, `at`
 and `stale: true`. Its receipts and deliveries stay as they were, so retrying
 the original action ID replays the original receipt. A new answer needs a new
 action ID and the current revision, and closing the item clears
