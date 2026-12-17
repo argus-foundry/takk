@@ -319,6 +319,10 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		if err != nil {
 			return Item{}, err
 		}
+		note, err := changeNote(input.ChangeNote)
+		if err != nil {
+			return Item{}, err
+		}
 		rekind := input.Kind != "" && input.Kind != i.Kind
 		integrationUpdate := input.Kind != "" || input.ForceRefresh || input.IntegrationOnlyUpdate || input.ExpectedGeneration != nil
 		if integrationUpdate && !a.isIntegration() {
@@ -330,8 +334,15 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		if err := checkRevision(i, expected); err != nil {
 			return Item{}, err
 		}
-		if i.Terminal {
+		reopening := input.ReopenAnswered
+		if reopening && (input.Kind != "" || input.ForceRefresh || input.IntegrationOnlyUpdate) {
+			return Item{}, fmt.Errorf("%w: reopen_answered cannot be combined with kind, force_refresh or integration_only_update", ErrInvalid)
+		}
+		if i.Terminal && (!reopening || !reopenable(i)) {
 			return Item{}, ErrClosed
+		}
+		if reopening && !i.Terminal {
+			return Item{}, fmt.Errorf("%w: reopen_answered applies only to a decision a human has already answered; this item is open, so edit it without the flag", ErrInvalid)
 		}
 		if err := checkGeneration(i, input.ExpectedGeneration); err != nil {
 			return Item{}, err
@@ -372,6 +383,15 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		if err := s.validateFields(ctx, tx, k, i.BoardID, fields); err != nil {
 			return Item{}, err
 		}
+		before := i
+		after := i
+		after.Subject, after.Body, after.Fields = subject, body, fields
+		if rekind {
+			after.Kind = k.Key
+		}
+		if reopening && sameReviewable(reviewableVersion(before, current), reviewableVersion(after, k)) {
+			return Item{}, fmt.Errorf("%w: reopen_answered needs a material change to the subject, body or fields", ErrInvalid)
+		}
 		if !rekind && !input.ForceRefresh && subject == i.Subject && body == i.Body && sameFields(fields, i.Fields, "") {
 			return i, nil
 		}
@@ -385,6 +405,11 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		if rekind {
 			i.Kind, i.KindVersion, i.State = k.Key, k.Version, k.Initial
 		}
+		if reopening {
+			if err := reopen(ctx, tx, &i, before, k); err != nil {
+				return Item{}, err
+			}
+		}
 		now := time.Now().UTC()
 		if material {
 			setRevision(&i, now, a, actor)
@@ -394,8 +419,35 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		if k.UnreadOnEdit || rekind || input.ForceRefresh {
 			i.Read = false
 		}
+		change, changed := recordedChange(before, i, current, k, note, reopening, now)
+		if changed {
+			// The reviewer is told about an edit only if they had seen the item before it:
+			// they had read it, had not yet acknowledged an earlier edit, or had answered it.
+			seen := before.Read || before.ChangeUnread || reopening
+			i.ChangeRevision, i.ChangeAfterRead, i.ChangeUnread = i.Revision, seen, seen && !i.Read
+		}
 		setAttention(&i, k)
-		return i, s.saveItem(ctx, tx, a, i, expected, "updated", now)
+		if err := s.saveItem(ctx, tx, a, i, expected, "updated", now); err != nil {
+			return Item{}, err
+		}
+		if changed {
+			if err := saveChange(ctx, tx, i, change); err != nil {
+				return Item{}, err
+			}
+		}
+		if reopening {
+			// Reopening asks the human again, so an archived board comes back the way a post does.
+			b, err := s.boardFor(ctx, tx, a, i.BoardID)
+			if err != nil {
+				return Item{}, err
+			}
+			if b.Archived {
+				if err := s.setArchived(ctx, tx, a, b.ID, false, reasonReopen, now); err != nil {
+					return Item{}, err
+				}
+			}
+		}
+		return i, nil
 	})
 }
 
@@ -471,10 +523,15 @@ func (s *Service) SetRead(ctx context.Context, cred Credential, id, expected int
 
 func (s *Service) SetReadAs(ctx context.Context, cred Credential, id, expected int64, read bool, human string) (Item, error) {
 	return s.changeAttention(ctx, cred, id, expected, "read", human, func(i *Item, _ time.Time) bool {
-		if i.Read == read {
+		// Marking an item read acknowledges its latest authored edit.
+		acknowledge := read && i.ChangeUnread
+		if i.Read == read && !acknowledge {
 			return false
 		}
 		i.Read = read
+		if acknowledge {
+			i.ChangeUnread = false
+		}
 		return true
 	})
 }
@@ -542,7 +599,11 @@ func (s *Service) saveItem(ctx context.Context, tx *sql.Tx, a access, i Item, ex
 	if err != nil {
 		return err
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE items SET kind=?,kind_version=?,revision=?,payload=? WHERE id=? AND board_id=? AND revision=?`, i.Kind, i.KindVersion, i.Revision, string(raw), i.ID, i.BoardID, expected)
+	// Keep the latest authored comparison, which Item does not carry.
+	res, err := tx.ExecContext(ctx, `UPDATE items SET kind=?1,kind_version=?2,revision=?3,
+		payload=CASE WHEN json_type(payload,'`+changeRecordPath+`') IS NULL THEN ?4
+			ELSE json_set(?4,'`+changeRecordPath+`',json(json_extract(payload,'`+changeRecordPath+`'))) END
+		WHERE id=?5 AND board_id=?6 AND revision=?7`, i.Kind, i.KindVersion, i.Revision, string(raw), i.ID, i.BoardID, expected)
 	if err != nil {
 		return err
 	}

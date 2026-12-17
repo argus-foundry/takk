@@ -33,7 +33,8 @@ use `Cache-Control: no-store`. Errors are objects with `code` and `message`.
 | `POST /boards/{board}/items` | `{kind, subject, body, fields?, assignee?, actor?}`. Returns the created item with status 201. |
 | `GET /items/{item}` | Returns the complete item, including its current `revision` and pinned `kind_version`. |
 | `GET /items/{item}/kind` | Returns the pinned kind definition. |
-| `PATCH /items/{item}` | `{expected_revision, subject?, body?, fields?, actor?, kind?, force_refresh?, integration_only_update?, expected_generation?}`. A null field value removes the field. Returns the updated item. |
+| `PATCH /items/{item}` | `{expected_revision, subject?, body?, fields?, actor?, change_note?, reopen_answered?, kind?, force_refresh?, integration_only_update?, expected_generation?}`. A null field value removes the field. Returns the updated item. |
+| `GET /items/{item}/change` | Returns the latest authored comparison `{item_id, before, after, note?, reopened?, at, pending}` under the same visibility rules as `GET /items/{item}`. Each side carries its `revision`, `kind`, `kind_version`, `subject`, `body` and authored `fields`. Returns 404 when the item has no recorded edit. |
 | `PATCH /items/{item}/attention` | `{expected_revision, read}` marks read/unread, or `{expected_revision, deferred}` defers/restores. Accepts optional `as_human`. Returns the current item. |
 | `POST /items/{item}/migration` | `{expected_revision, kind_version, fields?}` migrates an item to the selected version of its kind. Returns the updated item. |
 | `POST /items/import` | Administrators submit `{items}` with up to 100 historical items in one transaction. Returns `{items}` in input order. |
@@ -69,6 +70,37 @@ board. The supplied fields replace the existing fields and the item pins
 the enabled definition's latest version.
 `force_refresh: true` advances the revision and clears read even if the
 item's content is identical.
+
+A material edit to an item's kind, subject, body or authored fields records
+the latest authored comparison: the version before the edit and the version
+it produced. Integration-only fields, action and todo `trigger_pending`, a
+force refresh with identical content, attention changes and responses record
+nothing and leave the existing comparison as it was. `change_note` is optional
+plain text of at most 480 bytes after trimming that says what changed and why.
+A blank note means none, and a note with no content change changes nothing. An
+invalid note returns HTTP 400 naming `change_note`. Items and board snapshots
+carry `change_revision`, the revision the latest recorded edit produced, and
+`change_unread` while that edit is unread, and `change_after_read` when the
+edit came after the human had seen the item. The human has seen it when it was
+read, when an earlier edit is still unread, or when the edit reopens an answered
+decision. An edit before that records the comparison but sets neither flag.
+Marking the item read at its current revision acknowledges the edit and keeps
+the comparison.
+
+A built-in decision answered by a human is closed, and editing it returns
+HTTP 409. To revise it, send a material edit with `reopen_answered: true` and
+the update grant the edit needs. The same item returns to its initial state,
+unread, with `prior_answer` holding the earlier answer's `action_id`, the
+`revision` it answered (omitted when no receipt records it), `choice`, `choice_label`, `note`, `resolved_by`, `at`
+and `stale: true`. Its receipts and deliveries stay as they were, so retrying
+the original action ID replays the original receipt. A new answer needs a new
+action ID and the current revision, and closing the item clears
+`prior_answer`. Reopening a deferred decision also restores it. Reopening
+without a material edit, on an open item, or with `kind`, `force_refresh` or
+`integration_only_update` returns HTTP 400, or HTTP 403 when the caller may
+not use those integration flags at all.
+Setup-board decisions and items closed any other way stay closed (HTTP 409).
+Reopening a decision on an archived board unarchives the board, as a post does.
 
 `integration_only_update: true` accepts only protected fields. Supply
 `expected_generation` from the item's `storage_generation` (zero when

@@ -138,7 +138,8 @@ func TestUppercaseOptionIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for choice, want := range map[string]string{"b": "invalid", "B": "resolved"} {
+	for _, tc := range []struct{ choice, want string }{{"b", "invalid"}, {"B", "resolved"}} {
+		choice, want := tc.choice, tc.want
 		r := must(s.Resolve(ctx, admin, posted.BoardID, board.Response{ActionID: "answer-" + choice, ItemID: posted.ID, ExpectedRevision: posted.Revision, Action: "answer", Choice: choice}))
 		if r.Outcome != want {
 			t.Fatalf("choice %s: %+v", choice, r)

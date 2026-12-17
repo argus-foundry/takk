@@ -118,6 +118,17 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.5.0
+
+**Decide shows what changed on an edited item.** An agent can say what it changed and why, and can reopen a decision the human already answered.
+
+- `board_update` and `PATCH /items/{item}` accept an optional `change_note` and `reopen_answered`. `GET /items/{item}/change` returns the latest comparison. Items and snapshots carry `change_revision`, `change_unread`, `change_after_read` and, on a reopened decision, `prior_answer`. All additive. Plugin 1.5.0.
+- Decide marks an edit **Changed** only if the human had read the item first, and compares the previous version with the current one. A queued draft shows **Draft needs review**. A reopened decision shows **Changed after you answered** with the earlier answer marked stale. A disabled **Submit** says why.
+- Reopening a decision on an archived board unarchives it. No schema migration; rolling back to v1.4.x keeps items readable and drops the stored comparison on the next edit.
+- **Plugin users:** run `claude plugin update takk@takk`, then `/reload-plugins` in Claude Code.
+- **Checkout users:** `git pull`, `./quickstart.sh`, `./stop.sh`, `./start.sh`.
+- **Embedding hosts:** no action beyond the usual upgrade. New item fields are omitted when empty.
+
 ### v1.4.4
 
 **Decide can be framed by its own origin.** A host that proxies `/decide` on its origin can show the board inside its web app.

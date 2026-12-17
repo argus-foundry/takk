@@ -14,6 +14,14 @@ The row under a board's counts holds its item type tabs and, at the right end, t
 - **Show history** is in the **⋯** menu, and changes to **Hide history** while history is open. It is offered once the board has finished items.
 - Use the arrow keys, Home and End to move through the menu. Escape, Tab or a click elsewhere closes it.
 
+## Edited items
+
+When an agent materially edits an item, the card shows a **Changed** badge until you mark it read. **What changed** opens on the card with the agent's note, if it left one, and compares the version before the edit with the current one: the fields that changed, body lines marked **+** (added) and **−** (removed), and decision options that were added, removed, edited or moved, plus any change to the recommendation. Only the latest edit is compared, and only for an item you had read before the agent edited it; an item edited before you ever read it just shows its current version. Task rows in the Tasks list do not show the badge. **Mark read** clears the badge and folds the comparison into **Previous version**, which stays on the card and in history.
+
+If you had chosen an answer but not submitted it, the card says **Draft needs review**. Your note and annotations are kept, even across a reload. Reconfirm your choice, or pick another if the option you chose is gone, before you submit. While **Submit** is unavailable, hovering it says why.
+
+An agent can also reopen a decision you already submitted. It comes back to the open list as **Changed after you answered**, with your earlier answer shown as stale. Nothing is preselected, and marking the edit read does not bring the old answer back. Answer the revised question to close it again. If its board was archived, reopening brings the board back.
+
 ## Narrow screens
 
 At 720 pixels wide and below, which includes the Claude desktop app's browser pane, the header keeps the product name and the board pager. The queued and board totals, **Back to Argus** (when Decide is embedded in Argus), **Settings** and **Keyboard shortcuts** move into one **☰** Menu button at the right end. Wider windows show them in the header on one line. The phone layout, where the board rail becomes a **Boards** drawer, applies at 480 pixels and below.

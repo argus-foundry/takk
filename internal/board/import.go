@@ -72,6 +72,11 @@ func (s *Service) importItem(ctx context.Context, tx *sql.Tx, a access, input Im
 		return Item{}, Kind{}, false, err
 	}
 	fingerprint := sha256.Sum256(raw)
+	// An import carries no comparison, so it cannot claim one. A closed item has no stale answer.
+	i.ChangeRevision, i.ChangeUnread, i.ChangeAfterRead = 0, false, false
+	if i.Terminal {
+		i.PriorAnswer = nil
+	}
 	var previous []byte
 	var boardID int64
 	err = tx.QueryRowContext(ctx, `SELECT board_id,import_fingerprint FROM items WHERE id=?`, i.ID).Scan(&boardID, &previous)

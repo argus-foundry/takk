@@ -486,3 +486,26 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
   *, *::before, *::after { transition: none !important; animation: none !important; }
   section.decision.waiting { transform: none; }
 }
+
+/* What changed in an edited item. Additions and removals carry a sign and a hidden label, not only colour. */
+.state[data-s="Draft needs review"], .state[data-s="Changed after you answered"] { background: var(--warn-bg); color: var(--warn); }
+.pill.changed { background: var(--warn-bg); color: var(--warn); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.change-block { display: grid; gap: 8px; margin: 10px 0; }
+.prior-answer { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: var(--r); background: var(--warn-bg); overflow-wrap: anywhere; }
+.prior-answer p { margin: 0; }
+.change-compare { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.change-compare > summary { cursor: pointer; padding: 8px 12px; font-weight: 600; }
+.change-region { display: grid; gap: 8px; padding: 0 12px 12px; overflow-wrap: anywhere; }
+.change-region p { margin: 0; }
+.change-detail { display: grid; gap: 10px; }
+.change-detail h4 { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+.diff-lines, .change-pair { display: grid; gap: 1px; font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; }
+.diff-line { display: block; padding: 1px 6px; text-decoration: none; white-space: pre-wrap; border-radius: 3px; }
+.diff-mark { display: inline-block; width: 1.2em; font-weight: 700; }
+.diff-add, ins.diff-line { background: var(--ok-bg); color: var(--ok); }
+.diff-del, del.diff-line { background: var(--warn-bg); color: var(--warn); }
+.diff-skip { color: var(--muted); font-style: italic; }
+.change-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.change-list li.diff-add, .change-list li.diff-del { background: none; }
+.change-parts { display: grid; gap: 6px; margin-top: 4px; }

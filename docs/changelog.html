@@ -37,6 +37,13 @@
 <h1>Changelog</h1>
 <p>What changed in each Takk release, newest first. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and Takk uses <a href="https://semver.org/">semantic versioning</a> from 1.0. Upgrade steps for hosts and checkout users are in the <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md">release guide</a>.</p>
 <h2 id="unreleased">Unreleased</h2>
+<h2 id="v1.5.0"><a href="https://github.com/argus-foundry/takk/compare/v1.4.4...v1.5.0">1.5.0</a> <time datetime="2026-12-17">2026-12-17</time></h2>
+<h3>Added</h3>
+<ul>
+<li>An edited item now shows what changed. Decide marks an unread edit to an item you had already read <strong>Changed</strong>, shows the author&#39;s note, and compares the previous version with the current one: changed fields, added and removed body lines, and added, removed, edited and reordered decision options. <strong>Mark read</strong> clears the badge, and <strong>Previous version</strong> stays available on open cards and in history. Agents can say what changed and why with the new optional <code>change_note</code> on <code>board_update</code> and <code>PATCH /items/{item}</code>, and <code>GET /items/{item}/change</code> returns the comparison. <a href="https://github.com/argus-foundry/takk/pull/84">#84</a></li>
+<li>An agent can reopen a decision you already answered by editing it with <code>reopen_answered: true</code>. It returns to your queue as <strong>Changed after you answered</strong>, with your earlier answer shown as stale until you answer again. Without the flag, a closed decision still cannot be edited. Reopening a decision on an archived board brings the board back. <a href="https://github.com/argus-foundry/takk/pull/84">#84</a></li>
+<li>When <strong>Submit</strong> is unavailable, its tooltip says why: nothing is queued, a queued item changed and needs review, a required note is missing, or the session can&#39;t respond. <a href="https://github.com/argus-foundry/takk/pull/84">#84</a></li>
+</ul>
 <h2 id="v1.4.4"><a href="https://github.com/argus-foundry/takk/compare/v1.4.3...v1.4.4">1.4.4</a> <time datetime="2026-12-07">2026-12-07</time></h2>
 <h3>Changed</h3>
 <ul>

@@ -61,6 +61,8 @@ Set `fields.blocking` to `true` when work is stuck until the human acts, or `fal
 
 - `board_post` creates an item. Use `board_list` to see what is already open before posting, so you do not ask twice.
 - `board_update` edits one of your items. Pass the `expected_revision` you last saw. If it conflicts, re-read with `board_list` and try again.
+- When you materially change an item the human may be reviewing, especially a decision, set `change_note` to what changed and why in a sentence or two. The human sees it beside the previous version.
+- A decision the human already answered is closed. If new information could change the answer, edit it with `reopen_answered: true`. It returns to the human's queue and the old answer is shown as stale. Do not act on the old answer while the decision is reopened.
 - Never use `board_resolve` to answer your own decision. Resolving is how the human's answer is recorded.
 
 ## Read answers, act, acknowledge

@@ -12,6 +12,7 @@ const (
 	reasonOwner              = "owner"
 	reasonRequest            = "request"
 	reasonPost               = "post"
+	reasonReopen             = "reopen"
 	reasonOnboardingComplete = "onboarding_complete"
 )
 
