@@ -78,7 +78,58 @@
   const deferredCount=()=>Object.values(records).filter(r=>r.role===selected&&!r.closed&&!r.unavailable&&r.item.deferred_at).length;
   const attention=r=>!r.item.deferred_at&&!r.recovery&&!r.closed&&!r.unavailable&&(r.changed||r.attention);
   const ready=r=>!!r.draft.sent||!r.changed&&L.valid(r.item,r.draft);
-  const changeLabel='Changed since you answered';
+  // A queued draft was never sent, so its label must not say the human answered.
+  const changeLabel='Draft needs review',reopenedLabel='Changed after you answered';
+  // The latest authored comparison, fetched on demand and keyed by the revision it describes.
+  const changeCache=new Map(),changeOpen=new Map();
+  const changeKey=i=>`${i.id}:${i.change_revision}`;
+  function loadChange(i){
+    const k=changeKey(i);let entry=changeCache.get(k);
+    if(entry&&entry.state!=='error')return entry;
+    entry={state:'loading'};changeCache.set(k,entry);
+    api('/items/'+i.id+'/change').then(change=>{
+      // A newer edit superseded this one; the next snapshot brings its key.
+      if(change?.after?.revision!==i.change_revision){entry.state='stale';return;}
+      entry.state='ready';entry.change=change;
+    },()=>{entry.state='error';}).finally(()=>{
+      for(const region of document.querySelectorAll(`[data-change-key="${CSS.escape(k)}"]`))paintChange(region,entry,region.changeDefinition,region.changeItem);
+    });
+    return entry;
+  }
+  function paintChange(region,entry,definition,i){
+    if(entry.state==='ready'){
+      const nodes=[];
+      if(entry.change.note){const note=el('p','change-note');note.append(el('strong','','Author’s note: '));note.append(pathText('span',entry.change.note));nodes.push(note);}
+      nodes.push(globalThis.BoardChanges.render(entry.change,definition,el));
+      region.replaceChildren(...nodes);
+    }else if(entry.state==='error'){
+      region.replaceChildren(el('p','subtle','The previous version is unavailable.'),button('Try again',()=>paintChange(region,loadChange(i),definition,i),'btn ghost'));
+    }else region.replaceChildren(el('p','subtle',entry.state==='stale'?'The item changed again. Refreshing…':'Loading the previous version…'));
+  }
+  // The stale earlier answer of a reopened decision, and the latest edit's comparison.
+  function changeBlock(i,k,{pending=false}={}){
+    const wrap=el('div','change-block');
+    const p=i.prior_answer;
+    if(p&&!i.terminal){
+      const box=el('section','prior-answer');box.setAttribute('role','note');
+      const answer=p.choice_label||(p.choice==='other'?'Something else':p.choice||'Written answer');
+      box.append(el('strong','',reopenedLabel),el('p','',`Your earlier answer, now stale: ${answer}`));
+      if(p.note)box.append(pathText('p','Your earlier note: '+p.note));
+      box.append(el('p','subtle','It answered an earlier version and no longer counts. Review the changes and answer again.'));
+      wrap.append(box);
+    }
+    if(i.change_revision){
+      const remembered=`${k}|${changeKey(i)}|${pending}`,details=el('details','change-compare'),open=changeOpen.get(remembered)??pending;
+      details.append(el('summary','',pending?'What changed':'Previous version'));
+      const region=el('div','change-region');region.dataset.changeKey=changeKey(i);region.changeDefinition=i.definition;region.changeItem=i;
+      details.append(region);details.open=open;
+      if(open)paintChange(region,loadChange(i),i.definition,i);
+      details.ontoggle=()=>{changeOpen.set(remembered,details.open);if(details.open)paintChange(region,loadChange(i),i.definition,i);};
+      wrap.append(details);
+    }
+    return wrap.children.length?wrap:null;
+  }
+  const changedBadge=i=>i.change_unread&&!i.terminal?el('span','pill changed','Changed'):null;
   function forgetEdit(r){
     delete r.changed;delete r.previousChoice;
     r.attention=false;r.status='';
@@ -657,6 +708,7 @@
     for(const item of items){
       const card=el('section','decision');card.id=`decision-${item.id}`;card.tabIndex=-1;
       card.append(el('p','state',item.outcome||item.state),fmt('h2','',item.subject),L.markup(item.body,document,true));
+      const previous=changeBlock(item,'history:'+item.id);if(previous)card.append(previous);
       if(item.note)card.append(pathText('p',item.note));
       region.append(card);
     }
@@ -715,13 +767,15 @@
     const card=el('section','decision');card.id=`decision-${i.id}`;card.dataset.key=key(r.role,i.id);card.tabIndex=-1;
     const locked=busy||expired||!session?.can_respond||!!d.sent||r.closed;
     const meta=el('p','count');
-    meta.append(el('span','kind',`${definition?.label||i.kind} #${i.id}`),el('span','state',r.elsewhere?'Resolved elsewhere':r.changed?changeLabel:r.status||(d.action?'Queued':'Open')));
+    meta.append(el('span','kind',`${definition?.label||i.kind} #${i.id}`),el('span','state',r.elsewhere?'Resolved elsewhere':r.changed?changeLabel:r.status||(d.action?'Queued':i.prior_answer?reopenedLabel:'Open')));
+    const badge=changedBadge(i);if(badge)meta.append(badge);
     const tools=el('span','card-tools');
     const defer=button(i.deferred_at?'Restore':'Defer',()=>deferItem(r),'btn ghost');defer.disabled=locked;defer.dataset.act='defer';tools.append(defer);meta.append(tools);
     const canAnnotate=!locked&&i.transitions.some(t=>t.allow_annotations||t.feedback==='comment'||t.feedback==='answer');
     const field=(path,node)=>canAnnotate?selectable(r,path,node):node;
     const body=el('div','situation');body.append(field('body',L.markup(i.body,document,true)));
     card.append(meta,fmt('h2','',i.subject),body);
+    const changes=changeBlock(i,key(r.role,i.id),{pending:i.change_unread||!!r.changed});if(changes)card.append(changes);
     if(r.elsewhere){
       if(r.recovery)card.append(button('Copy unsent note',()=>copyText(recoveryText(r))));
       main.append(card);return;
@@ -831,16 +885,16 @@
       main.append(card);return;
     }
     card.dataset.key=k;card.dataset.queued=String(!!(d.choice||d.action));card.tabIndex=-1;
-    const count=el('p','count'),state=el('span','state',r.changed?changeLabel:started?'Started':attention(r)?'Needs another look':r.status||((d.choice||d.action)?'Queued':i.deferred_at&&!i.read?'Unread':'Open'));state.dataset.s=state.textContent;
-    count.append(el('span','kind',`${KIND_LABEL[i.kind]||'Decision'} #${i.id}`),state);if(i.deferred_at)count.append(el('span','pill later','Deferred'));
+    const count=el('p','count'),state=el('span','state',r.changed?changeLabel:started?'Started':attention(r)?'Needs another look':r.status||((d.choice||d.action)?'Queued':i.deferred_at&&!i.read?'Unread':i.prior_answer?reopenedLabel:'Open'));state.dataset.s=state.textContent;
+    count.append(el('span','kind',`${KIND_LABEL[i.kind]||'Decision'} #${i.id}`),state);if(i.deferred_at)count.append(el('span','pill later','Deferred'));{const badge=changedBadge(i);if(badge)count.append(badge);}
     const tools=el('span','card-tools'),defer=button(i.deferred_at?'Restore':'Defer',()=>deferItem(r),'btn ghost');defer.dataset.tip=i.deferred_at?'Bring this item back into the open list':'Park this item. It stays on the board, hidden until you show deferred.';defer.dataset.keys='E';defer.dataset.act='defer';defer.disabled=busy||expired||!session?.can_respond||!!d.sent;tools.append(defer);
     if(!done&&!i.setup){const t=button('',()=>{panelPinned=true;openPanel(key(r.role,i.id));},'annotation-trigger');t.append('Annotations ',el('span',`count-badge${anns(r).length?'':' zero'}`,String(anns(r).length)));t.dataset.n=String(anns(r).length);t.dataset.tip='Select text in this item to comment on it or suggest a deletion';t.dataset.keys='A';t.dataset.act='annotate';tools.append(t);}
-    if(i.kind==='fyi'&&!i.read&&session?.can_respond){
+    if((i.kind==='fyi'||i.change_unread)&&!i.read&&session?.can_respond){
       const read=button('Mark read',()=>setAttention(r,{read:true}),'btn ghost');
       read.disabled=busy||expired||!!d.sent;tools.append(read);
     }
     const domainReady=i.setup&&i.kind==='fyi'&&domainHost&&reviewCommand&&i.subject==='Your board now lives at https://'+domainHost;
-    count.append(tools);card.append(count,domainReady?el('h2','',i.subject):fmt('h2','',i.subject));const body=el('div','situation'),bodyMarkup=L.markup(i.body,document,true);body.append(done?bodyMarkup:selectable(r,'body',bodyMarkup));card.append(body);if(attention(r)&&r.status)card.append(el('p','hint item-status',r.status));
+    count.append(tools);card.append(count,domainReady?el('h2','',i.subject):fmt('h2','',i.subject));const body=el('div','situation'),bodyMarkup=L.markup(i.body,document,true);body.append(done?bodyMarkup:selectable(r,'body',bodyMarkup));card.append(body);{const changes=changeBlock(i,k,{pending:i.change_unread||!!r.changed});if(changes)card.append(changes);}if(attention(r)&&r.status)card.append(el('p','hint item-status',r.status));
     if(domainReady&&!framed&&['127.0.0.1','localhost',localHost].includes(location.hostname)){
       const open=button('Open on the new address',()=>openReviewOnDomain(open));
       open.disabled=!session||expired;
@@ -871,7 +925,7 @@
     const changed=()=>{
       clearNotice();r.status='';r.attention=false;card.querySelector('.item-status')?.remove();persist();
       hint.textContent=L.noteError(i,d);hint.hidden=!hint.textContent;
-      state.textContent=r.changed?changeLabel:(d.action||d.choice)?'Queued':started?'Started':'Open';state.dataset.s=state.textContent;
+      state.textContent=r.changed?changeLabel:(d.action||d.choice)?'Queued':started?'Started':i.prior_answer?reopenedLabel:'Open';state.dataset.s=state.textContent;
       card.dataset.queued=String(!!(d.action||d.choice));clear.hidden=!(r.changed||d.action||d.choice);
       if(confirm)confirm.disabled=cannotConfirm();
       for(const b of card.querySelectorAll('.fyi-actions button'))b.setAttribute('aria-pressed',String(d.action===b.dataset.response));

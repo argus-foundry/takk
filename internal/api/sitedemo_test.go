@@ -35,7 +35,7 @@ var updateSiteDemo = flag.Bool("update-site-demo", false, "rewrite docs/site/dem
 const siteDemoDir = "../../docs/site/demo"
 
 // The page assets the demo copies, by their path under /decide.
-var siteDemoAssets = []string{"app.js", "markup.js", "transport.js", "theme.js", "local-paths.js", "style.css", "local-paths.css", "themes.css"}
+var siteDemoAssets = []string{"app.js", "markup.js", "changes.js", "transport.js", "theme.js", "local-paths.js", "style.css", "local-paths.css", "themes.css"}
 
 // Demo content. The visitor marks the action done on the first board and
 // answers the decision on the second, choosing one of these two themes.

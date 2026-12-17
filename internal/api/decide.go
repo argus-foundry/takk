@@ -74,6 +74,7 @@ func mountDecide(mux *http.ServeMux, appearance config.ThemePreference, tasks Ta
 		pageAsset{decidePath, "static/decide.html", "text/html; charset=utf-8"},
 		pageAsset{"/decide/app.js", "static/app.js", "text/javascript; charset=utf-8"},
 		pageAsset{"/decide/markup.js", "static/markup.js", "text/javascript; charset=utf-8"},
+		pageAsset{"/decide/changes.js", "static/changes.js", "text/javascript; charset=utf-8"},
 		pageAsset{"/decide/transport.js", "static/transport.js", "text/javascript; charset=utf-8"},
 		pageAsset{"/decide/style.css", "static/style.css", "text/css; charset=utf-8"},
 		pageAsset{"/decide/theme.js", "static/theme.js", "text/javascript; charset=utf-8"},
