@@ -80,8 +80,12 @@ plain text of at most 480 bytes after trimming that says what changed and why.
 A blank note means none, and a note with no content change changes nothing. An
 invalid note returns HTTP 400 naming `change_note`. Items and board snapshots
 carry `change_revision`, the revision the latest recorded edit produced, and
-`change_unread` while that edit is unread. Marking the item read at its current
-revision acknowledges the edit and keeps the comparison.
+`change_unread` while that edit is unread, and `change_after_read` when the
+edit came after the human had seen the item. The human has seen it when it was
+read, when an earlier edit is still unread, or when the edit reopens an answered
+decision. An edit before that records the comparison but sets neither flag.
+Marking the item read at its current revision acknowledges the edit and keeps
+the comparison.
 
 A built-in decision answered by a human is closed, and editing it returns
 HTTP 409. To revise it, send a material edit with `reopen_answered: true` and
@@ -96,7 +100,7 @@ without a material edit, on an open item, or with `kind`, `force_refresh` or
 `integration_only_update` returns HTTP 400, or HTTP 403 when the caller may
 not use those integration flags at all.
 Setup-board decisions and items closed any other way stay closed (HTTP 409).
-Reopening does not unarchive the board.
+Reopening a decision on an archived board unarchives the board, as a post does.
 
 `integration_only_update: true` accepts only protected fields. Supply
 `expected_generation` from the item's `storage_generation` (zero when

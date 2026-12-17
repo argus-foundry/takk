@@ -421,7 +421,10 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		}
 		change, changed := recordedChange(before, i, current, k, note, reopening, now)
 		if changed {
-			i.ChangeRevision, i.ChangeUnread = i.Revision, !i.Read
+			// The reviewer is told about an edit only if they had seen the item before it:
+			// they had read it, had not yet acknowledged an earlier edit, or had answered it.
+			seen := before.Read || before.ChangeUnread || reopening
+			i.ChangeRevision, i.ChangeAfterRead, i.ChangeUnread = i.Revision, seen, seen && !i.Read
 		}
 		setAttention(&i, k)
 		if err := s.saveItem(ctx, tx, a, i, expected, "updated", now); err != nil {
@@ -430,6 +433,18 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		if changed {
 			if err := saveChange(ctx, tx, i, change); err != nil {
 				return Item{}, err
+			}
+		}
+		if reopening {
+			// Reopening asks the human again, so an archived board comes back the way a post does.
+			b, err := s.boardFor(ctx, tx, a, i.BoardID)
+			if err != nil {
+				return Item{}, err
+			}
+			if b.Archived {
+				if err := s.setArchived(ctx, tx, a, b.ID, false, reasonReopen, now); err != nil {
+					return Item{}, err
+				}
 			}
 		}
 		return i, nil

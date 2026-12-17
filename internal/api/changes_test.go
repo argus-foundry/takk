@@ -37,7 +37,8 @@ func TestItemChangeResource(t *testing.T) {
 		t.Fatalf("invalid note error: %s", bad)
 	}
 
-	edited := decode[board.Item](t, f.call(t, "PATCH", path, 200, map[string]any{"expected_revision": item.Revision, "body": "New body",
+	seen := decode[board.Item](t, f.call(t, "PATCH", path+"/attention", 200, map[string]any{"expected_revision": item.Revision, "read": true}, human).Body)
+	edited := decode[board.Item](t, f.call(t, "PATCH", path, 200, map[string]any{"expected_revision": seen.Revision, "body": "New body",
 		"fields": options("a", "c"), "change_note": "Replaced option b."}, agent).Body)
 	if edited.ChangeRevision != edited.Revision || !edited.ChangeUnread {
 		t.Fatalf("edited item: %+v", edited)

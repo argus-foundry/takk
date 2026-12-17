@@ -154,6 +154,9 @@ type Item struct {
 	// ChangeUnread reports that the latest authored edit made the item unread
 	// and no one has marked it read since.
 	ChangeUnread bool `json:"change_unread,omitempty"`
+	// ChangeAfterRead reports that the latest authored edit came after the
+	// reviewer had seen the item, so the comparison is shown to them.
+	ChangeAfterRead bool `json:"change_after_read,omitempty"`
 	// PriorAnswer is the answer a reopened decision had before its author revised it.
 	PriorAnswer *PriorAnswer `json:"prior_answer,omitempty"`
 }

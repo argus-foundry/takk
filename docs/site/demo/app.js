@@ -118,7 +118,7 @@
       box.append(el('p','subtle','It answered an earlier version and no longer counts. Review the changes and answer again.'));
       wrap.append(box);
     }
-    if(i.change_revision){
+    if(i.change_revision&&(i.change_after_read||pending)){
       const remembered=`${k}|${changeKey(i)}|${pending}`,details=el('details','change-compare'),open=changeOpen.get(remembered)??pending;
       details.append(el('summary','',pending?'What changed':'Previous version'));
       const region=el('div','change-region');region.dataset.changeKey=changeKey(i);region.changeDefinition=i.definition;region.changeItem=i;
@@ -380,6 +380,10 @@
     $('review').disabled=busy||answering||!q.length;
     $('copy').disabled=answering;
     $('submit-close').disabled=$('submit').disabled;
+    // A disabled Submit says why in its tooltip.
+    const blocked=busy?'Sending your responses…':expired?'Your session expired. Open Decide again from your agent.':answering?'Finish the answer you are writing first.':!session?.can_respond?'This session can view the board but cannot respond.':!q.length?'Nothing is queued. Choose a response on a card first.':q.some(r=>r.changed&&!r.draft.sent)?'An item changed after you chose a response. Review it and reconfirm.':invalid?'Add the required notes before submitting.':'';
+    $('submit').dataset.tip=blocked||'Send queued responses. Unselected items stay open.';
+    $('submit-close').dataset.tip=blocked||'Send, then close this tab';
     const compact=compactQueue.matches,empty=!q.length;
     $('submit').querySelector('.label').textContent=busy?'Sending…':compact?`Submit (${q.length})`:'Submit';
     $('submit-close').querySelector('.label').textContent=busy?'Sending…':'Submit & close';

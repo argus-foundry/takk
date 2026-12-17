@@ -4,7 +4,7 @@ const { chromium } = require("playwright");
 
 async function main() {
   const fixture = JSON.parse(fs.readFileSync(0, "utf8"));
-  const { admin, custom, edited, launch, queued, readEdit, reopened, revised, sameTab } = fixture;
+  const { admin, custom, edited, launch, queued, readEdit, reopened, revised, sameTab, unseen } = fixture;
   const browser = await chromium.launch({ executablePath: fixture.executablePath || undefined, timeout: 10_000 });
   try {
     const page = await browser.newPage();
@@ -33,6 +33,19 @@ async function main() {
     await card(edited).locator(".situation [data-field='body']").getByText("The pilot found a regression.").waitFor();
     await shot("unread-edit");
 
+    // An item edited before anyone read it shows only its current version.
+    await card(unseen).getByText("Name the owning team.").waitFor();
+    assert.equal(await card(unseen).locator(".pill.changed").count(), 0, "no Changed badge for an unseen edit");
+    assert.equal(await card(unseen).locator("details.change-compare").count(), 0, "no comparison for an unseen edit");
+    assert.equal(await card(unseen).getByText("Edited before anyone looked.").count(), 0);
+
+    // A disabled Submit says why.
+    const submit = page.locator("#submit");
+    assert.equal(await submit.isDisabled(), true);
+    assert.equal(await submit.getAttribute("data-tip"), "Nothing is queued. Choose a response on a card first.");
+    await submit.hover({ force: true });
+    await page.locator("#tip[data-show='true']", { hasText: "Nothing is queued" }).waitFor();
+
     // Mark read clears the badge and default comparison; the previous version stays on demand.
     await card(edited).getByRole("button", { name: "Mark read", exact: true }).click();
     await card(edited).locator(".pill.changed").waitFor({ state: "detached" });
@@ -53,6 +66,7 @@ async function main() {
     });
     assert.equal(response.status(), 200);
     await state(queued).filter({ hasText: "Draft needs review" }).waitFor();
+    assert.equal(await page.locator("#submit").getAttribute("data-tip"), "An item changed after you chose a response. Review it and reconfirm.");
     await card(queued).getByText("Immediate was removed.").waitFor();
     await card(queued).getByText(/Previous response: Immediate/).waitFor();
     assert.equal(await card(queued).getByRole("button", { name: "Reconfirm response" }).isDisabled(), true);

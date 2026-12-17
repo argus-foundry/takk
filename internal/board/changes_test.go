@@ -150,9 +150,11 @@ func TestUpdatesWithoutReviewableChanges(t *testing.T) {
 	must(s.SetBoardKinds(ctx, admin, b.ID, []string{"decision", "action", "host/check"}))
 
 	check := must(s.Post(ctx, agent, b.ID, board.PostInput{Kind: "host/check", Subject: "Check", Body: "Before"}))
+	check = must(s.SetRead(ctx, admin, check.ID, check.Revision, true))
 	check = must(s.Update(ctx, agent, check.ID, check.Revision, board.UpdateInput{Body: text("After"), ChangeNote: "kept"}))
 	action := must(s.Post(ctx, agent, b.ID, board.PostInput{Kind: "action", Subject: "Act", Body: "Before",
 		Fields: map[string]json.RawMessage{"blocking": json.RawMessage("false"), "trigger": json.RawMessage(`"after the build"`)}}))
+	action = must(s.SetRead(ctx, admin, action.ID, action.Revision, true))
 	action = must(s.Update(ctx, agent, action.ID, action.Revision, board.UpdateInput{Body: text("After"), ChangeNote: "kept"}))
 
 	assertKept := func(t *testing.T, id, revision int64) {
@@ -373,15 +375,15 @@ func TestReopenEligibility(t *testing.T) {
 			t.Fatalf("stranger reopen: %v", err)
 		}
 	})
-	t.Run("archived board stays archived", func(t *testing.T) {
+	t.Run("archived board comes back", func(t *testing.T) {
 		closed := resolve(reviewer, post("decision", optionsField(changeOptions)), "answer", "wait", "")
 		must(s.ArchiveBoard(ctx, admin, b.ID))
 		reopened := must(s.Update(ctx, agent, closed.ID, closed.Revision, board.UpdateInput{ReopenAnswered: true, Body: text("Revised")}))
 		if reopened.Terminal {
 			t.Fatalf("not reopened: %+v", reopened)
 		}
-		if got := must(s.GetBoard(ctx, admin, b.ID)); !got.Archived {
-			t.Fatalf("reopening unarchived the board: %+v", got)
+		if got := must(s.GetBoard(ctx, admin, b.ID)); got.Archived {
+			t.Fatalf("reopening left the board archived: %+v", got)
 		}
 	})
 }
@@ -494,6 +496,7 @@ func TestKindChangesAndMigration(t *testing.T) {
 	ctx := context.Background()
 	s, _, agent, admin := fixture(t, board.ProjectMode)
 	fyi := must(s.Post(ctx, agent, 0, board.PostInput{Kind: "fyi", Subject: "Kind", Body: "Same"}))
+	fyi = must(s.SetRead(ctx, admin, fyi.ID, fyi.Revision, true))
 	rekinded := must(s.Update(ctx, admin, fyi.ID, fyi.Revision, board.UpdateInput{Kind: "decision"}))
 	change := must(s.ItemChange(ctx, agent, fyi.ID))
 	if change.Before.Kind != "fyi" || change.After.Kind != "decision" || rekinded.ChangeRevision != rekinded.Revision || !rekinded.ChangeUnread {
@@ -536,5 +539,29 @@ func TestPriorAnswerWithoutReceipt(t *testing.T) {
 	reopened := must(s.Update(ctx, admin, imported[0].ID, imported[0].Revision, board.UpdateInput{ReopenAnswered: true, Body: text("New")}))
 	if p := reopened.PriorAnswer; p == nil || p.Revision != 0 || p.ActionID != "" || p.ChoiceLabel != "Wait a week" {
 		t.Fatalf("prior answer without receipt: %+v", p)
+	}
+}
+
+func TestEditBeforeFirstReadIsNotFlagged(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	item := must(s.Post(ctx, agent, 0, board.PostInput{Kind: "fyi", Subject: "Fresh", Body: "One"}))
+	unseen := must(s.Update(ctx, agent, item.ID, item.Revision, board.UpdateInput{Body: text("Two"), ChangeNote: "Before anyone looked."}))
+	if unseen.ChangeUnread || unseen.ChangeAfterRead || unseen.ChangeRevision != unseen.Revision {
+		t.Fatalf("edit before first read: %+v", unseen)
+	}
+	if change := must(s.ItemChange(ctx, agent, item.ID)); change.Pending {
+		t.Fatalf("unseen edit is pending: %+v", change)
+	}
+
+	read := must(s.SetRead(ctx, admin, item.ID, unseen.Revision, true))
+	seen := must(s.Update(ctx, agent, item.ID, read.Revision, board.UpdateInput{Body: text("Three")}))
+	if !seen.ChangeUnread || !seen.ChangeAfterRead {
+		t.Fatalf("edit after read: %+v", seen)
+	}
+	// A second edit before the reviewer acknowledges the first is still flagged.
+	again := must(s.Update(ctx, agent, item.ID, seen.Revision, board.UpdateInput{Body: text("Four")}))
+	if !again.ChangeUnread || !again.ChangeAfterRead || again.ChangeRevision != again.Revision {
+		t.Fatalf("second unacknowledged edit: %+v", again)
 	}
 }

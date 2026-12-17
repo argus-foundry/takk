@@ -17,6 +17,11 @@ func TestDecideChangesInChromium(t *testing.T) {
 	post := func(input args) board.Item {
 		return decode[board.Item](t, f.rest(t, f.client, "POST", f.boardPath+"/items", f.admin, "", 201, input))
 	}
+	// markRead records that the human has seen the item, as Decide's Mark read does.
+	markRead := func(item board.Item) board.Item {
+		return decode[board.Item](t, f.rest(t, f.client, "PATCH", fmt.Sprintf("/api/v1/items/%d/attention", item.ID), f.human, "", 200,
+			args{"expected_revision": item.Revision, "read": true}))
+	}
 	patch := func(item board.Item, input args) board.Item {
 		input["expected_revision"] = item.Revision
 		return decode[board.Item](t, f.rest(t, f.client, "PATCH", fmt.Sprintf("/api/v1/items/%d", item.ID), f.admin, "", 200, input))
@@ -26,7 +31,7 @@ func TestDecideChangesInChromium(t *testing.T) {
 		Recommended: "canary", Reason: "The pilot found a regression.",
 	}}
 
-	edited := post(decision("Which rollout should we use?"))
+	edited := markRead(post(decision("Which rollout should we use?")))
 	edited = patch(edited, args{"body": "Choose a rollout plan.\nThe pilot found a regression.", "fields": revised,
 		"change_note": "Added a canary option after the pilot."})
 
@@ -40,16 +45,24 @@ func TestDecideChangesInChromium(t *testing.T) {
 	reopened := patch(closed, args{"reopen_answered": true, "fields": revised, "change_note": "Immediate is no longer safe."})
 
 	sameTab := post(decision("Should we notify customers?"))
-	readEdit := post(decision("Which region goes first?"))
+	readEdit := markRead(post(decision("Which region goes first?")))
+	unseen := post(decision("Which team owns the rollout?"))
+	unseen = patch(unseen, args{"body": "Name the owning team.", "change_note": "Edited before anyone looked."})
 	readEdit = patch(readEdit, args{"body": "Pick the first region.", "change_note": "Clarified the question."})
 
-	f.enableCustomKind(t)
-	custom := post(args{"kind": "trial/check", "subject": "Custom check", "body": "Before", "fields": args{"detail": "Check the logs"}})
+	// A custom kind that, like the built-in kinds, becomes unread when edited.
+	f.rest(t, f.client, "POST", "/api/v1/kinds", f.admin, "", 201, board.Kind{
+		Key: "trial/note", Label: "Trial note", Purpose: "Records a trial note.", Initial: "open", UnreadOnEdit: true,
+		States: []board.State{{Key: "open"}, {Key: "done", Terminal: true}},
+		Transitions: []board.Transition{{Key: "confirm", From: "open", To: "done", Roles: []board.Role{board.Human}, Feedback: board.FeedbackTransition}},
+	})
+	f.rest(t, f.client, "PATCH", f.boardPath+"/settings", f.admin, "", 200, args{"kinds": []string{"decision", "fyi", "action", "todo", "trial/note"}})
+	custom := markRead(post(args{"kind": "trial/note", "subject": "Custom check", "body": "Before"}))
 	custom = patch(custom, args{"body": "After", "change_note": "Clarified the check."})
 
 	runBrowser(t, f, "decide-changes.cjs", args{
 		"launch": f.reviewURL(t).String(), "admin": f.admin, "human": f.human,
 		"edited": edited, "queued": queued, "reopened": reopened, "revised": revised,
-		"sameTab": sameTab, "custom": custom, "readEdit": readEdit,
+		"sameTab": sameTab, "custom": custom, "readEdit": readEdit, "unseen": unseen,
 	})
 }
