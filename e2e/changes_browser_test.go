@@ -40,6 +40,8 @@ func TestDecideChangesInChromium(t *testing.T) {
 	reopened := patch(closed, args{"reopen_answered": true, "fields": revised, "change_note": "Immediate is no longer safe."})
 
 	sameTab := post(decision("Should we notify customers?"))
+	readEdit := post(decision("Which region goes first?"))
+	readEdit = patch(readEdit, args{"body": "Pick the first region.", "change_note": "Clarified the question."})
 
 	f.enableCustomKind(t)
 	custom := post(args{"kind": "trial/check", "subject": "Custom check", "body": "Before", "fields": args{"detail": "Check the logs"}})
@@ -48,6 +50,6 @@ func TestDecideChangesInChromium(t *testing.T) {
 	runBrowser(t, f, "decide-changes.cjs", args{
 		"launch": f.reviewURL(t).String(), "admin": f.admin, "human": f.human,
 		"edited": edited, "queued": queued, "reopened": reopened, "revised": revised,
-		"sameTab": sameTab, "custom": custom,
+		"sameTab": sameTab, "custom": custom, "readEdit": readEdit,
 	})
 }

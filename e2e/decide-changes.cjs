@@ -4,7 +4,7 @@ const { chromium } = require("playwright");
 
 async function main() {
   const fixture = JSON.parse(fs.readFileSync(0, "utf8"));
-  const { admin, custom, edited, launch, queued, reopened, revised, sameTab } = fixture;
+  const { admin, custom, edited, launch, queued, readEdit, reopened, revised, sameTab } = fixture;
   const browser = await chromium.launch({ executablePath: fixture.executablePath || undefined, timeout: 10_000 });
   try {
     const page = await browser.newPage();
@@ -58,6 +58,7 @@ async function main() {
     assert.equal(await card(queued).getByRole("button", { name: "Reconfirm response" }).isDisabled(), true);
     await page.reload();
     await state(queued).filter({ hasText: "Draft needs review" }).waitFor();
+    await card(queued).locator("details.change-compare[open]").waitFor();
     assert.equal(await card(queued).getByRole("textbox", { name: /General comment/ }).inputValue(), "Start after the freeze.");
     assert.equal(await card(queued).getByText("Changed since you answered").count(), 0, "a queued draft is never called answered");
     await card(queued).locator(".opt", { hasText: "Canary first" }).click();
@@ -74,6 +75,27 @@ async function main() {
     await card(reopened).locator(".pill.changed").waitFor({ state: "detached" });
     await prior.getByText("Your earlier answer, now stale: Immediate").waitFor();
     await shot("reopened");
+
+    // A draft disturbed by a revision with no recorded edit keeps an older, read comparison folded.
+    await card(readEdit).getByRole("button", { name: "Mark read", exact: true }).click();
+    await card(readEdit).locator(".pill.changed").waitFor({ state: "detached" });
+    await card(readEdit).locator(".opt", { hasText: "Gradual" }).click();
+    await page.locator("body:not([data-answering])").waitFor();
+    const readCurrent = await (await page.request.get(new URL("/api/v1/items/" + readEdit.id, launch).href, { headers: { Authorization: "Bearer " + admin, Cookie: "" } })).json();
+    const refresh = await page.request.patch(new URL("/api/v1/items/" + readEdit.id, launch).href, {
+      headers: { Authorization: "Bearer " + admin, Cookie: "" },
+      data: { expected_revision: readCurrent.revision, force_refresh: true },
+    });
+    assert.equal(refresh.status(), 200);
+    for (const reload of [false, true]) {
+      if (reload) await page.reload();
+      await state(readEdit).filter({ hasText: "Draft needs review" }).waitFor();
+      const compare = card(readEdit).locator("details.change-compare");
+      await compare.locator("summary", { hasText: "Previous version" }).waitFor();
+      assert.equal(await compare.getAttribute("open"), null, "an acknowledged comparison stays folded for the draft");
+    }
+    await card(readEdit).locator(".opt", { hasText: "Gradual" }).click();
+    await card(readEdit).getByRole("button", { name: "Reconfirm response" }).click();
 
     // An answer submitted from this tab, then reopened, is labelled stale rather than Accepted.
     await card(sameTab).locator(".opt", { hasText: "Gradual" }).click();
