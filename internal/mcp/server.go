@@ -68,6 +68,13 @@ func newHandler(service *board.Service, themes *ThemeTools) http.Handler {
 }
 
 func addTool[In, Out any](server toolServer, name, description string, run func(context.Context, board.Credential, In) (Out, error)) {
+	addToolResult(server, name, description, func(ctx context.Context, cred board.Credential, in In) (*sdk.CallToolResult, any, error) {
+		out, err := run(ctx, cred, in)
+		return nil, out, err
+	})
+}
+
+func addToolResult[In any](server toolServer, name, description string, run func(context.Context, board.Credential, In) (*sdk.CallToolResult, any, error)) {
 	schema, err := jsonschema.ForType(reflect.TypeFor[In](), &jsonschema.ForOptions{
 		// A kind definition governs the arbitrary JSON values under fields.
 		TypeSchemas: map[reflect.Type]*jsonschema.Schema{reflect.TypeFor[json.RawMessage](): {}},
@@ -90,8 +97,8 @@ func addTool[In, Out any](server toolServer, name, description string, run func(
 			if !ok {
 				return nil, nil, board.ErrUnauthenticated
 			}
-			out, err := run(ctx, credential, in)
-			return nil, out, toolError(err)
+			result, out, err := run(ctx, credential, in)
+			return result, out, toolError(err)
 		})
 }
 

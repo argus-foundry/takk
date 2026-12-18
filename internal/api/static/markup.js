@@ -6,7 +6,7 @@ globalThis.BoardDecisions = (() => {
     if(item.setup&&draft.choice==='named'&&!draft.note.trim())return 'Enter the preference details before submitting.';
     const options=item.fields?.[transition?.options_field]||item.structured;
     const needsNote=draft.choice==='other'||!!(draft.choice&&options?.require_alternate_note&&draft.choice!==options.recommended);
-    if(!draft.note.trim()&&(needsNote||(transition?.require_feedback||transition?.feedback==='comment')&&!(draft.annotations||[]).length)){
+    if(!draft.note.trim()&&(needsNote||(transition?.require_feedback||transition?.feedback==='comment')&&!(draft.annotations||[]).length&&!draft.images?.length)){
       return 'Add a note to send this response (up to 4 KiB).';
     }
     return '';
@@ -17,16 +17,18 @@ globalThis.BoardDecisions = (() => {
     if(draft.stale||a.length>20||a.some(v=>!v||!['COMMENT','DELETION'].includes(v.type)||typeof v.comment!=='string'||new TextEncoder().encode(v.comment).length>4096||(v.type==='COMMENT'&&!v.comment.trim())))return false;
     const transition=item.transitions?.find(t=>t.key===(item.kind==='decision'&&draft.choice?'answer':draft.action));
     if(!transition)return false;
+    const images=!!draft.images?.length;
+    if(images&&transition.feedback==='silent')return false;
     if(!['decision','fyi','action','todo'].includes(item.kind)){
       if(transition.feedback==='answer'){
         const options=item.fields?.[transition.options_field]?.options;
         return options ? (draft.choice==='other' ? !!draft.note.trim() : options.some(o=>o.id===draft.choice)) : !!(draft.choice||draft.note.trim());
       }
-      return !transition.require_feedback&&transition.feedback!=='comment'||!!draft.note.trim()||!!a.length;
+      return !transition.require_feedback&&transition.feedback!=='comment'||!!draft.note.trim()||!!a.length||images;
     }
-    if(item.kind==='decision'&&!draft.choice&&draft.action==='comment')return !!draft.note.trim()||!!a.length;
-    if(isCompletion(item.kind))return !a.length&&(draft.action==='comment'?!!draft.note.trim():!item.started_at&&(item.kind==='todo'?['done','dropped','start']:['done']).includes(draft.action));
-    if(item.kind==='fyi')return ['comment','dismiss','comment_and_dismiss'].includes(draft.action)&&(draft.action==='dismiss'?!a.length:(!!draft.note.trim()||!!a.length));
+    if(item.kind==='decision'&&!draft.choice&&draft.action==='comment')return !!draft.note.trim()||!!a.length||images;
+    if(isCompletion(item.kind))return !a.length&&(draft.action==='comment'?!!draft.note.trim()||images:!item.started_at&&(item.kind==='todo'?['done','dropped','start']:['done']).includes(draft.action));
+    if(item.kind==='fyi')return ['comment','dismiss','comment_and_dismiss'].includes(draft.action)&&(draft.action==='dismiss'?!a.length:(!!draft.note.trim()||!!a.length||images));
     if (draft.choice === 'other') return !!draft.note.trim();
     return !!item.structured?.options.some(option => option.id === draft.choice);
   }

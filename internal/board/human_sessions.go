@@ -200,6 +200,9 @@ func (s *Service) MintHumanTicketWithReturnLink(ctx context.Context, cred Creden
 }
 
 func pruneHumanSessions(ctx context.Context, tx *sql.Tx, now time.Time) error {
+	if err := pruneReplyUploads(ctx, tx, now); err != nil {
+		return err
+	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM human_sessions
 		WHERE (session_digest IS NULL AND ticket_expires<=?)
 		OR (session_digest IS NOT NULL AND session_expires<=?)`, now.UnixNano(), now.UnixNano())

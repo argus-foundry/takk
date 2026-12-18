@@ -20,7 +20,11 @@ func TestOnlyDecideAllowsSameOriginFraming(t *testing.T) {
 		"/settings/settings.js": "'none'",
 	} {
 		header := f.call(t, "GET", path, http.StatusOK, nil, nil).Header()
-		want := "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors " + ancestors + "; form-action 'none'"
+		images := ""
+		if ancestors == "'self'" {
+			images = "img-src 'self' blob:; "
+		}
+		want := "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " + images + "base-uri 'none'; frame-ancestors " + ancestors + "; form-action 'none'"
 		if got := strings.Join(header.Values("Content-Security-Policy"), " | "); got != want {
 			t.Errorf("%s CSP = %q, want %q", path, got, want)
 		}

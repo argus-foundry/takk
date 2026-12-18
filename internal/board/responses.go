@@ -89,6 +89,8 @@ func reject(r ResponseResult, err error) (ResponseResult, *acceptedFeedback, err
 		r.Outcome = "not_found"
 	case errors.Is(err, ErrClosed):
 		r.Outcome = "closed"
+	case errors.Is(err, ErrReplyUploadUnavailable):
+		r.Outcome = "attachment_unavailable"
 	default:
 		r.Outcome = "invalid"
 	}
@@ -178,6 +180,16 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 	if err := validateFeedback(response, tr, i); err != nil {
 		return reject(out, err)
 	}
+	if len(response.AttachmentIDs) > 0 && (slices.Contains(tr.SilentRoles, a.Role) || i.AuthorPrincipal == onboardingPrincipal) {
+		return reject(out, ErrInvalid)
+	}
+	attachments, err := stagedReplyImages(ctx, tx, caller, a, i, response.AttachmentIDs, now)
+	if errors.Is(err, ErrInvalid) || errors.Is(err, ErrForbidden) || errors.Is(err, ErrReplyUploadUnavailable) {
+		return reject(out, err)
+	}
+	if err != nil {
+		return out, nil, err
+	}
 	if i.AuthorPrincipal == onboardingPrincipal && a.ID != onboardingPrincipal {
 		switch response.Action {
 		case "start", "done", "dropped":
@@ -260,27 +272,34 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 		boardID, a.ID, response.ActionID, i.Assignee, fingerprint[:], string(raw)); err != nil {
 		return out, nil, err
 	}
+	for position, attachment := range attachments {
+		if _, err := tx.ExecContext(ctx, `UPDATE reply_attachments SET action_id=?,position=?,session_digest=NULL
+			WHERE board_id=? AND principal_id=? AND id=?`, response.ActionID, position, boardID, a.ID, attachment.ID); err != nil {
+			return out, nil, err
+		}
+	}
+	receipt.Attachments = attachments
 	out.Outcome, out.Receipt, out.AnnotationOutcomes = result, &receipt, outcomes
 	if tr.Feedback == FeedbackSilent || slices.Contains(tr.SilentRoles, a.Role) || i.AuthorPrincipal == onboardingPrincipal {
 		return out, nil, nil
 	}
-	ref := ReceiptRef{ActionID: response.ActionID, Action: response.Action, PrincipalID: a.ID, Actor: actorName, ItemID: i.ID, Result: result}
+	ref := ReceiptRef{ActionID: response.ActionID, Action: response.Action, PrincipalID: a.ID, Actor: actorName, ItemID: i.ID, Result: result, AttachmentCount: len(attachments)}
 	return out, &acceptedFeedback{recipient: i.Assignee, ref: ref, subject: i.Subject, note: response.Note}, nil
 }
 
 func validateFeedback(r Response, tr Transition, i Item) error {
 	switch tr.Feedback {
 	case FeedbackSilent:
-		if r.Note != "" || r.Choice != "" || len(r.Annotations) != 0 {
+		if r.Note != "" || r.Choice != "" || len(r.Annotations) != 0 || len(r.AttachmentIDs) != 0 {
 			return ErrInvalid
 		}
 	case FeedbackComment:
-		if r.Choice != "" || strings.TrimSpace(r.Note) == "" && len(r.Annotations) == 0 {
+		if r.Choice != "" || strings.TrimSpace(r.Note) == "" && len(r.Annotations) == 0 && len(r.AttachmentIDs) == 0 {
 			return ErrInvalid
 		}
 	case FeedbackTransition:
 		if r.Choice != "" || !tr.AllowAnnotations && len(r.Annotations) != 0 ||
-			tr.RequireFeedback && strings.TrimSpace(r.Note) == "" && len(r.Annotations) == 0 {
+			tr.RequireFeedback && strings.TrimSpace(r.Note) == "" && len(r.Annotations) == 0 && len(r.AttachmentIDs) == 0 {
 			return ErrInvalid
 		}
 	case FeedbackAnswer:
@@ -329,6 +348,9 @@ func readReceipt(ctx context.Context, tx *sql.Tx, boardID int64, principalID, ac
 		return receipt, nil, err
 	}
 	err = json.Unmarshal([]byte(raw), &receipt)
+	if err == nil {
+		receipt.Attachments, err = receiptImages(ctx, tx, boardID, principalID, actionID)
+	}
 	return receipt, fingerprint, err
 }
 
@@ -336,37 +358,45 @@ func readReceipt(ctx context.Context, tx *sql.Tx, boardID int64, principalID, ac
 // recipient to recover the complete response. An empty author means caller.
 func (s *Service) GetReceipt(ctx context.Context, cred Credential, boardID int64, author, actionID string) (Receipt, error) {
 	return authorized(ctx, s, cred, 0, func(tx *sql.Tx, a access) (Receipt, error) {
-		if _, err := s.boardFor(ctx, tx, a, boardID); err != nil {
+		author, err := s.receiptAccess(ctx, tx, a, boardID, author, actionID)
+		if err != nil {
 			return Receipt{}, err
-		}
-		if author == "" {
-			author = a.ID
-		}
-		if !identifier.MatchString(author) || !identifier.MatchString(actionID) {
-			return Receipt{}, ErrInvalid
-		}
-		if author == a.ID {
-			if !a.has(GrantRespond) {
-				return Receipt{}, ErrForbidden
-			}
-		} else if a.Role != Administrator {
-			if !a.has(GrantInbox) {
-				return Receipt{}, ErrForbidden
-			}
-			var allowed bool
-			err := tx.QueryRowContext(ctx, `WITH matches AS (
-				SELECT board_id,actor_id,action_id,recipient FROM receipts
-				UNION ALL SELECT board_id,actor_id,action_id,recipient FROM imported_receipts
-			) SELECT EXISTS(SELECT 1 FROM matches WHERE board_id=? AND actor_id=? AND action_id=? AND recipient=?)`,
-				boardID, author, actionID, a.ID).Scan(&allowed)
-			if err != nil {
-				return Receipt{}, err
-			}
-			if !allowed {
-				return Receipt{}, ErrNotFound
-			}
 		}
 		receipt, _, err := readReceipt(ctx, tx, boardID, author, actionID)
 		return receipt, err
 	})
+}
+
+func (s *Service) receiptAccess(ctx context.Context, tx *sql.Tx, a access, boardID int64, author, actionID string) (string, error) {
+	if _, err := s.boardFor(ctx, tx, a, boardID); err != nil {
+		return "", err
+	}
+	if author == "" {
+		author = a.ID
+	}
+	if !identifier.MatchString(author) || !identifier.MatchString(actionID) {
+		return "", ErrInvalid
+	}
+	if author == a.ID {
+		if !a.has(GrantRespond) {
+			return "", ErrForbidden
+		}
+	} else if a.Role != Administrator {
+		if !a.has(GrantInbox) {
+			return "", ErrForbidden
+		}
+		var allowed bool
+		err := tx.QueryRowContext(ctx, `WITH matches AS (
+				SELECT board_id,actor_id,action_id,recipient FROM receipts
+				UNION ALL SELECT board_id,actor_id,action_id,recipient FROM imported_receipts
+			) SELECT EXISTS(SELECT 1 FROM matches WHERE board_id=? AND actor_id=? AND action_id=? AND recipient=?)`,
+			boardID, author, actionID, a.ID).Scan(&allowed)
+		if err != nil {
+			return "", err
+		}
+		if !allowed {
+			return "", ErrNotFound
+		}
+	}
+	return author, nil
 }

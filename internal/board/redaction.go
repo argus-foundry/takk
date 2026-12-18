@@ -41,6 +41,10 @@ func (s *Service) redactChange(ctx context.Context, tx *sql.Tx, a access, i Item
 	if err := redactReceipts(ctx, tx, i); err != nil {
 		return Item{}, err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM reply_attachments WHERE board_id=? AND item_id=? AND revision<=?`,
+		i.BoardID, i.ID, i.RedactedThroughRevision); err != nil {
+		return Item{}, err
+	}
 	if err := redactNotices(ctx, tx, i); err != nil {
 		return Item{}, err
 	}
@@ -159,12 +163,17 @@ func redactNotices(ctx context.Context, tx *sql.Tx, i Item) error {
 		}
 		var entries []acceptedFeedback
 		affected := false
-		for _, ref := range notice.Feedback {
+		for index, ref := range notice.Feedback {
 			receipt, _, err := readReceipt(ctx, tx, i.BoardID, ref.PrincipalID, ref.ActionID)
 			if err != nil && !errors.Is(err, ErrNotFound) {
 				return err
 			}
 			if ref.ItemID == i.ID && (receipt.ItemRedacted || errors.Is(err, ErrNotFound)) {
+				affected = true
+			}
+			if ref.ItemID == i.ID && ref.AttachmentCount != len(receipt.Attachments) {
+				ref.AttachmentCount = len(receipt.Attachments)
+				notice.Feedback[index] = ref
 				affected = true
 			}
 			subject := receipt.Item.Subject

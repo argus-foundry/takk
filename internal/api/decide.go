@@ -138,7 +138,11 @@ func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, task
 				content = bytes.Replace(content, []byte("{{customTheme}}"), []byte(attr), 1)
 			}
 			noStore(w)
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors "+ancestors+"; form-action 'none'")
+			images := ""
+			if ancestors == "'self'" {
+				images = "img-src 'self' blob:; "
+			}
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "+images+"base-uri 'none'; frame-ancestors "+ancestors+"; form-action 'none'")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("Content-Type", asset.contentType)
 			w.Header().Set("Content-Length", strconv.Itoa(len(content)))

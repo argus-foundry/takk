@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/argus-foundry/takk/internal/board"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Keep waits below the 60-second default client deadlines.
@@ -38,10 +39,17 @@ type receiptInput struct {
 	PrincipalID string `json:"principal_id,omitempty" jsonschema:"Principal id from the notice feedback reference. Defaults to the caller."`
 }
 
+type imageInput struct {
+	BoardID      int64  `json:"board_id"`
+	ActionID     string `json:"action_id"`
+	PrincipalID  string `json:"principal_id"`
+	AttachmentID string `json:"attachment_id"`
+}
+
 func addDeliveryTools(server toolServer, service *board.Service) {
 	addTool(server, "board_answers", "Pull pending human answers and feedback, plus board event updates. Save the event cursor for the next poll. "+
 		"If more is true, continue from the returned cursor. If resnapshot is true, use board_list for a fresh snapshot and cursor. "+
-		"A comment can leave the item open. Read board_receipt for full notes and annotations, then acknowledge each handled notice with board_acknowledge.",
+		"A comment can leave the item open. Read board_receipt for notes, annotations and image attachments. Fetch relevant images before acknowledging each handled notice with board_acknowledge.",
 		func(ctx context.Context, cred board.Credential, in answersInput) (answersOutput, error) {
 			return answers(ctx, service, cred, in)
 		})
@@ -51,9 +59,17 @@ func addDeliveryTools(server toolServer, service *board.Service) {
 			return acknowledgeOutput{Acknowledged: count}, err
 		})
 	addTool(server, "board_receipt", "Read full feedback using board_id and the principal_id and action_id from a notice. Review each annotation. "+
-		"Deletion suggestions carry quoted text for follow-up and leave the item text intact.",
+		"Deletion suggestions leave the item text intact. Fetch attached images with board_receipt_attachment.",
 		func(ctx context.Context, cred board.Credential, in receiptInput) (board.Receipt, error) {
 			return service.GetReceipt(ctx, cred, in.BoardID, in.PrincipalID, in.ActionID)
+		})
+	addToolResult(server, "board_receipt_attachment", "Fetch one attached image using the receipt's board, submitting principal, action and attachment IDs.",
+		func(ctx context.Context, cred board.Credential, in imageInput) (*sdk.CallToolResult, any, error) {
+			image, err := service.GetReplyImage(ctx, cred, in.BoardID, in.PrincipalID, in.ActionID, in.AttachmentID)
+			if err != nil {
+				return nil, nil, err
+			}
+			return &sdk.CallToolResult{Content: []sdk.Content{&sdk.ImageContent{Data: image.Data, MIMEType: image.MediaType}}}, nil, nil
 		})
 }
 

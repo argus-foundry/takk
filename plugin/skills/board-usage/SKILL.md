@@ -68,7 +68,7 @@ Set `fields.blocking` to `true` when work is stuck until the human acts, or `fal
 ## Read answers, act, acknowledge
 
 1. Call `board_answers` with the board id. Add `wait_seconds` (at most 30) only when you have nothing else to do.
-2. Each pending notice names the items answered. Read the full feedback with `board_receipt`. A comment can leave the item open, and annotations on option text matter.
+2. Each pending notice names the items answered. Read the full feedback with `board_receipt`. A comment can leave the item open, and annotations on option text matter. Fetch relevant images with `board_receipt_attachment` using the receipt identifiers and attachment ID.
 3. Do what the answer says.
 4. Call `board_acknowledge` with the notice ids you handled. Do this after you act, not before. Acknowledge only what you handled. Anything unacknowledged stays in your inbox, so it is never lost.
 

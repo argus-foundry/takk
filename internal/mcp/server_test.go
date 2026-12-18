@@ -113,7 +113,7 @@ func TestBoardTools(t *testing.T) {
 	_, session := startHTTP(t, f)
 	catalog, err := session.ListTools(t.Context(), nil)
 	must(t, err)
-	if len(catalog.Tools) != 12 {
+	if len(catalog.Tools) != 13 {
 		t.Fatalf("tool count = %d", len(catalog.Tools))
 	}
 	for _, tool := range catalog.Tools {

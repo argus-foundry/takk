@@ -152,7 +152,7 @@ globalThis.DecideAPI = (() => {
   const accepted = (sent, result) => result?.receipt?.action_id === sent.action_id &&
     result.item_id === sent.item_id && result.action_id === sent.action_id;
   // A closing action without written feedback has nothing left to deliver.
-  const alreadyClosed = (item, sent, result) => closes(item, sent.action) && !sent.note && !sent.annotations?.length &&
+  const alreadyClosed = (item, sent, result) => closes(item, sent.action) && !sent.note && !sent.annotations?.length && !sent.attachment_ids?.length &&
     result?.outcome === 'closed' && result.item?.terminal && result.item.id === sent.item_id &&
     result.item_id === sent.item_id && result.action_id === sent.action_id;
 

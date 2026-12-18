@@ -509,3 +509,7 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
 .change-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .change-list li.diff-add, .change-list li.diff-del { background: none; }
 .change-parts { display: grid; gap: 6px; margin-top: 4px; }
+.reply-images{display:flex;flex-wrap:wrap;gap:.75rem;margin:.5rem 0}
+.reply-images figure{display:grid;gap:.25rem;margin:0;min-width:0}
+.reply-images img{width:110px;height:76px;object-fit:contain;background:var(--surface,#e8e8e8);border-radius:.4rem}
+.reply-images .hint{max-width:19rem}
