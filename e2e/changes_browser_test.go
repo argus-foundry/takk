@@ -49,11 +49,12 @@ func TestDecideChangesInChromium(t *testing.T) {
 	unseen := post(decision("Which team owns the rollout?"))
 	unseen = patch(unseen, args{"body": "Name the owning team.", "change_note": "Edited before anyone looked."})
 	readEdit = patch(readEdit, args{"body": "Pick the first region.", "change_note": "Clarified the question."})
+	redactLive := post(args{"kind": "decision", "subject": "Redact a saved draft excerpt", "body": "private-draft-excerpt"})
 
 	// A custom kind that, like the built-in kinds, becomes unread when edited.
 	f.rest(t, f.client, "POST", "/api/v1/kinds", f.admin, "", 201, board.Kind{
 		Key: "trial/note", Label: "Trial note", Purpose: "Records a trial note.", Initial: "open", UnreadOnEdit: true,
-		States: []board.State{{Key: "open"}, {Key: "done", Terminal: true}},
+		States:      []board.State{{Key: "open"}, {Key: "done", Terminal: true}},
 		Transitions: []board.Transition{{Key: "confirm", From: "open", To: "done", Roles: []board.Role{board.Human}, Feedback: board.FeedbackTransition}},
 	})
 	f.rest(t, f.client, "PATCH", f.boardPath+"/settings", f.admin, "", 200, args{"kinds": []string{"decision", "fyi", "action", "todo", "trial/note"}})
@@ -63,6 +64,6 @@ func TestDecideChangesInChromium(t *testing.T) {
 	runBrowser(t, f, "decide-changes.cjs", args{
 		"launch": f.reviewURL(t).String(), "admin": f.admin, "human": f.human,
 		"edited": edited, "queued": queued, "reopened": reopened, "revised": revised,
-		"sameTab": sameTab, "custom": custom, "readEdit": readEdit, "unseen": unseen,
+		"sameTab": sameTab, "custom": custom, "readEdit": readEdit, "unseen": unseen, "redactLive": redactLive,
 	})
 }

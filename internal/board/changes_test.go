@@ -451,13 +451,14 @@ func TestImportCannotClaimAComparison(t *testing.T) {
 	now := time.Now().UTC()
 	base := board.Item{BoardID: b.ID, Kind: "decision", KindVersion: 2, Subject: "Imported", Body: "Old", Revision: 4, CreatedAt: now, UpdatedAt: now,
 		Author: "agent", UpdatedBy: "agent", Assignee: "agent", AuthorPrincipal: "agent", UpdatedByPrincipal: "agent",
-		ChangeRevision: 4, ChangeUnread: true, PriorAnswer: &board.PriorAnswer{Revision: 2, Choice: "ship", Stale: true}}
+		ChangeRevision: 4, ChangeUnread: true, ChangeRedacted: true, RedactedThroughRevision: 3,
+		PriorAnswer: &board.PriorAnswer{Revision: 2, Choice: "ship", Stale: true}}
 	open, closed := base, base
 	open.ID, open.State = 901, "open"
 	closed.ID, closed.State, closed.Terminal, closed.Outcome = 902, "resolved", true, "dismiss"
 	for _, item := range must(s.ImportItems(ctx, admin, []board.ImportItem{{Item: open}, {Item: closed}})) {
 		got := must(s.GetItem(ctx, agent, item.ID))
-		if got.ChangeRevision != 0 || got.ChangeUnread || got.Terminal && got.PriorAnswer != nil {
+		if got.ChangeRevision != 0 || got.ChangeUnread || got.ChangeRedacted || got.RedactedThroughRevision != 0 || got.Terminal && got.PriorAnswer != nil {
 			t.Fatalf("imported item claims a comparison: %+v", got)
 		}
 		if _, err := s.ItemChange(ctx, agent, item.ID); !errors.Is(err, board.ErrNotFound) {
