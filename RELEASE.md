@@ -38,7 +38,7 @@ Replace `vX.Y.Z` with the release version in every command.
 
    The embedded round-trip test checks schema setup, Decide assets, human review and inbox delivery.
 
-4. **Run the end-to-end and browser suites.** With Node, the `playwright` package on `NODE_PATH` and a Chromium build available, run the following. The browser tests are skipped without `TAKK_E2E_BROWSER=1`, so check that the output shows them passing rather than skipped.
+4. **Run the end-to-end and browser suites.** With Node, the `playwright` package on `NODE_PATH` and its Chromium and WebKit browsers installed, run the following. The browser tests are skipped without `TAKK_E2E_BROWSER=1`, so check that the output shows them passing rather than skipped.
 
    ```sh
    TAKK_E2E_BROWSER=1 TAKK_E2E_CLAUDE=1 make e2e
@@ -117,6 +117,14 @@ Call `embed.New` with the host's data directory and board settings. Pass the ret
 On startup, use `Bootstrap` with stable administrator and human IDs and a human display name. Persist the returned administrator token in a host-owned file with mode 0600 and supply it to bootstrap on subsequent starts. Use the administrator token with `client.New`. To issue a human review ticket for a manual board, first grant the bootstrapped human membership in that board.
 
 ## Release notes
+
+### v1.7.1
+
+Decide uploads pasted screenshots in Safari when browser storage is unavailable. Draft images remain usable until the page closes or reloads.
+
+- **Plugin users** can update to 1.7.1 with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** can bump the module to `v1.7.1` with their existing configuration.
 
 ### v1.7.0
 

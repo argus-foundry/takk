@@ -10,12 +10,32 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func TestDecideReplyImagesInChromium(t *testing.T) {
+func TestDecideReplyImages(t *testing.T) {
 	requireChromium(t)
+	for _, browser := range []string{"chromium", "webkit"} {
+		t.Run(browser, func(t *testing.T) {
+			for _, storage := range []string{"available", "open-fails", "write-fails"} {
+				if browser == "webkit" && storage == "available" {
+					// Some WebKit profiles cannot use IndexedDB at all.
+					continue
+				}
+				t.Run(storage, func(t *testing.T) {
+					checkDecideReplyImages(t, browser, storage)
+				})
+			}
+		})
+	}
+}
+
+func checkDecideReplyImages(t *testing.T, browser, storage string) {
+	t.Helper()
 	f, _ := setup(t)
 	agent := f.httpMCP(t)
 	item := call[board.Item](t, agent, "board_post", decision("What does the screenshot show?"))
-	runBrowser(t, f, "reply-images.cjs", args{"launch": f.reviewURL(t).String(), "item": item, "boardPath": f.boardPath})
+	runBrowser(t, f, "reply-images.cjs", args{
+		"launch": f.reviewURL(t).String(), "item": item, "boardPath": f.boardPath,
+		"browser": browser, "storage": storage,
+	})
 	inbox := call[answers](t, agent, "board_answers", args{"board_id": f.boardID})
 	if len(inbox.Notices) != 1 || len(inbox.Notices[0].Feedback) != 1 {
 		t.Fatalf("expected one feedback notice, got %+v", inbox.Notices)

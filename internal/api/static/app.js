@@ -339,7 +339,8 @@
   const images=r=>r.draft.images||[];
   const maxReplyImage=2*1024*1024;
   const previewURLs=new Map();
-  let imageDB;
+  const draftImageBlobs=new Map();
+  let imageDB,imageStorageWarned=false;
   function imageStorage(mode,operation){
     imageDB??=new Promise((resolve,reject)=>{
       const request=indexedDB.open('decide-reply-images',1);
@@ -351,15 +352,38 @@
       const tx=db.transaction('images',mode);
       const request=operation(tx.objectStore('images'));
       tx.oncomplete=()=>resolve(request.result);
-      tx.onabort=()=>reject(tx.error);
+      tx.onabort=()=>reject(tx.error||Error('Draft image transaction aborted.'));
     }));
+  }
+  function warnImageStorage(error){
+    if(imageStorageWarned)return;
+    imageStorageWarned=true;
+    console.warn('Could not persist Decide draft images. Images can still be used on this page.',error);
+  }
+  async function saveDraftImage(k,blob){
+    draftImageBlobs.set(k,blob);
+    try{
+      // WebKit can reject Blob values even when it can store their bytes.
+      const bytes=await blob.arrayBuffer();
+      if(draftImageBlobs.get(k)!==blob)return;
+      await imageStorage('readwrite',store=>store.put({bytes,type:blob.type},k));
+    }catch(error){warnImageStorage(error);}
+  }
+  async function readDraftImage(k){
+    if(draftImageBlobs.has(k))return draftImageBlobs.get(k);
+    try{
+      const saved=await imageStorage('readonly',store=>store.get(k));
+      if(!saved||saved instanceof Blob)return saved;
+      return new Blob([saved.bytes],{type:saved.type});
+    }catch(error){warnImageStorage(error);}
   }
   const imageKey=(r,image)=>JSON.stringify([principal,r.role,r.item.id,r.item.created_at,image.localID]);
   function dropImage(r,image){
     const k=imageKey(r,image),url=previewURLs.get(k);
     if(url)URL.revokeObjectURL(url);
     previewURLs.delete(k);
-    void imageStorage('readwrite',store=>store.delete(k)).catch(()=>{});
+    draftImageBlobs.delete(k);
+    void imageStorage('readwrite',store=>store.delete(k)).catch(warnImageStorage);
   }
   function discardImages(r){for(const image of images(r))dropImage(r,image);}
   async function fitReplyImage(file){
@@ -419,7 +443,7 @@
     for(const image of items){
       if(owner!==principal||!images(r).includes(image))continue;
       try{
-        const blob=await imageStorage('readonly',store=>store.get(imageKey(r,image)));
+        const blob=await readDraftImage(imageKey(r,image));
         if(owner!==principal||!images(r).includes(image))continue;
         await uploadReplyImage(r,image,blob);
       }catch(error){image.state='error';image.error=error.message;}
@@ -436,11 +460,7 @@
       try{
         const blob=await fitReplyImage(file);
         if(owner!==principal||!images(r).includes(image))return;
-        await imageStorage('readwrite',store=>store.put(blob,k));
-        if(owner!==principal||!images(r).includes(image)){
-          await imageStorage('readwrite',store=>store.delete(k));
-          return;
-        }
+        void saveDraftImage(k,blob);
         await uploadReplyImage(r,image,blob);
       }catch(error){image.state='error';image.error=error.message;}
       if(owner===principal)redrawImages(r);
@@ -452,7 +472,7 @@
     for(const image of images(r)){
       const view=el('figure'),thumb=el('img');thumb.alt=image.name;thumb.hidden=true;
       const k=imageKey(r,image);
-      void imageStorage('readonly',store=>store.get(k)).then(blob=>{
+      void readDraftImage(k).then(blob=>{
         if(!blob||!view.isConnected)return;
         if(!previewURLs.has(k))previewURLs.set(k,URL.createObjectURL(blob));
         const url=previewURLs.get(k);

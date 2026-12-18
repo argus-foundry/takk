@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-17
+
+### Fixed
+
+- Pasted screenshots in Decide upload and send in Safari even when the browser cannot save image drafts. Images remain available in the current tab if draft storage fails.
+
 ## [1.7.0] - 2026-12-17
 
 ### Added
@@ -413,7 +419,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/argus-foundry/takk/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/argus-foundry/takk/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/argus-foundry/takk/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/argus-foundry/takk/compare/v1.4.4...v1.5.0
