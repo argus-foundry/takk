@@ -36,11 +36,11 @@ Send an item invalidation even if the authored revision is unchanged. Decide use
 
 Existing rows need no bulk rewrite. Read redaction metadata as optional and sanitize applicable existing rows on demand. Persist a content-free comparison record in a shape that older readers cannot use to reconstruct the removed text. A rollback cannot restore the removed snapshots or excerpts.
 
-## Open questions
+## Approval decision
 
 ### Should older receipts lose their full authored snapshots?
 
 - Clear the authored snapshots and source excerpts through the redacted revision. This covers typed fields, truncated copies and imported history at the cost of some benign context.
 - Clear only fields identified as removed in the latest comparison. This keeps more context, but older copies can differ in format, wording or truncation.
 
-**Recommendation** — Clear the full authored snapshots and source excerpts through the redacted revision, as specified in this draft. Preserve response metadata and written feedback.
+**Approved** — Clear the full authored snapshots and source excerpts through the redacted revision. Preserve response metadata and written feedback.

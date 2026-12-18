@@ -22,7 +22,7 @@
   // Show the Tasks tab only when the embedding host configures a task kind.
   const TABS=T.taskKind?L.TABS:L.TABS.filter(kind=>kind!=='task');
   const {examplePrompt,reviewCommand,localHost,domainHost}=document.body.dataset;
-  const storage={read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},save(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{if(!finished)$('summary').textContent='Draft storage unavailable. Copy responses before leaving.';}}};
+  const storage={read(key){try{return JSON.parse(localStorage.getItem(key));}catch{return null;}},save(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch{if(!finished)$('summary').textContent='Draft storage unavailable. Copy responses before leaving.';return false;}}};
   // A host's frame cannot be closed from here, and pages that refuse framing would show blank in it.
   const framed=window.top!==window.self;
   const principalKey='review.principal',returnKey='review.return-link';
@@ -77,21 +77,25 @@
   const queued=()=>Object.values(records).filter(isQueued);
   const deferredCount=()=>Object.values(records).filter(r=>r.role===selected&&!r.closed&&!r.unavailable&&r.item.deferred_at).length;
   const attention=r=>!r.item.deferred_at&&!r.recovery&&!r.closed&&!r.unavailable&&(r.changed||r.attention);
-  const ready=r=>!!r.draft.sent||!r.changed&&L.valid(r.item,r.draft);
+  const ready=r=>!r.draft.sentRedacted&&(!!r.draft.sent||!r.changed&&L.valid(r.item,r.draft));
   // A queued draft was never sent, so its label must not say the human answered.
   const changeLabel='Draft needs review',reopenedLabel='Changed after you answered';
   // The latest authored comparison, fetched on demand and keyed by the revision it describes.
   const changeCache=new Map(),changeOpen=new Map();
+  const redactions=new Map();
   const changeKey=i=>`${i.id}:${i.change_revision}`;
+  const comparisonRedacted=i=>i.change_redacted||redactions.has(i.id)&&i.change_revision<=redactions.get(i.id)+1;
   function loadChange(i){
     const k=changeKey(i);let entry=changeCache.get(k);
     if(entry&&entry.state!=='error')return entry;
     entry={state:'loading'};changeCache.set(k,entry);
     api('/items/'+i.id+'/change').then(change=>{
+      if(change?.redacted&&change.revision===i.change_revision){entry.state='redacted';return;}
       // A newer edit superseded this one; the next snapshot brings its key.
       if(change?.after?.revision!==i.change_revision){entry.state='stale';return;}
       entry.state='ready';entry.change=change;
     },()=>{entry.state='error';}).finally(()=>{
+      if(changeCache.get(k)!==entry)return;
       for(const region of document.querySelectorAll(`[data-change-key="${CSS.escape(k)}"]`))paintChange(region,entry,region.changeDefinition,region.changeItem);
     });
     return entry;
@@ -102,9 +106,32 @@
       if(entry.change.note){const note=el('p','change-note');note.append(el('strong','','Author’s note: '));note.append(pathText('span',entry.change.note));nodes.push(note);}
       nodes.push(globalThis.BoardChanges.render(entry.change,definition,el));
       region.replaceChildren(...nodes);
+    }else if(entry.state==='redacted'){
+      region.replaceChildren(el('p','subtle','Previous version redacted'));
     }else if(entry.state==='error'){
       region.replaceChildren(el('p','subtle','The previous version is unavailable.'),button('Try again',()=>paintChange(region,loadChange(i),definition,i),'btn ghost'));
     }else region.replaceChildren(el('p','subtle',entry.state==='stale'?'The item changed again. Refreshing…':'Loading the previous version…'));
+  }
+  async function redactComparison(item){
+    if(busy||expired||!session?.can_respond)return;
+    if(!window.confirm('Permanently redact the previous version and its stored copies?'))return;
+    busy=true;generation++;
+    try{
+      const raw=await api('/items/'+item.id,'PATCH',{expected_revision:item.revision,redact_previous:true});
+      const current=T.item(raw,item.definition);
+      observeRedaction(current);
+      for(const r of Object.values(records)){
+        if(r.item.id!==item.id)continue;
+        cleanDraftRedaction(r,current);
+        r.item=current;
+      }
+      if(historyRequest?.items)historyRequest.items=historyRequest.items.map(i=>i.id===item.id?current:i);
+      persist();
+      render(new Set([key(item.board_id,item.id)]));
+      reconcile(await snapshot());
+    }catch(e){
+      message(e.status===409?'The item changed. Refresh and try again.':'Could not refresh the item after requesting redaction.');
+    }finally{busy=false;refreshPending=true;render();applyPendingLaunch();scheduleRefresh();}
   }
   // The stale earlier answer of a reopened decision, and the latest edit's comparison.
   function changeBlock(i,k,{pending=false}={}){
@@ -118,7 +145,10 @@
       box.append(el('p','subtle','It answered an earlier version and no longer counts. Review the changes and answer again.'));
       wrap.append(box);
     }
-    if(i.change_revision&&(i.change_after_read||pending)){
+    const redacted=comparisonRedacted(i);
+    if(redacted){
+      wrap.append(el('p','subtle','Previous version redacted'));
+    }else if(i.change_revision&&(i.change_after_read||pending)){
       const remembered=`${k}|${changeKey(i)}|${pending}`,details=el('details','change-compare'),open=changeOpen.get(remembered)??pending;
       details.append(el('summary','',pending?'What changed':'Previous version'));
       const region=el('div','change-region');region.dataset.changeKey=changeKey(i);region.changeDefinition=i.definition;region.changeItem=i;
@@ -126,6 +156,11 @@
       if(open)paintChange(region,loadChange(i),i.definition,i);
       details.ontoggle=()=>{changeOpen.set(remembered,details.open);if(details.open)paintChange(region,loadChange(i),i.definition,i);};
       wrap.append(details);
+    }
+    if(i.change_revision&&!redacted&&session?.can_respond){
+      const control=button('Redact previous version',()=>redactComparison(i),'clear');
+      control.disabled=busy;
+      wrap.append(control);
     }
     return wrap.children.length?wrap:null;
   }
@@ -220,7 +255,7 @@
   function saveSelection(type,comment){
     const pending=composer||selectionDraft,r=records[pending?.record];if(!r||r.closed||r.draft.sent||busy||expired||!session?.can_respond)return;
     if(pending.revision!==r.item.revision){
-      const old=r.draft.stale;r.draft.stale={revision:pending.revision,note:old?.note||r.draft.note,annotations:[...(old?.annotations||[]),{...pending,type,comment}]};
+      retainStaleAnnotations(r.draft,pending.revision,[{...pending,type,comment}]);
       composer=null;selectionDraft=null;toolbar.hidden=true;persist();render();message('The item changed. Your feedback is kept in a stale draft; review it before sending.');return;
     }
     if((type==='COMMENT'&&!comment.trim())||new TextEncoder().encode(comment).length>4096||(!pending.annotation_id&&anns(r).length>=20)){
@@ -303,7 +338,9 @@
   function persist(){
     if(!principal)return;
     const drafts=Object.fromEntries(Object.entries(records).filter(([,r])=>r.draft.sent||r.draft.choice||r.draft.action||r.draft.note||r.draft.stale||anns(r).length));
-    storage.save(storedKey(),drafts);
+    if(storage.save(storedKey(),drafts)&&redactions.size){
+      try{localStorage.removeItem(`review.drafts.${principal}`);}catch{}
+    }
   }
   function loadDrafts(){
     if(!principal)return {};
@@ -373,7 +410,7 @@
   }
   function update(){
     if(finished)return;
-    const q=queued(),invalid=q.some(r=>!ready(r));
+    const q=queued(),invalid=q.some(r=>!ready(r)),recovering=q.some(r=>r.draft.sentRedacted);
     const boards=railRows().length,queuedBoards=new Set(q.map(r=>r.role)).size;
     $('tally').textContent=`${q.length} queued · ${boards} ${boards===1?'board':'boards'}`;$('tally').dataset.queued=String(!!q.length);
     $('submit').disabled=busy||answering||expired||!session?.can_respond||!q.length||invalid;
@@ -381,13 +418,13 @@
     $('copy').disabled=answering;
     $('submit-close').disabled=$('submit').disabled;
     // A disabled Submit says why in its tooltip.
-    const blocked=busy?'Sending your responses…':expired?'Your session expired. Open Decide again from your agent.':answering?'Finish the answer you are writing first.':!session?.can_respond?'This session can view the board but cannot respond.':!q.length?'Nothing is queued. Choose a response on a card first.':q.some(r=>r.changed&&!r.draft.sent)?'An item changed after you chose a response. Review it and reconfirm.':invalid?'Add the required notes before submitting.':'';
+    const blocked=busy?'Sending your responses…':expired?'Your session expired. Open Decide again from your agent.':answering?'Finish the answer you are writing first.':!session?.can_respond?'This session can view the board but cannot respond.':!q.length?'Nothing is queued. Choose a response on a card first.':recovering?'Checking whether a response was sent before redaction.':q.some(r=>r.changed&&!r.draft.sent)?'An item changed after you chose a response. Review it and reconfirm.':invalid?'Add the required notes before submitting.':'';
     $('submit').dataset.tip=blocked||'Send queued responses. Unselected items stay open.';
     $('submit-close').dataset.tip=blocked||'Send, then close this tab';
     const compact=compactQueue.matches,empty=!q.length;
     $('submit').querySelector('.label').textContent=busy?'Sending…':compact?`Submit (${q.length})`:'Submit';
     $('submit-close').querySelector('.label').textContent=busy?'Sending…':'Submit & close';
-    $('queued-description').textContent=q.some(r=>r.changed&&!r.draft.sent)?'Review changed items before submitting.':invalid?'Add required notes before submitting.':q.length?`${q.length} ${q.length===1?'action':'actions'} across ${queuedBoards} ${queuedBoards===1?'board':'boards'}. Unselected items stay open.`:'Only selected actions are submitted. Everything else stays open.';
+    $('queued-description').textContent=recovering?'Checking whether a response was sent before redaction.':q.some(r=>r.changed&&!r.draft.sent)?'Review changed items before submitting.':invalid?'Add required notes before submitting.':q.length?`${q.length} ${q.length===1?'action':'actions'} across ${queuedBoards} ${queuedBoards===1?'board':'boards'}. Unselected items stay open.`:'Only selected actions are submitted. Everything else stays open.';
     $('submit').hidden=compact&&empty;
     $('queue-empty').hidden=!compact||!empty;
     $('review').hidden=$('copy').hidden=$('submit-close').hidden=$('queued-description').hidden=compact&&empty;
@@ -731,6 +768,7 @@
     }
     const region=$('board-history');
     if(historyRequest!==result||!region||finished||expired)return;
+    for(const item of result.items||[])observeRedaction(item);
     renderHistory(region,result);
     if(focusHistory&&revealFocus(focusHistory))focusHistory=0;
   }
@@ -1176,34 +1214,119 @@
       r.changed=true;
     }
     if(anns(r).length&&!d.sent){
-      d.stale={revision,note:d.note,annotations:anns(r)};
+      retainStaleAnnotations(d,revision,anns(r));
       d.annotations=[];
     }
+  }
+  function retainStaleAnnotations(d,revision,annotations){
+    const old=d.stale;
+    const previous=(old?.annotations||[]).map(a=>({...a,revision:a.revision??old.revision}));
+    d.stale={revision,note:old?.note||d.note,
+      annotations:[...previous,...annotations.map(a=>({...a,revision:a.revision??revision}))]};
   }
   function saveClosedComposer(k,r){
     if(composer?.record!==k)return;
     if(composer.comment.length){
-      const d=r.draft,old=d.stale;
-      d.stale={revision:composer.revision,note:old?.note||d.note,annotations:[...(old?.annotations||[]),composer]};
+      retainStaleAnnotations(r.draft,composer.revision,[composer]);
     }
     composer=null;selectionDraft=null;toolbar.hidden=true;
   }
+  function observeRedaction(item){
+    const through=item.redacted_through_revision;
+    if(!through||through<=(redactions.get(item.id)||0))return;
+    redactions.set(item.id,through);
+    for(const cached of changeCache.keys()){
+      const [id,revision]=cached.split(':').map(Number);
+      if(id===item.id&&revision<=through+1)changeCache.delete(cached);
+    }
+    const fallback=$('copy-fallback');
+    fallback.value='';fallback.hidden=true;
+  }
+  const receiptLookups=new WeakSet();
+  async function recoverRedactedResponse(r,d,sent){
+    if(receiptLookups.has(d))return;
+    receiptLookups.add(d);
+    try{
+      const receipt=await api(base(r.role)+'/receipts/'+encodeURIComponent(sent.action_id),'GET',undefined,AbortSignal.timeout(5000));
+      if(r.draft!==d||receipt.item?.id!==r.item.id||receipt.action_id!==sent.action_id)return;
+      // The receipt confirms the frozen payload only. Keep feedback that was
+      // already moved to recovery and never sent with it.
+      r.draft={...draft(),note:d.note===sent.note?'':d.note,...(d.stale?{stale:d.stale}:{})};
+      if(r.closed)recover(r);else forgetEdit(r);
+      r.status='Response sent';
+    }catch(e){
+      if(e.status!==404||r.draft!==d)return;
+      delete d.sent;delete d.sentRedacted;
+      if(r.closed)recover(r);
+    }finally{
+      receiptLookups.delete(d);
+      if(!finished&&!expired){persist();render(new Set([key(r.role,r.item.id)]));}
+    }
+  }
+  function cleanDraftRedaction(r,item){
+    const through=item.redacted_through_revision;
+    if(!through)return false;
+    const k=key(r.role,r.item.id),d=r.draft;
+    const covered=revision=>!revision||revision<=through;
+    const scrub=({quote,prefix,suffix,selected_text_hash,...a})=>a;
+    const hasSource=a=>a.quote!==undefined||a.prefix!==undefined||a.suffix!==undefined||a.selected_text_hash!==undefined;
+    const oldAnnotations=covered(r.item.revision)?anns(r):[];
+    const oldComposer=composer?.record===k&&covered(composer.revision)?composer:null;
+    let changed=false;
+    if(oldAnnotations.length||oldComposer){
+      retainStaleAnnotations(d,r.item.revision,[...oldAnnotations.map(scrub),...(oldComposer?.comment?[scrub(oldComposer)]:[])]);
+      d.annotations=[];
+      if(d.implicit&&!d.note.trim()&&!d.choice){delete d.action;delete d.implicit;}
+      if(oldComposer)composer=null;
+      changed=true;
+    }
+    if(d.stale?.annotations?.some(a=>covered(a.revision??d.stale.revision)&&hasSource(a))){
+      d.stale.annotations=d.stale.annotations.map(a=>covered(a.revision??d.stale.revision)?scrub(a):a);
+      changed=true;
+    }
+    if(selectionDraft?.record===k&&covered(selectionDraft.revision)){
+      selectionDraft=null;toolbar.hidden=true;changed=true;
+    }
+    if(r.previousChoice&&covered(r.changedFrom)){delete r.previousChoice;changed=true;}
+    if(d.sent&&covered(d.sent.expected_revision)&&d.sent.annotations?.length){
+      delete d.sent.annotations;d.sentRedacted=true;changed=true;
+    }
+    if(d.sentRedacted&&d.sent)void recoverRedactedResponse(r,d,d.sent);
+    return changed;
+  }
   function reconcile(next,{live=false,initial=false,paint=true}={}){
     const signature=JSON.stringify(next);
-    if(live&&acceptedSnapshot===signature&&(!historyRequest||historyRequest.cursor===eventCursors.get(historyRequest.role)))return;
+    if(live&&acceptedSnapshot===signature&&(!historyRequest||historyRequest.cursor===eventCursors.get(historyRequest.role))){
+      for(const r of Object.values(records)){
+        if(r.draft.sentRedacted&&r.draft.sent)void recoverRedactedResponse(r,r.draft,r.draft.sent);
+      }
+      return;
+    }
     rows=next.rows.filter(row=>!next.unavailable.includes(row.board_id));acceptedSnapshot=signature;
     archivedRows=next.archived||[];
     taskBoards.clear();
     for(const board of next.boards)taskBoards.set(board.role,board.items.filter(item=>item.kind===T.taskKind&&!item.terminal));
     const changed=new Set(),archivedIds=new Set(archivedRows.map(row=>row.board_id));
     const latest=new Map(next.boards.flatMap(b=>L.order(b.items.filter(item=>!item.terminal&&item.kind!==T.taskKind)).map(item=>[key(b.role,item.id),{role:b.role,item}])));
+    const historical=new Map((next.retainedItems||[]).map(item=>[key(item.board_id,item.id),item]));
+    for(const {item} of latest.values())observeRedaction(item);
+    for(const item of historical.values())observeRedaction(item);
     for(const [k,r] of Object.entries(records)){
-      if(archivedIds.has(r.role)){r.archived=true;continue;}
+      if(archivedIds.has(r.role)){
+        r.archived=true;
+        const item=historical.get(k);
+        if(item?.redacted_through_revision){
+          cleanDraftRedaction(r,item);
+          if(r.item.revision<=item.redacted_through_revision)r.item=item;
+        }
+        continue;
+      }
       if(r.archived){delete r.archived;changed.add(k);}
       if(r.status?.startsWith('Item changed.')){r.attention=true;r.status='Item changed. Review this version and choose your response again.';}
       if(r.status==='invalid'){r.attention=true;r.status='Could not save this response. Check it and try again.';}
       const unavailable=!rowFor(r.role)||next.unavailable.includes(r.role);
       const current=latest.get(k);
+      const redaction=current?.item||historical.get(k);
       // A fresh install reuses board and item IDs. A draft saved for another item with the same ID is stale.
       if(current&&r.item.created_at&&current.item.created_at&&r.item.created_at!==current.item.created_at){
         delete records[k];changed.add(k);
@@ -1212,6 +1335,12 @@
       if(unavailable||!current){
         if(!r.closed||!!r.unavailable!==unavailable)changed.add(k);
         saveClosedComposer(k,r);
+        if(redaction?.redacted_through_revision){
+          if(cleanDraftRedaction(r,redaction))changed.add(k);
+          if(r.item.revision<=redaction.redacted_through_revision){
+            r.item=redaction;changed.add(k);
+          }
+        }
         if(!initial&&!unavailable&&!r.closed&&r.role===selected)r.elsewhere=true;
         if(initial||unavailable)delete r.elsewhere;
         if(!r.closed||initial||unavailable)recover(r);
@@ -1219,7 +1348,11 @@
         continue;
       }
       const owner=rowFor(r.role),item=current.item;
-      if(r.closed&&!r.elsewhere&&!r.unavailable&&(r.recovery||r.status&&r.item.revision===item.revision))continue;
+      if(r.closed&&!r.elsewhere&&!r.unavailable&&(r.recovery||r.status&&r.item.revision===item.revision)){
+        if(cleanDraftRedaction(r,item))changed.add(k);
+        if(r.item.revision<=item.redacted_through_revision){r.item=item;changed.add(k);}
+        continue;
+      }
       if(r.closed||r.unavailable||JSON.stringify(r.item)!==JSON.stringify(item))changed.add(k);
       const previous=r.item.revision;
       const edited=previous!==item.revision;
@@ -1230,6 +1363,7 @@
         delete r.legacy;
       }
       if(edited&&(r.draft.choice||r.draft.action||r.draft.note.length||anns(r).length||composer?.record===k))flagLiveEdit(r,previous);
+      if(cleanDraftRedaction(r,item))changed.add(k);
       if(!edited&&composer?.record===k&&composer.revision===previous)composer.revision=item.revision;
       if(selectionDraft?.record===k){
         if(edited&&!composer){toolbar.hidden=true;selectionDraft=null;}
@@ -1269,6 +1403,14 @@
   async function snapshot(){
     const epoch=generation;
     const {cursors,...next}=await T.snapshot(path=>api(path,'GET',undefined,AbortSignal.timeout(10000)));
+    const listed=new Set(next.boards.flatMap(board=>board.items.map(item=>item.id)));
+    const scoped=new Set([...cursors.keys(),...next.archived.map(row=>row.board_id)]);
+    const retained=Object.values(records).filter(r=>scoped.has(r.role)&&!listed.has(r.item.id)&&
+      (r.draft.note||r.draft.stale||r.draft.sent||anns(r).length));
+    next.retainedItems=(await Promise.all(retained.map(async r=>{
+      try{return T.item(await api('/items/'+r.item.id,'GET',undefined,AbortSignal.timeout(5000)),r.item.definition);}
+      catch{return null;} // Retain the draft and check its metadata on the next refresh.
+    }))).filter(Boolean);
     if(epoch!==generation)throw Error('Board request superseded');
     eventCursors=cursors;
     return next;

@@ -74,6 +74,7 @@ func (s *Service) importItem(ctx context.Context, tx *sql.Tx, a access, input Im
 	fingerprint := sha256.Sum256(raw)
 	// An import carries no comparison, so it cannot claim one. A closed item has no stale answer.
 	i.ChangeRevision, i.ChangeUnread, i.ChangeAfterRead = 0, false, false
+	i.ChangeRedacted, i.RedactedThroughRevision = false, 0
 	if i.Terminal {
 		i.PriorAnswer = nil
 	}

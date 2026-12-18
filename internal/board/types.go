@@ -148,6 +148,9 @@ type Item struct {
 	ResolvedBy         string                     `json:"resolved_by,omitempty"`
 	ResolvedByRole     Role                       `json:"resolved_by_role,omitempty"`
 	Annotations        []Annotation               `json:"annotations,omitempty"`
+
+	AnnotationSourcesRedacted bool `json:"annotation_sources_redacted,omitempty"`
+
 	// ChangeRevision is the revision produced by the latest authored edit that
 	// has a comparison. Zero means the item has none.
 	ChangeRevision int64 `json:"change_revision,omitempty"`
@@ -156,7 +159,9 @@ type Item struct {
 	ChangeUnread bool `json:"change_unread,omitempty"`
 	// ChangeAfterRead reports that the latest authored edit came after the
 	// reviewer had seen the item, so the comparison is shown to them.
-	ChangeAfterRead bool `json:"change_after_read,omitempty"`
+	ChangeAfterRead         bool  `json:"change_after_read,omitempty"`
+	ChangeRedacted          bool  `json:"change_redacted,omitempty"`
+	RedactedThroughRevision int64 `json:"redacted_through_revision,omitempty"`
 	// PriorAnswer is the answer a reopened decision had before its author revised it.
 	PriorAnswer *PriorAnswer `json:"prior_answer,omitempty"`
 }
@@ -191,10 +196,12 @@ type ItemVersion struct {
 // ItemChange compares the version before an item's latest authored edit with
 // the version that edit produced.
 type ItemChange struct {
-	ItemID int64       `json:"item_id"`
-	Before ItemVersion `json:"before"`
-	After  ItemVersion `json:"after"`
-	Note   string      `json:"note,omitempty"`
+	ItemID   int64       `json:"item_id"`
+	Before   ItemVersion `json:"before,omitzero"`
+	After    ItemVersion `json:"after,omitzero"`
+	Redacted bool        `json:"redacted,omitempty"`
+	Revision int64       `json:"revision,omitempty"`
+	Note     string      `json:"note,omitempty"`
 	// Reopened reports that the edit reopened an answered decision.
 	Reopened bool      `json:"reopened,omitempty"`
 	At       time.Time `json:"at"`
@@ -229,6 +236,7 @@ type UpdateInput struct {
 	// ReopenAnswered reopens a decision a human has answered. It needs a
 	// material edit and keeps the earlier answer as stale history.
 	ReopenAnswered bool `json:"reopen_answered,omitempty" jsonschema:"Set true with a material edit to reopen a decision the human already answered. The earlier answer is kept and shown as stale."`
+	RedactPrevious bool `json:"redact_previous,omitempty" jsonschema:"Remove the previous version and covered historical copies. Use with the edit that removes sensitive text or by itself to redact an existing comparison."`
 }
 
 // OrderRecentTerminal selects terminal items by finish time and then ID, descending.
@@ -318,6 +326,9 @@ type Receipt struct {
 	Actor              string              `json:"actor"`
 	RelayedBy          string              `json:"relayed_by,omitempty"`
 	At                 time.Time           `json:"at"`
+
+	ItemRedacted              bool `json:"item_redacted,omitempty"`
+	AnnotationSourcesRedacted bool `json:"annotation_sources_redacted,omitempty"`
 }
 
 type Event struct {

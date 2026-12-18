@@ -4,7 +4,7 @@ const { chromium } = require("playwright");
 
 async function main() {
   const fixture = JSON.parse(fs.readFileSync(0, "utf8"));
-  const { admin, custom, edited, launch, queued, readEdit, reopened, revised, sameTab, unseen } = fixture;
+  const { admin, custom, edited, launch, queued, readEdit, redactLive, reopened, revised, sameTab, unseen } = fixture;
   const browser = await chromium.launch({ executablePath: fixture.executablePath || undefined, timeout: 10_000 });
   try {
     const page = await browser.newPage();
@@ -153,6 +153,89 @@ async function main() {
     const history = page.locator("#board-history #decision-" + edited.id);
     await history.locator("summary", { hasText: "Previous version" }).click();
     await history.getByText("Removed option: Immediate").waitFor();
+    page.once("dialog", dialog => dialog.dismiss());
+    await history.getByRole("button", { name: "Redact previous version" }).click();
+    await history.getByText("Removed option: Immediate").waitFor();
+    page.once("dialog", dialog => dialog.accept());
+    await history.getByRole("button", { name: "Redact previous version" }).click();
+    await history.getByText("Previous version redacted", { exact: true }).waitFor();
+    assert.doesNotMatch(await history.textContent(), /Removed option: Immediate/);
+
+    await page.getByRole("button", { name: "Board actions" }).click();
+    await page.getByRole("menuitem", { name: "Hide history" }).click();
+    const annotate = async comment => {
+      const bodyField = card(redactLive).locator('[data-field="body"]');
+      await bodyField.focus();
+      await bodyField.press("Enter");
+      await page.locator("#selection-toolbar").getByRole("button", { name: "Comment", exact: true }).click();
+      const composer = page.locator("#annotation-panel .annotation-composer");
+      await composer.getByRole("textbox", { name: "Comment" }).fill(comment);
+      await composer.getByRole("button", { name: "Save comment" }).click();
+    };
+    await annotate("This is my own feedback.");
+    const draftStorage = () => page.evaluate(() => Object.entries(localStorage)
+      .filter(([key]) => key.startsWith("review.port.drafts.")).map(([, value]) => value).join(""));
+    assert.match(await draftStorage(), /private-draft-excerpt/, "the persisted draft originally captured an authored quote");
+    const redactURL = new URL("/api/v1/items/" + redactLive.id, launch).href;
+    let captured, release, delivered;
+    const capturedComparison = new Promise(resolve => { captured = resolve; });
+    const releaseComparison = new Promise(resolve => { release = resolve; });
+    const deliveredComparison = new Promise(resolve => { delivered = resolve; });
+    await page.route(redactURL + "/change", async route => {
+      const old = await route.fetch();
+      captured(await old.json());
+      await releaseComparison;
+      try { await route.fulfill({ response: old }); }
+      finally { delivered(); }
+    });
+    const edit = await page.request.patch(redactURL, {
+      headers: { Authorization: "Bearer " + admin, Cookie: "" },
+      data: { expected_revision: redactLive.revision, body: "Public text" },
+    });
+    assert.equal(edit.status(), 200);
+    await card(redactLive).locator("details.change-compare[open]").waitFor();
+    assert.equal((await capturedComparison).before.body, "private-draft-excerpt");
+    const redact = await page.request.patch(redactURL, {
+      headers: { Authorization: "Bearer " + admin, Cookie: "" },
+      data: { expected_revision: (await edit.json()).revision, redact_previous: true },
+    });
+    assert.equal(redact.status(), 200);
+    await card(redactLive).getByText("Previous version redacted", { exact: true }).waitFor();
+    release();
+    await deliveredComparison;
+    await page.unroute(redactURL + "/change");
+    for (const reload of [false, true]) {
+      if (reload) await page.reload();
+      await card(redactLive).getByText("Previous version redacted", { exact: true }).waitFor();
+      assert.doesNotMatch(await card(redactLive).textContent(), /private-draft-excerpt/);
+      const drafts = await draftStorage();
+      assert.doesNotMatch(drafts, /private-draft-excerpt/);
+      assert.match(drafts, /This is my own feedback/);
+    }
+    // Also cover a saved draft containing stale and current annotations together.
+    // Decide's controls require resolving the stale draft before making a new selection.
+    await page.evaluate(id => {
+      const storageKey = Object.keys(localStorage).find(key => key.startsWith("review.port.drafts."));
+      const drafts = JSON.parse(localStorage.getItem(storageKey));
+      const record = Object.values(drafts).find(draft => draft.item.id === id);
+      record.draft.annotations = [{ annotation_id: "current-source", type: "COMMENT", quote: record.item.body,
+        start_path: "body", end_path: "body", start_offset: 0, end_offset: record.item.body.length,
+        revision: record.item.revision, comment: "Feedback on the second version." }];
+      localStorage.setItem(storageKey, JSON.stringify(drafts));
+    }, redactLive.id);
+    await page.reload();
+    await card(redactLive).getByText("Previous version redacted", { exact: true }).waitFor();
+    assert.match(await draftStorage(), /Feedback on the second version/);
+    const second = await page.request.patch(redactURL, {
+      headers: { Authorization: "Bearer " + admin, Cookie: "" },
+      data: { expected_revision: (await redact.json()).revision, redact_previous: true, body: "Final text" },
+    });
+    assert.equal(second.status(), 200);
+    await card(redactLive).getByText("Final text", { exact: true }).waitFor();
+    const newerDrafts = await draftStorage();
+    assert.match(newerDrafts, /This is my own feedback/);
+    assert.match(newerDrafts, /Feedback on the second version/);
+    assert.doesNotMatch(newerDrafts, /private-draft-excerpt|Public text/);
 
     // Option order, reason and answer-note rule changes are described; long unchanged runs fold.
     const described = await page.evaluate(() => {

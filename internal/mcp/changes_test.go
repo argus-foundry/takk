@@ -10,7 +10,7 @@ import (
 
 func TestUpdateExplainsChanges(t *testing.T) {
 	f := setup(t)
-	_, session := startHTTP(t, f)
+	server, session := startHTTP(t, f)
 	catalog, err := session.ListTools(t.Context(), nil)
 	must(t, err)
 	for _, tool := range catalog.Tools {
@@ -23,7 +23,7 @@ func TestUpdateExplainsChanges(t *testing.T) {
 			}
 		}
 		schema := strings.ToLower(must2(t, tool.InputSchema))
-		for _, property := range []string{`"change_note"`, `"reopen_answered"`} {
+		for _, property := range []string{`"change_note"`, `"reopen_answered"`, `"redact_previous"`} {
 			if !strings.Contains(schema, property) {
 				t.Errorf("board_update schema lacks %s", property)
 			}
@@ -64,6 +64,12 @@ func TestUpdateExplainsChanges(t *testing.T) {
 		"body": "Revised", "reopen_answered": true, "change_note": "The pilot data changed the tradeoff."}))
 	if reopened.Terminal || reopened.PriorAnswer == nil || reopened.PriorAnswer.ChoiceLabel != "Immediate" || !reopened.PriorAnswer.Stale {
 		t.Fatalf("reopened = %+v", reopened)
+	}
+	human := connectHTTP(t, server, f.human.Secret)
+	requireError(t, call(t, human, "board_update", args{"item_id": decision.ID, "expected_revision": reopened.Revision, "redact_previous": true}), board.ErrForbidden.Error())
+	redacted := output[board.Item](t, call(t, session, "board_update", args{"item_id": decision.ID, "expected_revision": reopened.Revision, "redact_previous": true}))
+	if !redacted.ChangeRedacted || redacted.Revision != reopened.Revision || redacted.PriorAnswer.ChoiceLabel != "" {
+		t.Fatalf("redacted = %+v", redacted)
 	}
 }
 

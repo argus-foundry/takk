@@ -73,20 +73,26 @@ func (s *Service) ItemChange(ctx context.Context, cred Credential, itemID int64)
 		if err != nil {
 			return ItemChange{}, err
 		}
-		var raw sql.NullString
-		if err := tx.QueryRowContext(ctx, `SELECT json_extract(payload,'`+changeRecordPath+`') FROM items WHERE id=? AND board_id=?`, i.ID, i.BoardID).Scan(&raw); err != nil {
-			return ItemChange{}, err
-		}
-		if !raw.Valid || i.ChangeRevision == 0 {
-			return ItemChange{}, ErrNotFound
-		}
-		var change ItemChange
-		if err := json.Unmarshal([]byte(raw.String), &change); err != nil {
-			return ItemChange{}, err
-		}
+		change, err := readChange(ctx, tx, i)
 		change.Pending = i.ChangeUnread && !i.Terminal
-		return change, nil
+		return change, err
 	})
+}
+
+func readChange(ctx context.Context, tx *sql.Tx, i Item) (ItemChange, error) {
+	if i.ChangeRevision == 0 {
+		return ItemChange{}, ErrNotFound
+	}
+	var raw sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT json_extract(payload,'`+changeRecordPath+`') FROM items WHERE id=? AND board_id=?`, i.ID, i.BoardID).Scan(&raw); err != nil {
+		return ItemChange{}, err
+	}
+	if !raw.Valid {
+		return ItemChange{}, ErrNotFound
+	}
+	var change ItemChange
+	err := json.Unmarshal([]byte(raw.String), &change)
+	return change, err
 }
 
 // reopenable reports whether a terminal item is a built-in decision whose

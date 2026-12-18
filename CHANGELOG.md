@@ -4,6 +4,10 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Authors can redact an item's previous version with `redact_previous` in `board_update` or REST item PATCH. Decide reviewers can use **Redact previous version** from open cards and closed history. Redaction also clears covered copies in receipts and inbox summaries while preserving response outcomes and written feedback. [#85](https://github.com/argus-foundry/takk/pull/85)
+
 ## [1.5.0] - 2026-12-17
 
 ### Added

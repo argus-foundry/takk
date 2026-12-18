@@ -62,7 +62,7 @@ func MountWithRootRedirect(mux *http.ServeMux, service *board.Service, redirectR
 	route("POST /boards/{board}/responses", "board", true, s.respond)
 	route("GET /boards/{board}/receipts/{action}", "board", true, s.receipt)
 	route("GET /items/{item}", "item", true, s.getItem)
-	route("PATCH /items/{item}", "item", false, s.updateItem)
+	route("PATCH /items/{item}", "item", true, s.updateItem)
 	route("PATCH /items/{item}/attention", "item", true, s.setAttention)
 	route("GET /items/{item}/change", "item", true, s.itemChange)
 	route("GET /items/{item}/kind", "item", true, s.itemKind)

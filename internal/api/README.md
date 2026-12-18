@@ -33,8 +33,8 @@ use `Cache-Control: no-store`. Errors are objects with `code` and `message`.
 | `POST /boards/{board}/items` | `{kind, subject, body, fields?, assignee?, actor?}`. Returns the created item with status 201. |
 | `GET /items/{item}` | Returns the complete item, including its current `revision` and pinned `kind_version`. |
 | `GET /items/{item}/kind` | Returns the pinned kind definition. |
-| `PATCH /items/{item}` | `{expected_revision, subject?, body?, fields?, actor?, change_note?, reopen_answered?, kind?, force_refresh?, integration_only_update?, expected_generation?}`. A null field value removes the field. Returns the updated item. |
-| `GET /items/{item}/change` | Returns the latest authored comparison `{item_id, before, after, note?, reopened?, at, pending}` under the same visibility rules as `GET /items/{item}`. Each side carries its `revision`, `kind`, `kind_version`, `subject`, `body` and authored `fields`. Returns 404 when the item has no recorded edit. |
+| `PATCH /items/{item}` | `{expected_revision, subject?, body?, fields?, actor?, change_note?, reopen_answered?, redact_previous?, kind?, force_refresh?, integration_only_update?, expected_generation?}`. A null field value removes the field. Returns the updated item. |
+| `GET /items/{item}/change` | Returns the latest authored comparison `{item_id, before, after, note?, reopened?, at, pending}` under the same visibility rules as `GET /items/{item}`. Each side carries its `revision`, `kind`, `kind_version`, `subject`, `body` and authored `fields`. A redacted response contains `redacted: true` and the comparison `revision` and omits `before`, `after` and `note`. Returns 404 when the item has no recorded edit. |
 | `PATCH /items/{item}/attention` | `{expected_revision, read}` marks read/unread, or `{expected_revision, deferred}` defers/restores. Accepts optional `as_human`. Returns the current item. |
 | `POST /items/{item}/migration` | `{expected_revision, kind_version, fields?}` migrates an item to the selected version of its kind. Returns the updated item. |
 | `POST /items/import` | Administrators submit `{items}` with up to 100 historical items in one transaction. Returns `{items}` in input order. |
@@ -87,13 +87,28 @@ decision. An edit before that records the comparison but sets neither flag.
 Marking the item read at its current revision acknowledges the edit and keeps
 the comparison.
 
+The item author can send `redact_previous: true` with the edit that removes
+sensitive content or send it alone with `expected_revision` after the edit.
+A human with response access can redact an existing comparison without editing
+current content. Redaction alone works on closed items and keeps the current
+item revision. The item and snapshots expose `change_redacted` for the latest
+comparison and `redacted_through_revision` for older covered revisions.
+
+Redaction clears older authored snapshots and source excerpts from receipts and
+removes copied subjects from inbox summaries. Affected receipts identify cleared
+item content with `item_redacted` and cleared annotation excerpts with
+`annotation_sources_redacted`. Response IDs, outcomes, written feedback and exact retry
+behavior are preserved. Retry returns the sanitized receipt. Redaction emits the
+content-free `change_redacted` item event.
+
 A built-in decision answered by a human is closed, and editing it returns
 HTTP 409. To revise it, send a material edit with `reopen_answered: true` and
 the update grant the edit needs. The same item returns to its initial state,
 unread, with `prior_answer` holding the earlier answer's `action_id`, the
 `revision` it answered (omitted when no receipt records it), `choice`, `choice_label`, `note`, `resolved_by`, `at`
-and `stale: true`. Its receipts and deliveries stay as they were, so retrying
-the original action ID replays the original receipt. A new answer needs a new
+and `stale: true`. A redacted earlier answer omits its copied option label.
+Retrying the original action ID replays its receipt, with any covered copies
+redacted. A new answer needs a new
 action ID and the current revision, and closing the item clears
 `prior_answer`. Reopening a deferred decision also restores it. Reopening
 without a material edit, on an open item, or with `kind`, `force_refresh` or
