@@ -8,14 +8,12 @@ import (
 	"fmt"
 	"image"
 	_ "image/gif"
-	_ "image/jpeg"
-	_ "image/png"
 	"time"
 
 	_ "golang.org/x/image/webp"
 )
 
-const MaxReplyImageBytes = 2 << 20
+const MaxReplyImageBytes = 25 << 20
 
 type ReplyAttachment struct {
 	ID        string `json:"id"`
@@ -143,6 +141,14 @@ func receiptImages(ctx context.Context, tx *sql.Tx, boardID int64, author, actio
 }
 
 func (s *Service) GetReplyImage(ctx context.Context, cred Credential, boardID int64, author, actionID, id string) (ReplyImage, error) {
+	return s.getReplyImage(ctx, cred, boardID, author, actionID, id, false)
+}
+
+func (s *Service) GetAgentReplyImage(ctx context.Context, cred Credential, boardID int64, author, actionID, id string) (ReplyImage, error) {
+	return s.getReplyImage(ctx, cred, boardID, author, actionID, id, true)
+}
+
+func (s *Service) getReplyImage(ctx context.Context, cred Credential, boardID int64, author, actionID, id string, forAgent bool) (ReplyImage, error) {
 	return authorized(ctx, s, cred, 0, func(tx *sql.Tx, a access) (ReplyImage, error) {
 		var image ReplyImage
 		author, err := s.receiptAccess(ctx, tx, a, boardID, author, actionID)
@@ -152,11 +158,29 @@ func (s *Service) GetReplyImage(ctx context.Context, cred Credential, boardID in
 		if !identifier.MatchString(id) {
 			return image, ErrInvalid
 		}
-		err = tx.QueryRowContext(ctx, `SELECT media_type,data FROM reply_attachments
-			WHERE board_id=? AND principal_id=? AND action_id=? AND id=?`, boardID, author, actionID, id).Scan(&image.MediaType, &image.Data)
+		const attachment = ` WHERE board_id=? AND principal_id=? AND action_id=? AND id=?`
+		var cached bool
+		if forAgent {
+			err = tx.QueryRowContext(ctx, `SELECT COALESCE(agent_media_type,media_type),
+				COALESCE(agent_data,data),agent_data IS NOT NULL FROM reply_attachments`+attachment,
+				boardID, author, actionID, id).Scan(&image.MediaType, &image.Data, &cached)
+		} else {
+			err = tx.QueryRowContext(ctx, `SELECT media_type,data FROM reply_attachments`+attachment,
+				boardID, author, actionID, id).Scan(&image.MediaType, &image.Data)
+		}
 		if errors.Is(err, sql.ErrNoRows) {
 			err = ErrNotFound
 		}
-		return image, err
+		if err != nil || !forAgent || cached {
+			return image, err
+		}
+		derived, err := deriveAgentReplyImage(image)
+		if err != nil || derived.Data == nil {
+			return image, err
+		}
+		// Keep the cache on the same row so redaction and cascades remove both copies.
+		_, err = tx.ExecContext(ctx, `UPDATE reply_attachments SET agent_media_type=?,agent_data=?`+attachment,
+			derived.MediaType, derived.Data, boardID, author, actionID, id)
+		return derived, err
 	})
 }

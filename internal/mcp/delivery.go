@@ -63,9 +63,9 @@ func addDeliveryTools(server toolServer, service *board.Service) {
 		func(ctx context.Context, cred board.Credential, in receiptInput) (board.Receipt, error) {
 			return service.GetReceipt(ctx, cred, in.BoardID, in.PrincipalID, in.ActionID)
 		})
-	addToolResult(server, "board_receipt_attachment", "Fetch one attached image using the receipt's board, submitting principal, action and attachment IDs.",
+	addToolResult(server, "board_receipt_attachment", "Fetch one attached image using the receipt's board, submitting principal, action and attachment IDs. Images are limited to 2048 pixels on the long edge and 3.5 MiB before base64 encoding.",
 		func(ctx context.Context, cred board.Credential, in imageInput) (*sdk.CallToolResult, any, error) {
-			image, err := service.GetReplyImage(ctx, cred, in.BoardID, in.PrincipalID, in.ActionID, in.AttachmentID)
+			image, err := service.GetAgentReplyImage(ctx, cred, in.BoardID, in.PrincipalID, in.ActionID, in.AttachmentID)
 			if err != nil {
 				return nil, nil, err
 			}

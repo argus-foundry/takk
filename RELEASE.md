@@ -118,6 +118,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.8.0
+
+Decide saves original screenshots up to 25 MiB within the canvas limits. Receipt links serve the original image, and MCP returns an image up to 2048 pixels on its long edge and 3.5 MiB before base64 encoding.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** can bump the module to `v1.8.0` to apply the SQLite migration on startup. Framed Decide proxies must accept the 25 MiB attachment PUT body.
+
 ### v1.7.1
 
 Decide uploads pasted screenshots in Safari when browser storage is unavailable. Draft images remain usable until the page closes or reloads.

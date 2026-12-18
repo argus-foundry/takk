@@ -308,4 +308,7 @@ CREATE TABLE reply_attachments (
 CREATE INDEX reply_attachments_receipt ON reply_attachments(board_id, principal_id, action_id, position);
 CREATE INDEX reply_attachments_item ON reply_attachments(board_id, item_id, revision);
 CREATE INDEX reply_attachments_expiry ON reply_attachments(expires_at) WHERE action_id IS NULL;
+`, `
+ALTER TABLE reply_attachments ADD COLUMN agent_media_type TEXT;
+ALTER TABLE reply_attachments ADD COLUMN agent_data BLOB;
 `}

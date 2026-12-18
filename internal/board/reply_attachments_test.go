@@ -64,6 +64,10 @@ func TestReplyImagesFollowReceiptAndRedaction(t *testing.T) {
 	if got.MediaType != "image/png" || !bytes.Equal(got.Data, pngBytes.Bytes()) {
 		t.Fatal("the image changed during delivery")
 	}
+	small := must(s.GetAgentReplyImage(ctx, agent, item.BoardID, author, reply.ActionID, "old-image"))
+	if small.MediaType != got.MediaType || !bytes.Equal(small.Data, got.Data) {
+		t.Fatal("the agent's small original changed")
+	}
 	if retry := must(s.Resolve(ctx, human, item.BoardID, reply)); !reflect.DeepEqual(retry, accepted) {
 		t.Fatalf("exact response retry differs: %+v vs %+v", retry, accepted)
 	}
@@ -82,5 +86,66 @@ func TestReplyImagesFollowReceiptAndRedaction(t *testing.T) {
 	after := must(s.Inbox(ctx, agent, item.BoardID, 10))
 	if len(after) != 1 || after[0].ID != notices[0].ID || after[0].Feedback[0].AttachmentCount != 0 {
 		t.Fatalf("redaction changed notice identity or kept images: %+v", after)
+	}
+}
+
+func TestDerivedReplyImageCacheFollowsOriginal(t *testing.T) {
+	var original bytes.Buffer
+	if err := png.Encode(&original, image.NewNRGBA(image.Rect(0, 0, 5000, 100))); err != nil {
+		t.Fatal(err)
+	}
+	for _, cleanup := range []string{"redact", "delete receipt"} {
+		t.Run(cleanup, func(t *testing.T) {
+			ctx := t.Context()
+			s, dbPath, agent, admin := fixture(t, board.ProjectMode)
+			item := must(s.Post(ctx, agent, 0, board.PostInput{Kind: "fyi", Subject: "Screenshot", Body: "Before"}))
+			reviewer := humanReviewer(t, s, admin, item.BoardID)
+			ticket := must(s.MintHumanTicket(ctx, reviewer, "", []int64{item.BoardID}))
+			session, _, err := s.ExchangeHumanTicket(ctx, ticket, "http://localhost")
+			if err != nil {
+				t.Fatal(err)
+			}
+			human := board.BrowserSession(session)
+			if err := s.StageReplyImage(ctx, human, item.BoardID, item.ID, item.Revision, "screen", original.Bytes()); err != nil {
+				t.Fatal(err)
+			}
+			accepted := must(s.Resolve(ctx, human, item.BoardID, board.Response{
+				ItemID: item.ID, ExpectedRevision: item.Revision, ActionID: "reply",
+				Action: "comment", AttachmentIDs: []string{"screen"},
+			}))
+			if accepted.Outcome != "commented" {
+				t.Fatalf("attach image: %+v", accepted)
+			}
+			author := accepted.Receipt.PrincipalID
+			fetch := func() (board.ReplyImage, error) {
+				return s.GetAgentReplyImage(ctx, agent, item.BoardID, author, "reply", "screen")
+			}
+			derived := must(fetch())
+			dimensions, _, err := image.DecodeConfig(bytes.NewReader(derived.Data))
+			if err != nil || dimensions.Width != 2048 || derived.MediaType != "image/png" {
+				t.Fatalf("expected resized transparent PNG, got %s %+v: %v", derived.MediaType, dimensions, err)
+			}
+			db := must(store.Open(ctx, dbPath))
+			defer db.Close()
+			var cached []byte
+			if err := db.QueryRowContext(ctx, "SELECT agent_data FROM reply_attachments WHERE id='screen'").Scan(&cached); err != nil || !bytes.Equal(cached, derived.Data) {
+				t.Fatalf("derived copy was not cached: %v", err)
+			}
+			if again := must(fetch()); !reflect.DeepEqual(again, derived) {
+				t.Fatal("repeated fetch changed the derived copy")
+			}
+			if cleanup == "redact" {
+				must(s.Update(ctx, agent, item.ID, item.Revision, board.UpdateInput{Body: text("After"), RedactPrevious: true}))
+			} else {
+				must(db.ExecContext(ctx, "DELETE FROM receipts WHERE board_id=? AND actor_id=? AND action_id='reply'", item.BoardID, author))
+			}
+			var remains bool
+			if err := db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM reply_attachments WHERE id='screen')").Scan(&remains); err != nil || remains {
+				t.Fatalf("attachment survived cleanup: remains=%v err=%v", remains, err)
+			}
+			if _, err := fetch(); err == nil {
+				t.Fatal("agent fetched an attachment after cleanup")
+			}
+		})
 	}
 }

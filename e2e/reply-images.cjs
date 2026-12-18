@@ -34,14 +34,18 @@ async function main() {
     await page.goto(fixture.launch);
     const note = page.locator("#note-" + fixture.item.id);
     await note.focus();
-    for (const edge of [1450, 20, 30]) {
+    const originals = [];
+    // Chromium and WebKit encode opaque canvas PNGs at different byte sizes.
+    const originalHeight = fixture.browser === "webkit" ? 735 : 850;
+    for (const [width, height] of [[5000, originalHeight], [5000, 1800], [30, 30]]) {
       const uploaded = page.waitForResponse(response => response.request().method() === "PUT" &&
-        response.url().includes(fixture.boardPath + "/items/" + fixture.item.id + "/reply-attachments/"), { timeout: 5000 });
-      const bytes = await note.evaluate(async (textarea, edge) => {
+        response.url().includes(fixture.boardPath + "/items/" + fixture.item.id + "/reply-attachments/"), { timeout: 15000 });
+      const original = await note.evaluate(async (textarea, [width, height]) => {
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = edge;
-        const ctx = canvas.getContext("2d");
-        const pixels = ctx.createImageData(edge, edge);
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d", { alpha: false });
+        const pixels = ctx.createImageData(width, height);
         for (let offset = 0; offset < pixels.data.length; offset += 65536) {
           crypto.getRandomValues(pixels.data.subarray(offset, offset + 65536));
         }
@@ -51,9 +55,9 @@ async function main() {
         const clipboardData = new DataTransfer();
         clipboardData.items.add(new File([blob], "screenshot.png", { type: "image/png" }));
         textarea.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-        return blob.size;
-      }, edge);
-      if (edge === 1450) assert.ok(bytes >= 6 * 1024 * 1024, `expected a 6 MiB PNG, got ${bytes} bytes`);
+        return {size: blob.size, digest: Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer())))};
+      }, [width, height]);
+      originals.push(original);
       assert.equal((await uploaded).status(), 204);
     }
     if (fixture.storage === "available") {
@@ -67,6 +71,26 @@ async function main() {
     await page.locator("#submit").click();
     const { results } = await (await submitted).json();
     assert.equal(results[0].outcome, "commented");
+    const { principal_id, action_id, attachments } = results[0].receipt;
+    assert.equal(attachments.length, 3);
+    const mib = 1024 * 1024;
+    assert.ok(originals[0].size >= 12 * mib && originals[0].size < 13 * mib,
+      `expected a 12 MiB PNG, got ${originals[0].size} bytes`);
+    assert.ok(originals[1].size > 25 * mib, `fallback input was ${originals[1].size} bytes`);
+    assert.ok(attachments[1].size <= 25 * mib);
+    assert.ok(["image/webp", "image/jpeg"].includes(attachments[1].media_type));
+    assert.equal(attachments[0].size, originals[0].size);
+    assert.equal(attachments[0].media_type, "image/png");
+    const humanImage = await page.evaluate(async url => {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      const bitmap = await createImageBitmap(blob);
+      return {
+        status: response.status, width: bitmap.width,
+        digest: Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))),
+      };
+    }, fixture.boardPath + `/receipts/${principal_id}/${action_id}/attachments/${attachments[0].id}`);
+    assert.deepEqual(humanImage, {status: 200, width: 5000, digest: originals[0].digest});
     assert.equal(storageWarnings.length, fixture.storage === "available" ? 0 : 1);
   } finally {
     await browser.close();
