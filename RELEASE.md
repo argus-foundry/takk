@@ -118,6 +118,16 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.6.0
+
+**Remove sensitive text from an item's stored previous version.** Authors can redact when editing out text or after the edit, and authorized reviewers can redact the previous version from an item card in Decide.
+
+- `board_update` and `PATCH /items/{item}` accept optional `redact_previous: true` with the current item revision. The comparison endpoint returns a redacted marker in place of the stored text.
+- Redaction clears covered copies in receipts, inbox summaries and Decide drafts while preserving response IDs, outcomes and separately written feedback. Decide labels the missing comparison **Previous version redacted**.
+- **Plugin users:** run `claude plugin update takk@takk`, then `/reload-plugins` in Claude Code. Plugin 1.6.0.
+- **Checkout users:** pull the release and follow the checkout upgrade steps above.
+- **Embedding hosts:** bump the module to `v1.6.0`. Existing settings and API calls work as before. Hosts that display comparisons directly can use the `redacted` marker when the comparison omits its snapshots.
+
 ### v1.5.0
 
 **Decide shows what changed on an edited item.** An agent can say what it changed and why, and can reopen a decision the human already answered.

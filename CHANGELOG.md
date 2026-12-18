@@ -4,6 +4,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-17
+
 ### Added
 
 - Authors can redact an item's previous version with `redact_previous` in `board_update` or REST item PATCH. Decide reviewers can use **Redact previous version** from open cards and closed history. Redaction also clears covered copies in receipts and inbox summaries while preserving response outcomes and written feedback. [#85](https://github.com/argus-foundry/takk/pull/85)
@@ -405,7 +407,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/argus-foundry/takk/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/argus-foundry/takk/compare/v1.4.4...v1.5.0
 [1.4.4]: https://github.com/argus-foundry/takk/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/argus-foundry/takk/compare/v1.4.2...v1.4.3
