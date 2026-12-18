@@ -22,7 +22,7 @@ func (s server) stageReplyImage(r request) {
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):
-		http.Error(r.ResponseWriter, "Image uploads are limited to 2 MiB.", http.StatusRequestEntityTooLarge)
+		http.Error(r.ResponseWriter, "Image uploads are limited to 25 MiB.", http.StatusRequestEntityTooLarge)
 	case err != nil:
 		fail(r.ResponseWriter, board.ErrInvalid)
 	default:

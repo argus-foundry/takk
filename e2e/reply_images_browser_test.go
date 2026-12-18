@@ -3,7 +3,9 @@
 package e2e
 
 import (
+	"bytes"
 	"context"
+	"image"
 	"testing"
 
 	"github.com/argus-foundry/takk/internal/board"
@@ -55,8 +57,18 @@ func checkDecideReplyImages(t *testing.T, browser, storage string) {
 			t.Fatalf("expected one native image block, got %+v", result)
 		}
 		image, ok := result.Content[0].(*sdk.ImageContent)
-		if !ok || len(image.Data) == 0 || len(image.Data) > 2<<20 || (image.MIMEType != "image/webp" && image.MIMEType != "image/jpeg") {
-			t.Fatalf("expected a resized WebP or JPEG image")
+		if !ok || len(image.Data) == 0 || len(image.Data) > 7<<19 || image.MIMEType != "image/jpeg" {
+			t.Fatalf("expected a bounded JPEG image")
 		}
+		checkAgentImageDimensions(t, image.Data)
+	}
+}
+
+func checkAgentImageDimensions(t *testing.T, data []byte) {
+	t.Helper()
+	dimensions, _, err := image.DecodeConfig(bytes.NewReader(data))
+	check(t, err)
+	if max(dimensions.Width, dimensions.Height) > 2048 {
+		t.Fatalf("agent image dimensions exceed the limit: %dx%d", dimensions.Width, dimensions.Height)
 	}
 }

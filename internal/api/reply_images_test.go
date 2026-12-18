@@ -53,7 +53,7 @@ func TestReplyImageRoutes(t *testing.T) {
 	probe(secret, "https://different.example", session.CSRF, img.Bytes(), http.StatusForbidden)
 	probe(secret, origin, "", img.Bytes(), http.StatusForbidden)
 	probe(secret, origin, session.CSRF, []byte("<html>"), http.StatusBadRequest)
-	probe(secret, origin, session.CSRF, make([]byte, board.MaxReplyImageBytes+1), http.StatusRequestEntityTooLarge)
+	probe(secret, origin, session.CSRF, make([]byte, (25<<20)+1), http.StatusRequestEntityTooLarge)
 	probe(secret, origin, session.CSRF, img.Bytes(), http.StatusNoContent)
 	action := must(f.service.Resolve(ctx, board.BrowserSession(secret), item.BoardID, board.Response{
 		ItemID: item.ID, ExpectedRevision: item.Revision, ActionID: "reply", Action: "comment", AttachmentIDs: []string{"screen"},

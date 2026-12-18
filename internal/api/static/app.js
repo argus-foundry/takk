@@ -337,7 +337,7 @@
   document.addEventListener('click',e=>{if(boardMenu&&!e.target.closest?.('.board-actions')){boardMenu=false;render();}});
   const storedKey=()=>`review.port.drafts.${principal}`;
   const images=r=>r.draft.images||[];
-  const maxReplyImage=2*1024*1024;
+  const maxReplyImage=25*1024*1024;
   const previewURLs=new Map();
   const draftImageBlobs=new Map();
   let imageDB,imageStorageWarned=false;
@@ -402,7 +402,7 @@
           if(blob?.type===type&&blob.size<=maxReplyImage)return blob;
         }
       }
-      throw Error('This image could not be shrunk to 2 MiB.');
+      throw Error('This image could not be shrunk to 25 MiB.');
     }finally{bitmap.close();}
   }
   function imageFeedback(r){
