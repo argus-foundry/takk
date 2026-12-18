@@ -90,4 +90,11 @@ func TestItemChangeResource(t *testing.T) {
 	if change := decode[board.ItemChange](t, f.call(t, "GET", path+"/change", 200, nil, human).Body); !change.Reopened || change.Before.Revision != closed.Revision {
 		t.Fatalf("reopen comparison: %+v", change)
 	}
+	f.call(t, "PATCH", path, 403, map[string]any{"expected_revision": reopened.Revision, "redact_previous": true, "body": "Human edit"}, human)
+	f.call(t, "PATCH", path, 400, map[string]any{"redact_previous": true}, human)
+	f.call(t, "PATCH", path, 200, map[string]any{"expected_revision": reopened.Revision, "redact_previous": true}, human)
+	raw := f.call(t, "GET", path+"/change", 200, nil, human).Body.String()
+	if !strings.Contains(raw, `"redacted":true`) || strings.Contains(raw, `"before"`) || strings.Contains(raw, `"after"`) {
+		t.Fatalf("redacted comparison: %s", raw)
+	}
 }

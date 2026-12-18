@@ -58,12 +58,13 @@ func addItemTools(server toolServer, service *board.Service) {
 		"Field keys omitted from the patch are preserved. To clear structured options, send fields.options as null. "+
 		"Material edits can mark an item unread, and the human sees what changed beside the previous version. "+
 		"When you materially edit an item the human is reviewing, especially a decision, set change_note to what changed and why in one or two plain sentences (at most 480 bytes). "+
+		"Set redact_previous to remove the stored comparison and covered historical copies. Use it with the edit that removes sensitive text or by itself at the current revision. "+
 		"A decision the human already answered is closed. To revise it, make a material edit and set reopen_answered to true: the same item returns to the human's queue unread, "+
 		"and the earlier answer is kept as history and shown as stale, not as the current answer. Reopen only when the change could alter the answer, and expect a new answer before acting on the revised question. "+
 		bodyGuidance,
 		func(ctx context.Context, cred board.Credential, in updateInput) (board.Item, error) {
 			normalizeOptions(in.Fields)
-			return service.Update(ctx, cred, in.ItemID, in.Revision, in.UpdateInput)
+			return service.UpdateAuthored(ctx, cred, in.ItemID, in.Revision, in.UpdateInput)
 		})
 	addTool(server, "board_resolve", "Apply an allowed transition to an item using its current revision. Use done for a completed action or todo, "+
 		"or dropped for a todo that should be closed. Use the kind definition to find supported transitions and act on human feedback before settling follow-up. "+

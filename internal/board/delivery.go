@@ -269,20 +269,11 @@ func writeNotice(ctx context.Context, tx *sql.Tx, boardID int64, feedback []acce
 	}
 	for recipient, entries := range recipients {
 		notice := Notice{ID: id, BoardID: boardID, At: now}
-		var summary strings.Builder
 		for _, f := range entries {
 			notice.Feedback = append(notice.Feedback, f.ref)
-			status := f.ref.Result
-			if status == "commented" {
-				status = "commented (still open)"
-			}
-			fmt.Fprintf(&summary, "Item %d %s (%s): %s\n", f.ref.ItemID, status, f.ref.Action, boardUTF8Prefix(f.subject, 128))
-			if f.note != "" {
-				fmt.Fprintln(&summary, boardUTF8Prefix(f.note, 96))
-			}
 		}
 		// At most 16 bounded entries; refs keep full feedback available.
-		notice.Summary = summary.String()
+		notice.Summary = feedbackSummary(entries)
 		raw, err := json.Marshal(notice)
 		if err != nil {
 			return err
@@ -292,6 +283,21 @@ func writeNotice(ctx context.Context, tx *sql.Tx, boardID int64, feedback []acce
 		}
 	}
 	return nil
+}
+
+func feedbackSummary(entries []acceptedFeedback) string {
+	var summary strings.Builder
+	for _, f := range entries {
+		status := f.ref.Result
+		if status == "commented" {
+			status = "commented (still open)"
+		}
+		fmt.Fprintf(&summary, "Item %d %s (%s): %s\n", f.ref.ItemID, status, f.ref.Action, boardUTF8Prefix(f.subject, 128))
+		if f.note != "" {
+			fmt.Fprintln(&summary, boardUTF8Prefix(f.note, 96))
+		}
+	}
+	return summary.String()
 }
 
 func (s *Service) Inbox(ctx context.Context, cred Credential, boardID int64, limit int) ([]Notice, error) {

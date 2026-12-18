@@ -310,7 +310,23 @@ func canEdit(a access, i Item, actor string) bool {
 }
 
 func (s *Service) Update(ctx context.Context, cred Credential, id, expected int64, input UpdateInput) (Item, error) {
-	return authorized(ctx, s, cred, GrantUpdate, func(tx *sql.Tx, a access) (Item, error) {
+	return s.update(ctx, cred, id, expected, input, true)
+}
+
+// UpdateAuthored is the author-side update exposed through the board tools.
+func (s *Service) UpdateAuthored(ctx context.Context, cred Credential, id, expected int64, input UpdateInput) (Item, error) {
+	return s.update(ctx, cred, id, expected, input, false)
+}
+
+func (s *Service) update(ctx context.Context, cred Credential, id, expected int64, input UpdateInput, humanRedaction bool) (Item, error) {
+	grant := GrantUpdate
+	if input.RedactPrevious && humanRedaction {
+		grant = 0
+	}
+	return authorized(ctx, s, cred, grant, func(tx *sql.Tx, a access) (Item, error) {
+		if input.RedactPrevious && !(a.has(GrantUpdate) || humanRedaction && a.Role == Human && a.has(GrantRead|GrantRespond)) {
+			return Item{}, ErrForbidden
+		}
 		i, b, err := s.itemFor(ctx, tx, a, id)
 		if err != nil {
 			return Item{}, err
@@ -318,6 +334,25 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 		actor, err := actorFor(ctx, tx, a, input.Actor)
 		if err != nil {
 			return Item{}, err
+		}
+		if input.RedactPrevious {
+			standalone := !input.editsContent() && input.ChangeNote == "" && !input.ReopenAnswered
+			if a.Role == Human {
+				if !humanRedaction || !standalone || input.Actor != "" || !a.has(GrantRead|GrantRespond) {
+					return Item{}, ErrForbidden
+				}
+			} else if !a.has(GrantUpdate) || a.ID != i.AuthorPrincipal || actor != i.Author {
+				return Item{}, ErrForbidden
+			}
+			if err := checkRevision(i, expected); err != nil {
+				return Item{}, err
+			}
+			if standalone {
+				return s.redactExistingChange(ctx, tx, a, i)
+			}
+			if input.ForceRefresh || input.IntegrationOnlyUpdate {
+				return Item{}, fmt.Errorf("%w: redact_previous cannot be combined with force_refresh or integration_only_update", ErrInvalid)
+			}
 		}
 		note, err := changeNote(input.ChangeNote)
 		if err != nil {
@@ -393,6 +428,9 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 			return Item{}, fmt.Errorf("%w: reopen_answered needs a material change to the subject, body or fields", ErrInvalid)
 		}
 		if !rekind && !input.ForceRefresh && subject == i.Subject && body == i.Body && sameFields(fields, i.Fields, "") {
+			if input.RedactPrevious {
+				return s.redactExistingChange(ctx, tx, a, i)
+			}
 			return i, nil
 		}
 		ignore := ""
@@ -424,15 +462,25 @@ func (s *Service) Update(ctx context.Context, cred Credential, id, expected int6
 			// The reviewer is told about an edit only if they had seen the item before it:
 			// they had read it, had not yet acknowledged an earlier edit, or had answered it.
 			seen := before.Read || before.ChangeUnread || reopening
-			i.ChangeRevision, i.ChangeAfterRead, i.ChangeUnread = i.Revision, seen, seen && !i.Read
+			i.ChangeRevision, i.ChangeAfterRead, i.ChangeUnread, i.ChangeRedacted = i.Revision, seen, seen && !i.Read, false
 		}
 		setAttention(&i, k)
-		if err := s.saveItem(ctx, tx, a, i, expected, "updated", now); err != nil {
-			return Item{}, err
-		}
-		if changed {
-			if err := saveChange(ctx, tx, i, change); err != nil {
+		if input.RedactPrevious {
+			if !changed {
+				return Item{}, fmt.Errorf("%w: redact_previous requires a reviewable edit or a redaction-only request", ErrInvalid)
+			}
+			i, err = s.redactChange(ctx, tx, a, i, expected, change, now)
+			if err != nil {
 				return Item{}, err
+			}
+		} else {
+			if err := s.saveItem(ctx, tx, a, i, expected, "updated", now); err != nil {
+				return Item{}, err
+			}
+			if changed {
+				if err := saveChange(ctx, tx, i, change); err != nil {
+					return Item{}, err
+				}
 			}
 		}
 		if reopening {
