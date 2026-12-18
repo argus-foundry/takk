@@ -293,6 +293,9 @@ func feedbackSummary(entries []acceptedFeedback) string {
 			status = "commented (still open)"
 		}
 		fmt.Fprintf(&summary, "Item %d %s (%s): %s\n", f.ref.ItemID, status, f.ref.Action, boardUTF8Prefix(f.subject, 128))
+		if f.ref.AttachmentCount > 0 {
+			fmt.Fprintf(&summary, "Attached images: %d\n", f.ref.AttachmentCount)
+		}
 		if f.note != "" {
 			fmt.Fprintln(&summary, boardUTF8Prefix(f.note, 96))
 		}

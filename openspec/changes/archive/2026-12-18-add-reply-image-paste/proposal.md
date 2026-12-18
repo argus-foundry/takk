@@ -4,7 +4,7 @@ A screenshot often shows what a reply is referring to faster than a written desc
 
 ## What changes
 
-- Let reviewers paste or drop up to two PNG, JPEG, WebP or GIF images, each up to 2 MiB, into a decision answer or item comment. Show a removable thumbnail in the draft.
+- Let reviewers paste or drop PNG, JPEG, WebP or GIF images into a decision answer or item comment. Shrink images over 2 MiB before upload and show removable thumbnails.
 - Save images with accepted feedback and let the receiving agent retrieve each one through MCP.
 - Scope image access to the parent receipt and remove stored images when that feedback is redacted or permanently deleted.
 

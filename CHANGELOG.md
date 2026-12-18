@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-17
+
+### Added
+
+- Paste or drop screenshots into Decide replies. Large images shrink automatically, each draft image has a removable thumbnail, and the agent can view accepted attachments through MCP. [#86](https://github.com/argus-foundry/takk/pull/86)
+
 ## [1.6.0] - 2026-12-17
 
 ### Added
@@ -407,7 +413,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/argus-foundry/takk/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/argus-foundry/takk/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/argus-foundry/takk/compare/v1.4.4...v1.5.0
 [1.4.4]: https://github.com/argus-foundry/takk/compare/v1.4.3...v1.4.4

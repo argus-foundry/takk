@@ -32,6 +32,9 @@ func New(db *sql.DB, settings Settings) (*Service, error) {
 	if err := s.SetSettings(settings); err != nil {
 		return nil, err
 	}
+	if _, err := db.Exec(`DELETE FROM reply_attachments WHERE action_id IS NULL AND expires_at<=?`, time.Now().UnixNano()); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -125,6 +128,7 @@ type access struct {
 	browserBoards     string
 	relayedBy         string
 	visibleBoardsOnly bool
+	reviewDigest      [32]byte
 }
 
 func (a access) has(grant Grant) bool { return a.Role == Administrator || a.Grants&grant == grant }
@@ -138,6 +142,7 @@ func (s *Service) withAccess(ctx context.Context, tx *sql.Tx, cred Credential, g
 	}
 	if cred.browser {
 		session, err := readHumanSession(ctx, tx, cred, grant)
+		session.access.reviewDigest = sha256.Sum256([]byte(cred.secret))
 		return session.access, err
 	}
 	digest := sha256.Sum256([]byte(cred.secret))

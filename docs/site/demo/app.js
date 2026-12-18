@@ -77,7 +77,7 @@
   const queued=()=>Object.values(records).filter(isQueued);
   const deferredCount=()=>Object.values(records).filter(r=>r.role===selected&&!r.closed&&!r.unavailable&&r.item.deferred_at).length;
   const attention=r=>!r.item.deferred_at&&!r.recovery&&!r.closed&&!r.unavailable&&(r.changed||r.attention);
-  const ready=r=>!r.draft.sentRedacted&&(!!r.draft.sent||!r.changed&&L.valid(r.item,r.draft));
+  const ready=r=>!r.draft.sentRedacted&&(!!r.draft.sent||!r.changed&&L.valid(r.item,r.draft)&&images(r).every(image=>image.state==='ready'));
   // A queued draft was never sent, so its label must not say the human answered.
   const changeLabel='Draft needs review',reopenedLabel='Changed after you answered';
   // The latest authored comparison, fetched on demand and keyed by the revision it describes.
@@ -173,9 +173,9 @@
   }
   function recover(r){
     if(r.draft.sent)return; // An uncertain payload must be reconciled before edits/discard.
-    const d=r.draft,written=d.note.length||anns(r).length||d.stale?.note?.length||d.stale?.annotations?.length;
+    const d=r.draft,written=d.note.length||anns(r).length||images(r).length||d.stale?.note?.length||d.stale?.annotations?.length;
     r.recovery=!!written;forgetEdit(r);
-    r.draft=written?{...draft(),note:d.note,annotations:anns(r),...(d.stale?{stale:d.stale}:{})}:draft();
+    r.draft=written?{...draft(),note:d.note,annotations:anns(r),images:images(r),...(d.stale?{stale:d.stale}:{})}:draft();
   }
   function recoveryText(r){const d=r.draft;return [labelFor(r.role),`#${r.item.id} ${r.item.subject}`,d.note,...anns(r).map(a=>`${a.type}: ${a.quote}\n${a.comment||''}`),d.stale?.note!==d.note?d.stale?.note:'',...(d.stale?.annotations||[]).map(a=>`${a.type}: ${a.quote}\n${a.comment||''}`)].filter(Boolean).join('\n\n');}
   async function copyText(text){
@@ -196,7 +196,8 @@
       const detail=el('details','unsent-recovery');
       const summary=el('summary','',r.unavailable?'Feedback was not sent. The item is unavailable.':'Feedback was not sent. The item is already closed.');
       const body=el('div','recovery-body');body.append(pathText('pre',recoveryText(r)));
-      const actions=el('div','recovery-actions');actions.append(button('Copy unsent note',()=>copyText(recoveryText(r))),button('Discard unsent note',()=>{r.draft=draft();r.recovery=false;persist();render();}));
+      paintReplyImages(body,r,true);
+      const actions=el('div','recovery-actions');actions.append(button('Copy unsent note',()=>copyText(recoveryText(r))),button('Discard unsent note',()=>{discardImages(r);r.draft=draft();r.recovery=false;persist();render();}));
       body.append(actions);detail.append(summary,body);main.append(detail);
     }
   }
@@ -335,9 +336,160 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape')toolbar.hidden=true;});
   document.addEventListener('click',e=>{if(boardMenu&&!e.target.closest?.('.board-actions')){boardMenu=false;render();}});
   const storedKey=()=>`review.port.drafts.${principal}`;
+  const images=r=>r.draft.images||[];
+  const maxReplyImage=2*1024*1024;
+  const previewURLs=new Map();
+  let imageDB;
+  function imageStorage(mode,operation){
+    imageDB??=new Promise((resolve,reject)=>{
+      const request=indexedDB.open('decide-reply-images',1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('images');
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error);
+    });
+    return imageDB.then(db=>new Promise((resolve,reject)=>{
+      const tx=db.transaction('images',mode);
+      const request=operation(tx.objectStore('images'));
+      tx.oncomplete=()=>resolve(request.result);
+      tx.onabort=()=>reject(tx.error);
+    }));
+  }
+  const imageKey=(r,image)=>JSON.stringify([principal,r.role,r.item.id,r.item.created_at,image.localID]);
+  function dropImage(r,image){
+    const k=imageKey(r,image),url=previewURLs.get(k);
+    if(url)URL.revokeObjectURL(url);
+    previewURLs.delete(k);
+    void imageStorage('readwrite',store=>store.delete(k)).catch(()=>{});
+  }
+  function discardImages(r){for(const image of images(r))dropImage(r,image);}
+  async function fitReplyImage(file){
+    if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type))throw Error('Choose a PNG, JPEG, WebP or GIF image.');
+    const bitmap=await createImageBitmap(file);
+    try{
+      if(file.size<=maxReplyImage&&Math.max(bitmap.width,bitmap.height)<=8192&&bitmap.width*bitmap.height<=32*1024*1024)return file;
+      const canvas=document.createElement('canvas'),context=canvas.getContext('2d');
+      let scale=Math.min(1,2560/Math.max(bitmap.width,bitmap.height));
+      for(let attempt=0;attempt<10;attempt++,scale*=.75){
+        canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+        canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+        context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+        for(const type of ['image/webp','image/jpeg']){
+          const blob=await new Promise(resolve=>canvas.toBlob(resolve,type,.84));
+          if(blob?.type===type&&blob.size<=maxReplyImage)return blob;
+        }
+      }
+      throw Error('This image could not be shrunk to 2 MiB.');
+    }finally{bitmap.close();}
+  }
+  function imageFeedback(r){
+    const d=r.draft;
+    if(images(r).length){
+      if(d.action==='dismiss'&&r.item.transitions.some(t=>t.key==='comment_and_dismiss'))d.action='comment_and_dismiss';
+      if(!d.choice&&!d.action){
+        const comment=r.item.transitions.find(t=>t.feedback==='comment');
+        if(comment){d.action=comment.key;d.implicit=true;}
+      }
+    }else if(d.implicit&&!d.choice&&!d.note.trim()&&!anns(r).length){
+      d.action='';delete d.implicit;
+    }
+  }
+  async function uploadReplyImage(r,image,blob){
+    if(!blob)throw Error('Local image is unavailable. Paste it again.');
+    if(image.revision!==r.item.revision){image.id=T.actionID();image.revision=r.item.revision;}
+    const result=await fetch('/api/v1'+base(r.role)+`/items/${r.item.id}/reply-attachments/${image.id}`,{
+      method:'PUT',credentials:'same-origin',signal:AbortSignal.timeout(15000),body:blob,
+      headers:{'X-CSRF-Token':session?.csrf||'','X-Expected-Revision':String(image.revision),'Content-Type':blob.type},
+    });
+    if(!result.ok){
+      if(framed&&[404,405,413,502,503].includes(result.status))throw Error('This frame cannot upload the image. Download it and retry from standalone Decide.');
+      if(result.status===401)throw Error('Open a fresh review link to retry this image.');
+      if(result.status===409)throw Error('The item or upload changed. Review the item and retry the image.');
+      throw Error('Could not upload this image. Retry or remove it.');
+    }
+    image.state='ready';delete image.error;
+  }
+  const redrawImages=r=>{persist();preserveView(()=>render(new Set([key(r.role,r.item.id)])));};
+  async function stageDraftImages(r,items,reset=false){
+    const owner=principal;
+    for(const image of items){
+      if(owner!==principal||!images(r).includes(image))continue;
+      if(reset)image.id=T.actionID();
+      image.state='pending';delete image.error;
+    }
+    for(const image of items){
+      if(owner!==principal||!images(r).includes(image))continue;
+      try{
+        const blob=await imageStorage('readonly',store=>store.get(imageKey(r,image)));
+        if(owner!==principal||!images(r).includes(image))continue;
+        await uploadReplyImage(r,image,blob);
+      }catch(error){image.state='error';image.error=error.message;}
+    }
+  }
+  async function addReplyImages(r,files){
+    if(busy||expired||r.draft.sent||r.recovery||!session?.can_respond)return;
+    const owner=principal,revision=r.item.revision;
+    expandedKey=key(r.role,r.item.id);
+    for(const file of files){
+      const id=T.actionID(),image={id,localID:id,revision,name:file.name||'Screenshot',state:'pending'};
+      (r.draft.images??=[]).push(image);imageFeedback(r);clearNotice();redrawImages(r);
+      const k=imageKey(r,image);
+      try{
+        const blob=await fitReplyImage(file);
+        if(owner!==principal||!images(r).includes(image))return;
+        await imageStorage('readwrite',store=>store.put(blob,k));
+        if(owner!==principal||!images(r).includes(image)){
+          await imageStorage('readwrite',store=>store.delete(k));
+          return;
+        }
+        await uploadReplyImage(r,image,blob);
+      }catch(error){image.state='error';image.error=error.message;}
+      if(owner===principal)redrawImages(r);
+    }
+  }
+  function paintReplyImages(parent,r,locked){
+    if(!images(r).length)return;
+    const list=el('div','reply-images');
+    for(const image of images(r)){
+      const view=el('figure'),thumb=el('img');thumb.alt=image.name;thumb.hidden=true;
+      const k=imageKey(r,image);
+      void imageStorage('readonly',store=>store.get(k)).then(blob=>{
+        if(!blob||!view.isConnected)return;
+        if(!previewURLs.has(k))previewURLs.set(k,URL.createObjectURL(blob));
+        const url=previewURLs.get(k);
+        thumb.src=url;thumb.hidden=false;
+        const download=el('a','clear','Download image');download.href=url;
+        download.download='reply-image.'+(blob.type.split('/')[1]||'png');view.append(download);
+      }).catch(()=>{});
+      view.append(thumb);
+      if(image.state==='pending')view.append(el('figcaption','hint','Preparing image…'));
+      if(image.error){const hint=el('figcaption','hint',image.error);hint.setAttribute('role','alert');view.append(hint);}
+      if(!locked){
+        view.append(button('Remove image',()=>{
+          dropImage(r,image);r.draft.images=images(r).filter(other=>other!==image);imageFeedback(r);redrawImages(r);
+        },'clear'));
+        if(image.state==='error')view.append(button('Retry image',async()=>{
+          const pending=stageDraftImages(r,[image],true);redrawImages(r);await pending;redrawImages(r);
+        },'clear'));
+      }
+      list.append(view);
+    }
+    parent.append(list);
+  }
+  function mountReplyImages(group,note,r,locked){
+    const supports=!r.item.setup&&r.item.transitions.some(t=>t.feedback!=='silent');
+    if(supports&&!locked){
+      note.onpaste=event=>{
+        const files=[...event.clipboardData.files].filter(file=>file.type.startsWith('image/'));
+        if(files.length){event.preventDefault();void addReplyImages(r,files);}
+      };
+      note.ondragover=event=>{if(event.dataTransfer.types.includes('Files'))event.preventDefault();};
+      note.ondrop=event=>{const files=[...event.dataTransfer.files];if(files.length){event.preventDefault();void addReplyImages(r,files);}};
+    }
+    paintReplyImages(group,r,locked);
+  }
   function persist(){
     if(!principal)return;
-    const drafts=Object.fromEntries(Object.entries(records).filter(([,r])=>r.draft.sent||r.draft.choice||r.draft.action||r.draft.note||r.draft.stale||anns(r).length));
+    const drafts=Object.fromEntries(Object.entries(records).filter(([,r])=>r.draft.sent||r.draft.choice||r.draft.action||r.draft.note||r.draft.stale||anns(r).length||images(r).length));
     if(storage.save(storedKey(),drafts)&&redactions.size){
       try{localStorage.removeItem(`review.drafts.${principal}`);}catch{}
     }
@@ -345,7 +497,12 @@
   function loadDrafts(){
     if(!principal)return {};
     const current=storage.read(storedKey());
-    if(current)return current;
+    if(current){
+      for(const r of Object.values(current))for(const image of images(r)){
+        if(image.state==='pending'){image.state='error';image.error='The image upload was interrupted. Retry or remove it.';}
+      }
+      return current;
+    }
     const legacy=storage.read(`review.drafts.${principal}`)||{};
     return Object.fromEntries(Object.entries(legacy).map(([id,d])=>{
       const item={id:Number(id),subject:d.subject,revision:d.revision,kind:'',body:''};
@@ -418,7 +575,8 @@
     $('copy').disabled=answering;
     $('submit-close').disabled=$('submit').disabled;
     // A disabled Submit says why in its tooltip.
-    const blocked=busy?'Sending your responses…':expired?'Your session expired. Open Decide again from your agent.':answering?'Finish the answer you are writing first.':!session?.can_respond?'This session can view the board but cannot respond.':!q.length?'Nothing is queued. Choose a response on a card first.':recovering?'Checking whether a response was sent before redaction.':q.some(r=>r.changed&&!r.draft.sent)?'An item changed after you chose a response. Review it and reconfirm.':invalid?'Add the required notes before submitting.':'';
+    const imageBlocked=q.some(r=>!r.draft.sent&&images(r).some(image=>image.state!=='ready'));
+    const blocked=busy?'Sending your responses…':expired?'Your session expired. Open Decide again from your agent.':answering?'Finish the answer you are writing first.':!session?.can_respond?'This session can view the board but cannot respond.':!q.length?'Nothing is queued. Choose a response on a card first.':recovering?'Checking whether a response was sent before redaction.':q.some(r=>r.changed&&!r.draft.sent)?'An item changed after you chose a response. Review it and reconfirm.':imageBlocked?'Wait for image uploads, or retry or remove failed images.':invalid?'Add the required notes before submitting.':'';
     $('submit').dataset.tip=blocked||'Send queued responses. Unselected items stay open.';
     $('submit-close').dataset.tip=blocked||'Send, then close this tab';
     const compact=compactQueue.matches,empty=!q.length;
@@ -824,6 +982,7 @@
     card.append(meta,fmt('h2','',i.subject),body);
     const changes=changeBlock(i,key(r.role,i.id),{pending:pendingChange(r)});if(changes)card.append(changes);
     if(r.elsewhere){
+      paintReplyImages(card,r,true);
       if(r.recovery)card.append(button('Copy unsent note',()=>copyText(recoveryText(r))));
       main.append(card);return;
     }
@@ -874,11 +1033,14 @@
       note.oninput=()=>{
         d.note=note.value;clearNotice();
         const implicit=i.transitions.find(t=>t.feedback==='answer'&&!i.fields?.[t.options_field])||i.transitions.find(t=>t.feedback==='comment');
-        if(implicit&&(!d.action||d.implicit)){d.implicit=true;d.action=d.note.trim()||anns(r).length?implicit.key:'';d.choice='';}
+        if(implicit&&(!d.action||d.implicit)){
+          const preferred=images(r).length&&!d.note.trim()?i.transitions.find(t=>t.feedback==='comment'):implicit;
+          d.implicit=true;d.action=(d.note.trim()||anns(r).length||images(r).length)?preferred?.key||'':'';d.choice='';
+        }
         for(const control of actions.children)control.setAttribute('aria-pressed',String(d.action===control.dataset.response));
         updateHint();persist();drawNav();updateBoardCounts();update();
       };
-      updateHint();group.append(label,note,hint);card.append(group);
+      updateHint();group.append(label,note,hint);mountReplyImages(group,note,r,locked);card.append(group);
     }
     if(d.stale){
       const stale=el('section','annotation-card');stale.append(el('strong','','Stale draft — review before sending'),pathText('p',d.stale.note));
@@ -907,6 +1069,7 @@
         const note=el('div','note');note.append(label,text);card.append(note);
       }
       if(r.recovery||d.note.length||anns(r).length||d.stale)card.append(button('Copy unsent note',()=>copyText(recoveryText(r))));
+      paintReplyImages(card,r,true);
       main.append(card);return;
     }
     if(foldable(r)&&expandedKey!==k){
@@ -928,7 +1091,8 @@
       const check=el('span','fold-check');
       check.setAttribute('aria-hidden','true');
       check.append($('receipt-check').content.cloneNode(true));
-      card.append(check,kind,subject,el('span','fold-answer',answer+((d.note||'').trim()||anns(r).length?' · with note':'')),undo);
+      const imageLabel=images(r).length?` · ${images(r).length} ${images(r).length===1?'image':'images'}`:'';
+      card.append(check,kind,subject,el('span','fold-answer',answer+((d.note||'').trim()||anns(r).length?' · with note':'')+imageLabel),undo);
       main.append(card);return;
     }
     card.dataset.key=k;card.dataset.queued=String(!!(d.choice||d.action));card.tabIndex=-1;
@@ -1006,20 +1170,20 @@
     }
     if(i.resolution_note)card.append(pathText('p',i.resolution_note));
     const note=el('div','note'),label=el('label','',done?'Note (optional)':i.kind==='decision'&&!i.structured?'General comment / your answer (required)':'General comment'+(i.structured?' (required for Something else)':'')),text=el('textarea');text.id=`note-${i.id}`;label.htmlFor=text.id;text.value=d.note;text.disabled=locked;text.maxLength=4096;
-    const noteAction=()=>d.note.trim()?'comment':'';
+    const noteAction=()=>d.note.trim()||images(r).length?'comment':'';
     text.oninput=()=>{
       expandedKey=k;d.note=text.value;
       if(done&&(!d.action||d.action==='comment'))d.action=noteAction();
       if(i.kind==='fyi'){
         if(!d.action&&d.note.trim()){d.action='comment';d.implicit=true;}
-        else if(d.implicit&&d.action==='comment'&&!d.note.trim()&&!anns(r).length){d.action='';delete d.implicit;}
+        else if(d.implicit&&d.action==='comment'&&!d.note.trim()&&!anns(r).length&&!images(r).length){d.action='';delete d.implicit;}
       }
       if(i.kind==='decision'&&!i.structured&&d.action!=='comment')d.choice=d.note.trim()?'other':'';
       changed();
     };
     const asksDetails=i.setup&&i.structured?.options.some(o=>o.id==='named');
     if(asksDetails)label.textContent='Preference details';
-    note.append(label,text);if(!i.setup||asksDetails||i.kind==='fyi')card.append(note);
+    note.append(label,text);mountReplyImages(note,text,r,locked);if(!i.setup||asksDetails||i.kind==='fyi')card.append(note);
     const hint=el('p','hint',L.noteError(i,d));hint.hidden=!hint.textContent;hint.setAttribute('role','alert');card.append(hint);
     if(i.kind==='decision'&&!i.structured&&d.action==='comment'){const answer=button('Use general comment as answer',()=>{d.choice='other';d.action='';delete d.implicit;persist();render();});answer.disabled=locked;card.append(answer);}
     if(responses.length){
@@ -1036,7 +1200,7 @@
             d.action='comment';
             if(i.kind==='fyi')d.implicit=true;
           }
-          if(d.action==='dismiss'&&(d.note.trim()||anns(r).length))d.action='comment_and_dismiss';
+          if(d.action==='dismiss'&&(d.note.trim()||anns(r).length||images(r).length))d.action='comment_and_dismiss';
           persist();
           if(foldable(r)){
             if(settles(r))b.setAttribute('aria-pressed','true');
@@ -1074,12 +1238,13 @@
       for(const r of items){
         const i=r.item,d=r.draft,row=el('section','receipt');row.dataset.key=key(role,i.id);row.append(el('strong','',`#${i.id} ${i.subject}`),el('p','subtle',d.choice?r.previousChoice||i.structured?.options.find(o=>o.id===d.choice)?.label||'Something else':ACTION_LABEL[d.action]||d.action));
         if(d.note)row.append(pathText('p',d.note));
+        paintReplyImages(row,r,true);
         if(i.resolution_note)row.append(pathText('p',i.resolution_note));
         for(const a of anns(r)){const entry=el('div','annotation-card');entry.append(el('strong','',a.type==='DELETION'?'Delete suggestion':'Comment'),el('blockquote','',a.quote));if(a.comment)entry.append(pathText('p',a.comment));row.append(entry);}
         const status=r.unavailable||!rowFor(role)?'Board unavailable. Retry to confirm any uncertain response.':r.changed?changeLabel:r.status||L.noteError(i,d);if(status)row.append(el('p','hint',status));
         const actions=el('div','review-actions');
         if(rowFor(role)&&!r.unavailable&&!r.closed)actions.append(button('Edit on board',()=>{clearNotice();selectBoard(role);tab=T.category(i.kind);screen='browse';render();document.getElementById(`decision-${i.id}`)?.scrollIntoView();}));
-        const clear=button('Clear queued response',()=>{r.draft=draft();forgetEdit(r);persist();render();});clear.disabled=busy||!!d.sent;actions.append(clear);row.append(actions);group.append(row);
+        const clear=button('Clear queued response',()=>{discardImages(r);r.draft=draft();forgetEdit(r);persist();render();});clear.disabled=busy||!!d.sent;actions.append(clear);row.append(actions);group.append(row);
       }main.append(group);
     }
     if(!groups.size)main.append(el('p','subtle','Nothing queued.'));
@@ -1251,7 +1416,7 @@
       if(r.draft!==d||receipt.item?.id!==r.item.id||receipt.action_id!==sent.action_id)return;
       // The receipt confirms the frozen payload only. Keep feedback that was
       // already moved to recovery and never sent with it.
-      r.draft={...draft(),note:d.note===sent.note?'':d.note,...(d.stale?{stale:d.stale}:{})};
+      discardImages(r);r.draft={...draft(),note:d.note===sent.note?'':d.note,...(d.stale?{stale:d.stale}:{})};
       if(r.closed)recover(r);else forgetEdit(r);
       r.status='Response sent';
     }catch(e){
@@ -1273,6 +1438,11 @@
     const oldAnnotations=covered(r.item.revision)?anns(r):[];
     const oldComposer=composer?.record===k&&covered(composer.revision)?composer:null;
     let changed=false;
+    const oldImages=images(r).filter(image=>covered(image.revision));
+    if(oldImages.length){
+      for(const image of oldImages)dropImage(r,image);
+      d.images=images(r).filter(image=>!covered(image.revision));imageFeedback(r);changed=true;
+    }
     if(oldAnnotations.length||oldComposer){
       retainStaleAnnotations(d,r.item.revision,[...oldAnnotations.map(scrub),...(oldComposer?.comment?[scrub(oldComposer)]:[])]);
       d.annotations=[];
@@ -1288,8 +1458,8 @@
       selectionDraft=null;toolbar.hidden=true;changed=true;
     }
     if(r.previousChoice&&covered(r.changedFrom)){delete r.previousChoice;changed=true;}
-    if(d.sent&&covered(d.sent.expected_revision)&&d.sent.annotations?.length){
-      delete d.sent.annotations;d.sentRedacted=true;changed=true;
+    if(d.sent&&covered(d.sent.expected_revision)&&(d.sent.annotations?.length||d.sent.attachment_ids?.length)){
+      delete d.sent.annotations;delete d.sent.attachment_ids;d.sentRedacted=true;changed=true;
     }
     if(d.sentRedacted&&d.sent)void recoverRedactedResponse(r,d,d.sent);
     return changed;
@@ -1329,7 +1499,7 @@
       const redaction=current?.item||historical.get(k);
       // A fresh install reuses board and item IDs. A draft saved for another item with the same ID is stale.
       if(current&&r.item.created_at&&current.item.created_at&&r.item.created_at!==current.item.created_at){
-        delete records[k];changed.add(k);
+        discardImages(r);delete records[k];changed.add(k);
         continue;
       }
       if(unavailable||!current){
@@ -1406,7 +1576,7 @@
     const listed=new Set(next.boards.flatMap(board=>board.items.map(item=>item.id)));
     const scoped=new Set([...cursors.keys(),...next.archived.map(row=>row.board_id)]);
     const retained=Object.values(records).filter(r=>scoped.has(r.role)&&!listed.has(r.item.id)&&
-      (r.draft.note||r.draft.stale||r.draft.sent||anns(r).length));
+      (r.draft.note||r.draft.stale||r.draft.sent||anns(r).length||images(r).length));
     next.retainedItems=(await Promise.all(retained.map(async r=>{
       try{return T.item(await api('/items/'+r.item.id,'GET',undefined,AbortSignal.timeout(5000)),r.item.definition);}
       catch{return null;} // Retain the draft and check its metadata on the next refresh.
@@ -1427,6 +1597,13 @@
     busy=true;generation++;expandedKey='';render();
     let failed=false;const roundRole=selected,roundTab=tab;let failureCount=0,roundConfirmed=0;
     for(const group of L.batches(q)){
+      for(const r of group.records){
+        if(!r.draft.sent)await stageDraftImages(r,images(r).filter(image=>image.revision!==r.item.revision));
+      }
+      const candidates=group.records.filter(ready);
+      if(candidates.length!==group.records.length){failed=true;failureCount+=group.records.length-candidates.length;}
+      if(!candidates.length)continue;
+      group.records=candidates;
       const previouslyUncertain=group.records.map(r=>!!r.draft.sent);
       const payload=group.records.map(r=>{
         const d=r.draft;if(d.sent)return d.sent;
@@ -1435,6 +1612,7 @@
         const transition=r.item.transitions.find(t=>t.key===action);
         if(transition?.feedback==='answer'&&d.choice)p.choice=d.choice;
         if(transition?.feedback!=='silent'&&d.note)p.note=d.note;
+        if(images(r).length)p.attachment_ids=images(r).map(image=>image.id);
         if(anns(r).length){p.annotations=anns(r).map(({annotation_id,type,start_path,end_path,start_offset,end_offset,selected_text_hash,prefix,suffix,comment})=>({annotation_id,type,start_path,end_path,start_offset,end_offset,selected_text_hash,prefix,suffix,comment}));}
         d.sent=p;return p;
       });persist();
@@ -1456,12 +1634,17 @@
             }
             const savedItem=result.item||result.receipt.item;
             if(savedItem.revision>=r.item.revision)r.item=T.item(savedItem,r.item.definition);
-            r.draft=draft();forgetEdit(r);r.recovery=false;delete r.elsewhere;r.status=p.action==='start'?'':p.action==='comment'?'Comment sent · still open':p.action==='dropped'?'Dropped':p.action==='done'?'Done':'Accepted';r.closed=!staysOpen;
+            discardImages(r);r.draft=draft();forgetEdit(r);r.recovery=false;delete r.elsewhere;r.status=p.action==='start'?'':p.action==='comment'?'Comment sent · still open':p.action==='dropped'?'Dropped':p.action==='done'?'Done':'Accepted';r.closed=!staysOpen;
           }else{
             failed=true;failureCount++;r.attention=true;r.status=result?.outcome==='invalid'?(r.item.setup&&result.error?result.error:'Could not save this response. Check it and try again.'):result?.outcome||'Result unconfirmed. Retry to confirm.';
+            if(result?.outcome==='attachment_unavailable'){
+              delete r.draft.sent;
+              await stageDraftImages(r,images(r),true);
+              r.status='Image uploads were renewed. Review and submit again.';
+            }
             if(result&&['conflict','invalid','not_found','closed','forbidden'].includes(result.outcome)){
               const note=r.draft.note,stale=anns(r).length?{revision:r.item.revision,note,annotations:anns(r)}:undefined;r.draft={...r.draft,sent:undefined,action_id:undefined};
-              if(result.outcome==='conflict'&&result.item){r.item=T.item(result.item,r.item.definition);r.draft={...draft(),note,...(stale?{stale}:{})};forgetEdit(r);r.attention=true;r.status='Item changed. Your note is kept; choose your response again.';}
+              if(result.outcome==='conflict'&&result.item){r.item=T.item(result.item,r.item.definition);r.draft={...draft(),note,images:images(r),...(stale?{stale}:{})};imageFeedback(r);r.attention=true;r.changed=true;r.status='Item changed. Your draft is kept; review your response again.';}
               else if(result.outcome==='not_found'||result.outcome==='closed'||result.item?.terminal){
                 if(result.item)r.item=T.item(result.item,r.item.definition);
                 r.closed=true;recover(r);
@@ -1743,7 +1926,7 @@
     }
   }
   function clearResponse(r){
-    clearNotice();r.draft=draft();forgetEdit(r);expandedKey='';
+    clearNotice();discardImages(r);r.draft=draft();forgetEdit(r);expandedKey='';
     persist();render();activeCard()?.focus({preventScroll:true});
   }
   function cards(){return [...document.querySelectorAll('#main .decision[data-key]')];}

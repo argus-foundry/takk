@@ -288,4 +288,24 @@ CREATE INDEX board_events_by_board ON board_events(board_id, id);
 `, `
 -- The theme the human had when the try-a-theme card appeared; a different saved theme closes it.
 ALTER TABLE onboarding ADD COLUMN theme_baseline TEXT;
+`, `
+CREATE TABLE reply_attachments (
+	board_id INTEGER NOT NULL REFERENCES boards(id) ON DELETE CASCADE,
+	item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+	principal_id TEXT NOT NULL REFERENCES principals(id),
+	id TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	session_digest BLOB,
+	expires_at INTEGER NOT NULL,
+	action_id TEXT,
+	position INTEGER,
+	media_type TEXT NOT NULL,
+	data BLOB NOT NULL,
+	PRIMARY KEY(board_id, principal_id, id),
+	FOREIGN KEY(board_id, principal_id, action_id)
+		REFERENCES receipts(board_id, actor_id, action_id) ON DELETE CASCADE
+);
+CREATE INDEX reply_attachments_receipt ON reply_attachments(board_id, principal_id, action_id, position);
+CREATE INDEX reply_attachments_item ON reply_attachments(board_id, item_id, revision);
+CREATE INDEX reply_attachments_expiry ON reply_attachments(expires_at) WHERE action_id IS NULL;
 `}

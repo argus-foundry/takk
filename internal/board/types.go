@@ -288,6 +288,7 @@ type Snapshot struct {
 }
 
 type Response struct {
+	AttachmentIDs    []string     `json:"attachment_ids,omitempty"`
 	ActionID         string       `json:"action_id"`
 	ItemID           int64        `json:"item_id"`
 	ExpectedRevision int64        `json:"expected_revision"`
@@ -312,6 +313,7 @@ type ResponseResult struct {
 }
 
 type Receipt struct {
+	Attachments        []ReplyAttachment   `json:"attachments,omitempty"`
 	ActionID           string              `json:"action_id"`
 	OriginalRevision   int64               `json:"original_revision"`
 	OriginalUpdatedAt  time.Time           `json:"original_updated_at,omitzero"`
@@ -350,12 +352,13 @@ type EventPage struct {
 }
 
 type ReceiptRef struct {
-	ActionID    string `json:"action_id"`
-	Action      string `json:"action"`
-	PrincipalID string `json:"principal_id"`
-	Actor       string `json:"actor,omitempty"`
-	ItemID      int64  `json:"item_id"`
-	Result      string `json:"result"`
+	AttachmentCount int    `json:"attachment_count,omitempty"`
+	ActionID        string `json:"action_id"`
+	Action          string `json:"action"`
+	PrincipalID     string `json:"principal_id"`
+	Actor           string `json:"actor,omitempty"`
+	ItemID          int64  `json:"item_id"`
+	Result          string `json:"result"`
 }
 
 type Notice struct {

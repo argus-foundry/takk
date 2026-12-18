@@ -118,6 +118,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.7.0
+
+**Paste screenshots into Decide replies.** Paste or drop images into the note field and remove individual thumbnails before sending. Decide shrinks large screenshots before uploading. The agent can retrieve the images through MCP.
+
+- `board_receipt` lists attached images, and `board_receipt_attachment` returns one image at a time. Images are stored with their receipt and removed when covered feedback is redacted or permanently deleted.
+- **Plugin users** can update with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code. Plugin 1.7.0.
+- **Embedding hosts** can bump the module to `v1.7.0` and apply the SQLite migration on startup. Framed Decide proxies must forward `PUT /api/v1/boards/{board}/items/{item}/reply-attachments/{attachment}` and `GET /api/v1/boards/{board}/receipts/{principal}/{action}/attachments/{attachment}`. Allow a 2 MiB upload body and forward the review cookie, Origin, CSRF and revision headers. Argus proxy support is tracked separately.
+
 ### v1.6.0
 
 **Remove sensitive text from an item's stored previous version.** Authors can redact when editing out text or after the edit, and authorized reviewers can redact the previous version from an item card in Decide.

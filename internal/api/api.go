@@ -60,6 +60,8 @@ func MountWithRootRedirect(mux *http.ServeMux, service *board.Service, redirectR
 	route("GET /boards/{board}/items", "board", true, s.listItems)
 	route("POST /boards/{board}/items", "board", false, s.postItem)
 	route("POST /boards/{board}/responses", "board", true, s.respond)
+	route("PUT /boards/{board}/items/{item}/reply-attachments/{attachment}", "board", true, s.stageReplyImage)
+	route("GET /boards/{board}/receipts/{principal}/{action}/attachments/{attachment}", "board", true, s.replyImage)
 	route("GET /boards/{board}/receipts/{action}", "board", true, s.receipt)
 	route("GET /items/{item}", "item", true, s.getItem)
 	route("PATCH /items/{item}", "item", true, s.updateItem)

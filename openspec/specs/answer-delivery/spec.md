@@ -243,3 +243,17 @@ A redaction that changes stored history SHALL emit a content-free item invalidat
 - **WHEN** a caller polls after redaction alone
 - **THEN** the cursor can advance past an item invalidation containing no previous content
 
+### Requirement: Reference reply images in bounded notices
+
+For accepted feedback with images the notice and structured receipt reference SHALL indicate the image count. Notices and events SHALL omit image bytes. Full attachment descriptors SHALL be recoverable through the authorized receipt independently of event retention and acknowledgment. Redaction SHALL remove covered image counts while preserving the notice ID, receipt reference, acknowledgment state and unaffected feedback.
+
+#### Scenario: An offline agent returns after the event window
+
+- **WHEN** an agent polls with a retained pending notice for an image reply whose events have expired
+- **THEN** the notice points to the receipt and its images, which remain available to the recipient
+
+#### Scenario: Redact one image reply in a mixed notice
+
+- **WHEN** a pending notice includes image replies on two items and only one is covered by redaction
+- **THEN** a later poll has the same notice ID and receipt references, with an image count only for the unaffected reply
+
