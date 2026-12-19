@@ -118,6 +118,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.9.0
+
+Decide can search every board for an item by number or text, so a reference like "need an answer on 3939" can be found without knowing the board. Use the 🔍 button in the header or press `/`.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** can bump the module to `v1.9.0`. The release adds `GET /api/v1/search`; a host that proxies an allowlist of API routes to Decide must allow it.
+
 ### v1.8.0
 
 Decide saves original screenshots up to 25 MiB within the canvas limits. Receipt links serve the original image, and MCP returns an image up to 2048 pixels on its long edge and 3.5 MiB before base64 encoding.

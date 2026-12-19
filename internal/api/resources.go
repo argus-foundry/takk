@@ -408,3 +408,17 @@ func (s server) agentSession(r request) {
 		ExpiresAt time.Time `json:"expires_at"`
 	}{issued.Secret, issued.ID, issued.ExpiresAt}, err)
 }
+
+// search finds items by number or text across every board the caller can read.
+func (s server) search(r request) {
+	q := r.query()
+	text := q.get("q")
+	limit := int(q.number("limit", 0, 0, 50))
+	if !q.valid(r.ResponseWriter) {
+		return
+	}
+	results, err := s.service.Search(r.Context(), r.cred, text, limit)
+	reply(r.ResponseWriter, http.StatusOK, struct {
+		Results []board.SearchResult `json:"results"`
+	}{results}, err)
+}

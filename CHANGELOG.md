@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-18
+
+### Added
+
+- Decide has a 🔍 search button in its header, also opened with `/`. Search finds items across every board you can review by item number, such as `#3939`, or by text in the subject, body or note. Results show the item number, board and whether it is open or resolved, and open the item on its board. The REST API adds `GET /api/v1/search?q=`.
+
 ## [1.8.0] - 2026-12-17
 
 ### Changed
@@ -425,7 +431,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/argus-foundry/takk/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/argus-foundry/takk/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/argus-foundry/takk/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/argus-foundry/takk/compare/v1.6.0...v1.7.0

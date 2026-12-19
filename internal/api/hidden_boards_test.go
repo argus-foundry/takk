@@ -87,6 +87,14 @@ func TestHiddenBoardAccessChangesDuringHumanReview(t *testing.T) {
 		t.Fatalf("human counts = %+v, want only the visible child's decision", counts.Boards)
 	}
 	f.call(t, "GET", "/api/v1/boards/2/items", 200, nil, human)
+	found := decode[searchResults](t, f.call(t, "GET", "/api/v1/search?q=choose", 200, nil, human).Body)
+	if len(found.Results) != 1 || found.Results[0].BoardID != 2 {
+		t.Fatalf("human search = %+v, want only the visible child", found.Results)
+	}
+	found = decode[searchResults](t, f.call(t, "GET", "/api/v1/search?q=choose", 200, nil, admin).Body)
+	if len(found.Results) != 2 {
+		t.Fatalf("administrator search = %+v, want both boards", found.Results)
+	}
 	for _, privileged := range []map[string]string{admin, bearer(integration.Secret)} {
 		f.call(t, "GET", "/api/v1/boards/1/items", 200, nil, privileged)
 		f.call(t, "GET", "/api/v1/items/1", 200, nil, privileged)

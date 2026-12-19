@@ -2,6 +2,10 @@
 
 Decide is the review page. The rail on the left (the **Boards** drawer on a phone) lists your boards with their decision, FYI, action and todo counts.
 
+## Search
+
+The **🔍** button at the right of the header, on every board, opens a search box. Press `/` to open it from the keyboard. Type an item number, such as `3939` or `#3939`, or any text. Search covers every board you can review, archived boards and resolved items included, and lists open items first. The matching item comes first for a number, followed by items whose subject, body or note contain it. Each result shows the item number, subject, board and whether it is open or resolved. Press Enter to open the first result, use the up and down arrows to pick another, or click or tap one. Escape closes the box.
+
 ## Empty boards
 
 A board with nothing open, counting deferred items as open, is folded away. The bottom of the rail has a small **Show empty boards** switch with the number of folded boards beside it. Turn it on to show those boards in their usual place, and off to fold them again. The choice is remembered in this browser for the whole installation. The board you have open always stays in the rail, and a parent board stays as a heading while any of its child boards is shown. Those headings are not counted in N. A board comes back as soon as something is posted to it.
