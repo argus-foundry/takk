@@ -2057,7 +2057,7 @@
     else{
       closeHeaderMenu(false);
       document.querySelector('.brand').after($('tally'));
-      headerTools.prepend(...parts.slice(1));
+      headerTools.prepend($('search-open'),...parts.slice(1));
     }
   }
   headerBtn.onclick=()=>{
@@ -2077,6 +2077,73 @@
   document.addEventListener('click',e=>{if(!headerMenu.hidden&&!e.target.closest('#header-menu,#header-menu-btn'))closeHeaderMenu(false);});
   foldHeader.addEventListener('change',layoutHeader);
   narrowHeader.addEventListener('change',()=>{boardMenu=false;if(!finished&&!expired)render();});layoutHeader();
+  // Search every board by item number or text; a result opens through the same path as a launch link.
+  const search=$('search'),searchInput=$('search-input'),searchList=$('search-results'),searchStatus=$('search-status');
+  let searchTimer=0,searchRun=0,searchHits=[],searchAt=0,searchPending=null,searchAbort=null;
+  function paintSearch(){
+    searchList.replaceChildren(...searchHits.map((hit,index)=>{
+      const li=el('li'),b=el('button','search-hit');b.type='button';b.id=`search-hit-${index}`;
+      b.setAttribute('role','option');b.setAttribute('aria-selected',String(index===searchAt));b.tabIndex=-1;
+      const subject=el('span','hit-subject'),num=el('span','hit-num','#'+hit.id);
+      subject.append(num,hit.subject);
+      const meta=el('span','hit-meta');
+      meta.append(el('span','hit-state',hit.resolved?'Resolved':'Open'),` · ${hit.board_title}${hit.board_archived?' (archived)':''}`);
+      b.append(subject,meta);
+      b.onclick=()=>openHit(hit);
+      li.append(b);return li;
+    }));
+    if(searchHits.length)searchInput.setAttribute('aria-activedescendant',`search-hit-${searchAt}`);else searchInput.removeAttribute('aria-activedescendant');
+    searchList.children[searchAt]?.scrollIntoView({block:'nearest'});
+  }
+  async function runSearch(){
+    clearTimeout(searchTimer);searchAbort?.abort();
+    const text=searchInput.value.trim(),run=++searchRun;
+    if(!text){searchHits=[];searchAt=0;searchStatus.textContent='';paintSearch();return [];}
+    searchAbort=new AbortController();
+    try{
+      const found=await api('/search?q='+encodeURIComponent(text),'GET',undefined,searchAbort.signal);
+      if(run!==searchRun)return null;
+      searchHits=found.results;searchAt=0;
+      searchStatus.textContent=searchHits.length?'':'No items match.';
+    }catch(e){
+      if(run!==searchRun||e.name==='AbortError')return null;
+      searchHits=[];searchStatus.textContent=`Search failed: ${e.message}`;
+    }
+    paintSearch();return searchHits;
+  }
+  function openSearch(){
+    if(finished||search.open)return;
+    closeHeaderMenu(false);
+    search.showModal();searchInput.select();
+  }
+  function closeSearch(){if(search.open)search.close();}
+  function openHit(hit){
+    closeSearch();
+    pendingLaunch={ticket:null,query:new URLSearchParams({board:hit.board_id,item:hit.id}),path:location.pathname};
+    applyPendingLaunch();
+  }
+  $('search-open').onclick=openSearch;$('search-close').onclick=closeSearch;
+  searchInput.addEventListener('input',()=>{
+    clearTimeout(searchTimer);searchRun++;searchAbort?.abort();
+    searchPending=null;
+    if(!searchInput.value.trim()){void runSearch();return;}
+    searchTimer=setTimeout(()=>{searchPending=runSearch();},200);
+  });
+  $('search-form').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const hits=searchPending?await searchPending:await runSearch();
+    if(hits?.length)openHit(hits[searchAt]);
+  });
+  searchInput.addEventListener('keydown',e=>{
+    if(e.isComposing||!searchHits.length||(e.key!=='ArrowDown'&&e.key!=='ArrowUp'))return;
+    e.preventDefault();
+    searchAt=(searchAt+(e.key==='ArrowDown'?1:-1)+searchHits.length)%searchHits.length;paintSearch();
+  });
+  search.addEventListener('click',e=>{if(e.target===search)closeSearch();});
+  search.addEventListener('close',()=>{
+    clearTimeout(searchTimer);searchRun++;searchAbort?.abort();searchPending=null;
+    searchInput.value='';searchHits=[];searchAt=0;searchStatus.textContent='';paintSearch();
+  });
   const help=$('shortcuts');
   if(framed){
     $('help-submit-close').remove();
@@ -2086,7 +2153,7 @@
   $('help-open').onclick=()=>help.showModal();$('shortcuts-close').onclick=()=>help.close();
   help.addEventListener('close',()=>{if(foldHeader.matches&&!headerBtn.hidden)headerBtn.focus({preventScroll:true});});
   help.addEventListener('click',e=>{if(e.target===help)help.close();});
-  const dialogOpen=()=>$('drawer').open||sheet.open||queueSheet.open||!!document.querySelector('.local-path-copy[open]');
+  const dialogOpen=()=>search.open||$('drawer').open||sheet.open||queueSheet.open||!!document.querySelector('.local-path-copy[open]');
   // Capture phase: the focused card or text takes plain Enter, so claim the submit shortcut before it does.
   document.addEventListener('keydown',e=>{
     if(!(e.metaKey||e.ctrlKey)||e.key!=='Enter'||e.isComposing||finished||help.open||dialogOpen())return;
@@ -2097,6 +2164,7 @@
   document.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.isComposing||finished)return;
     if(dialogOpen())return;
+    if(e.key==='/'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!help.open&&!L.editable(e.target)){e.preventDefault();openSearch();return;}
     if(e.key==='?'&&!L.editable(e.target)){e.preventDefault();help.open?help.close():help.showModal();return;}
     if(help.open)return;
     const mod=e.metaKey||e.ctrlKey;
