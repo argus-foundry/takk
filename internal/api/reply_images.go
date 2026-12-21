@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/argus-foundry/takk/internal/board"
@@ -31,7 +32,24 @@ func (s server) stageReplyImage(r request) {
 }
 
 func (s server) replyImage(r request) {
-	image, err := s.service.GetReplyImage(r.Context(), r.cred, r.id, r.PathValue("principal"), r.PathValue("action"), r.PathValue("attachment"))
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	variants := query["variant"]
+	if err != nil || len(variants) > 1 {
+		fail(r.ResponseWriter, board.ErrInvalid)
+		return
+	}
+	readImage := s.service.GetReplyImage
+	if len(variants) == 1 {
+		switch variants[0] {
+		case "original":
+		case "agent":
+			readImage = s.service.GetAgentReplyImage
+		default:
+			fail(r.ResponseWriter, board.ErrInvalid)
+			return
+		}
+	}
+	image, err := readImage(r.Context(), r.cred, r.id, r.PathValue("principal"), r.PathValue("action"), r.PathValue("attachment"))
 	if err != nil {
 		fail(r.ResponseWriter, err)
 		return

@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-21
+
+### Added
+
+- The receipt attachment API accepts `?variant=agent` for images up to 2048 pixels on the longest edge and 3.5 MiB. Embedding hosts can fetch these images with the Go client's `GetAgentReplyImage` method.
+
 ## [1.9.0] - 2026-12-18
 
 ### Added
@@ -431,7 +437,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/argus-foundry/takk/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/argus-foundry/takk/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/argus-foundry/takk/compare/v1.7.1...v1.8.0
 [1.7.1]: https://github.com/argus-foundry/takk/compare/v1.7.0...v1.7.1
