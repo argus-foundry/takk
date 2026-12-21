@@ -118,6 +118,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.10.0
+
+The receipt attachment API serves a size-limited image with `?variant=agent`. The response carries the media type of the returned bytes.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** can bump the module to `v1.10.0` and call `client.Client.GetAgentReplyImage` with the board, receipt principal, action and attachment IDs to fetch the agent copy through REST.
+
 ### v1.9.0
 
 Decide can search every board for an item by number or text, so a reference like "need an answer on 3939" can be found without knowing the board. Use the 🔍 button in the header or press `/`.

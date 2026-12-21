@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -64,26 +65,37 @@ func (e *Error) Error() string {
 
 func call[T any](ctx context.Context, c *Client, method, path string, query url.Values, input any) (T, error) {
 	var out T
-	var body *bytes.Reader
+	var body io.Reader
 	if input != nil {
 		data, err := json.Marshal(input)
 		if err != nil {
 			return out, err
 		}
 		body = bytes.NewReader(data)
-	} else {
-		body = bytes.NewReader(nil)
 	}
+	resp, err := c.request(ctx, method, path, query, "application/json", body)
+	if err != nil {
+		return out, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNoContent {
+		return out, nil
+	}
+	err = json.NewDecoder(resp.Body).Decode(&out)
+	return out, err
+}
+
+func (c *Client) request(ctx context.Context, method, path string, query url.Values, accept string, body io.Reader) (*http.Response, error) {
 	target := c.baseURL + "/api/v1" + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
-		return out, err
+		return nil, err
 	}
-	req.Header.Set("Accept", "application/json")
-	if input != nil {
+	req.Header.Set("Accept", accept)
+	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if c.token != "" {
@@ -96,19 +108,15 @@ func call[T any](ctx context.Context, c *Client, method, path string, query url.
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return out, err
+		return nil, err
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		defer resp.Body.Close()
 		apiErr := &Error{StatusCode: resp.StatusCode}
 		_ = json.NewDecoder(resp.Body).Decode(apiErr)
-		return out, apiErr
+		return nil, apiErr
 	}
-	if resp.StatusCode == http.StatusNoContent {
-		return out, nil
-	}
-	err = json.NewDecoder(resp.Body).Decode(&out)
-	return out, err
+	return resp, nil
 }
 
 func boardPath(id int64) string { return "/boards/" + strconv.FormatInt(id, 10) }
