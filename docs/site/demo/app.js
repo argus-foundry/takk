@@ -930,7 +930,7 @@
       const card=el('section','decision');card.id=`decision-${item.id}`;card.tabIndex=-1;
       card.append(el('p','state',item.outcome||item.state),fmt('h2','',item.subject),L.markup(item.body,document,true));
       const previous=changeBlock(item,'history:'+item.id);if(previous)card.append(previous);
-      if(item.note)card.append(pathText('p',item.note));
+      if(item.note)card.append(fmt('p','',item.note,true));
       region.append(card);
     }
   }
@@ -1188,7 +1188,7 @@
       }
       card.append(options);
     }
-    if(i.resolution_note)card.append(pathText('p',i.resolution_note));
+    if(i.resolution_note)card.append(fmt('p','',i.resolution_note,true));
     const note=el('div','note'),label=el('label','',done?'Note (optional)':i.kind==='decision'&&!i.structured?'General comment / your answer (required)':'General comment'+(i.structured?' (required for Something else)':'')),text=el('textarea');text.id=`note-${i.id}`;label.htmlFor=text.id;text.value=d.note;text.disabled=locked;text.maxLength=4096;
     const noteAction=()=>d.note.trim()||images(r).length?'comment':'';
     text.oninput=()=>{
@@ -1257,9 +1257,9 @@
       const group=el('section','review-group');group.append(el('h2','',labelFor(role)));
       for(const r of items){
         const i=r.item,d=r.draft,row=el('section','receipt');row.dataset.key=key(role,i.id);row.append(el('strong','',`#${i.id} ${i.subject}`),el('p','subtle',d.choice?r.previousChoice||i.structured?.options.find(o=>o.id===d.choice)?.label||'Something else':ACTION_LABEL[d.action]||d.action));
-        if(d.note)row.append(pathText('p',d.note));
+        if(d.note)row.append(fmt('p','',d.note,true));
         paintReplyImages(row,r,true);
-        if(i.resolution_note)row.append(pathText('p',i.resolution_note));
+        if(i.resolution_note)row.append(fmt('p','',i.resolution_note,true));
         for(const a of anns(r)){const entry=el('div','annotation-card');entry.append(el('strong','',a.type==='DELETION'?'Delete suggestion':'Comment'),el('blockquote','',a.quote));if(a.comment)entry.append(pathText('p',a.comment));row.append(entry);}
         const status=r.unavailable||!rowFor(role)?'Board unavailable. Retry to confirm any uncertain response.':r.changed?changeLabel:r.status||L.noteError(i,d);if(status)row.append(el('p','hint',status));
         const actions=el('div','review-actions');

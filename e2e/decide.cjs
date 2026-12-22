@@ -25,6 +25,23 @@ async function main() {
     assert.equal(new URL(page.url()).pathname, "/decide");
     assert.equal(new URL(page.url()).hash, "", "ticket URL fragment should be cleared");
 
+    const nested = card(stale).locator(".situation ul ul li");
+    const sketch = nested.getByRole("link", { name: "App installs per location per month", exact: true });
+    assert.equal(await nested.textContent(), "App installs per location per month, 1.0b");
+    assert.equal(await nested.getByRole("link").count(), 1);
+    assert.equal(await sketch.getAttribute("href"), "https://sketch.thanx.com/frames/app-installs-per-location-per-month?tab=review&variant=main&v=1.0b");
+    assert.equal(await sketch.getAttribute("target"), "_blank");
+    assert.equal(await sketch.getAttribute("rel"), "noopener noreferrer");
+
+    const guide = card(stale).locator(".opt strong").getByRole("link", { name: "Rollout guide" });
+    const guideURL = "https://example.test/rollout(v2)";
+    assert.equal(await guide.getAttribute("href"), guideURL);
+    await page.context().route(url => url.href === guideURL, route => route.fulfill({ body: "Rollout guide" }));
+    const [popup] = await Promise.all([page.waitForEvent("popup"), guide.click()]);
+    await popup.waitForURL(guideURL);
+    assert.equal(await card(stale).getByRole("radio", { name: "Gradual" }).isChecked(), false);
+    await popup.close();
+
     await tab(/Other/).click();
     await card(custom).getByText("Review required", { exact: true }).waitFor();
     assert.equal(await card(custom).locator("strong").textContent(), "Review required");
@@ -42,8 +59,9 @@ async function main() {
     await card(custom).getByRole("button", { name: "Clear queued response", exact: true }).click();
 
     await tab(/Decisions, 2 open/).click();
+    const acceptedNote = "Ship slowly. See [rollout notes](https://example.test/notes).";
     for (const item of [stale, accepted]) {
-      await card(item).getByRole("textbox", { name: /General comment/ }).fill(item === stale ? "Keep this draft." : "Ship slowly.");
+      await card(item).getByRole("textbox", { name: /General comment/ }).fill(item === stale ? "Keep this draft." : acceptedNote);
       await card(item).locator(".opt", { hasText: "Gradual" }).click();
       await card(item).locator(".fold-check").waitFor();
       await page.locator("body:not([data-answering])").waitFor();
@@ -51,6 +69,7 @@ async function main() {
     await button("Review queued").click();
     await page.getByRole("heading", { name: "Queued responses" }).waitFor();
     await page.getByText(/Answers you.ve chosen but not sent yet/).waitFor();
+    assert.equal(await page.locator(".receipt").getByRole("link", { name: "rollout notes" }).getAttribute("href"), "https://example.test/notes");
     await button("← Keep reviewing boards").click();
 
     const submissions = [];
@@ -82,7 +101,7 @@ async function main() {
     assert.equal(await card(stale).getByRole("textbox", { name: /General comment/ }).inputValue(), "Keep this draft.");
     assert.equal(submissions.length, 2);
     assert.equal(submissions[0].actions.length, 2);
-    assert.equal(submissions[0].actions.find(action => action.item_id === accepted.id).note, "Ship slowly.");
+    assert.equal(submissions[0].actions.find(action => action.item_id === accepted.id).note, acceptedNote);
     assert.deepEqual(submissions[1], submissions[0], "retry must reuse the frozen payload");
     const resultFor = (response, item) => response.results.find(result => result.item_id === item.id);
     assert.equal(resultFor(serverResponses[1], stale).outcome, "conflict");
@@ -90,7 +109,7 @@ async function main() {
     assert.deepEqual(resultFor(serverResponses[1], accepted).receipt, originalReceipt);
     await page.getByRole("button", { name: "Board actions" }).click();
     await page.getByRole("menuitem", { name: "Show history" }).click();
-    await card(accepted).getByText("Ship slowly.", { exact: true }).waitFor();
+    assert.equal(await card(accepted).getByRole("link", { name: "rollout notes" }).getAttribute("href"), "https://example.test/notes");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

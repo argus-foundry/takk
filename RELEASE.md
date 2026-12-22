@@ -118,6 +118,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.11.0
+
+Decide shows Markdown link labels as clickable links in bodies and option summaries. This includes links in nested lists, query strings and balanced parentheses in destinations.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** can bump the module to `v1.11.0` to serve the updated Decide assets.
+
 ### v1.10.0
 
 The receipt attachment API serves a size-limited image with `?variant=agent`. The response carries the media type of the returned bytes.

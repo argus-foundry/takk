@@ -23,15 +23,15 @@ func TestDecideSearchInChromium(t *testing.T) {
 		f.rest(t, f.client, "PUT", path+"/members/reviewer", f.admin, "", 204, args{"allowed": true})
 		return b
 	}
-	post := func(boardID int64, kind, subject string) board.Item {
+	post := func(boardID int64, kind, subject, body string) board.Item {
 		path := fmt.Sprintf("/api/v1/boards/%d/items", boardID)
-		return decode[board.Item](t, f.rest(t, f.client, "POST", path, f.admin, "", 201, args{"kind": kind, "subject": subject}))
+		return decode[board.Item](t, f.rest(t, f.client, "POST", path, f.admin, "", 201, args{"kind": kind, "subject": subject, "body": body}))
 	}
 	f.rest(t, f.client, "PATCH", f.boardPath, f.admin, "", 200, args{"sort_order": 0})
-	post(f.boardID, "decision", "Home board question")
+	post(f.boardID, "decision", "Home board question", "")
 	other := create("Billing", 1)
-	target := post(other.ID, "decision", "Pick a deployment window")
-	finished := post(other.ID, "fyi", "Deployment notes shipped")
+	target := post(other.ID, "decision", "Pick a deployment window", "")
+	finished := post(other.ID, "fyi", "Notes shipped", "Read the [deployment notes](https://example.test/deployment).")
 	f.rest(t, f.client, "POST", fmt.Sprintf("/api/v1/boards/%d/responses", other.ID), f.human, "", 200, args{"actions": []args{
 		{"item_id": finished.ID, "action_id": "dismiss", "expected_revision": finished.Revision, "action": "dismiss"},
 	}})

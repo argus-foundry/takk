@@ -29,7 +29,12 @@ func TestDecideInChromium(t *testing.T) {
 	f, _ := setup(t)
 	f.enableCustomKind(t)
 	agent := f.httpMCP(t)
-	stale := call[board.Item](t, agent, "board_post", decision("Stale browser decision"))
+	input := decision("Stale browser decision")
+	input["body"] = "- **Nothing to note (7):**\n  - [App installs per location per month](https://sketch.thanx.com/frames/app-installs-per-location-per-month?tab=review&variant=main&v=1.0b), 1.0b"
+	options := input["fields"].(args)["options"].(board.Options)
+	options.Options[0].Summary = "**[Rollout guide](https://example.test/rollout(v2))**"
+	input["fields"].(args)["options"] = options
+	stale := call[board.Item](t, agent, "board_post", input)
 	accepted := call[board.Item](t, agent, "board_post", decision("Accepted browser decision"))
 	custom := call[board.Item](t, agent, "board_post", args{
 		"kind": "trial/check", "subject": "Browser custom kind",
