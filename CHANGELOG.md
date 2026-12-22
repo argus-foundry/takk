@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-21
+
+### Fixed
+
+- Decide renders Markdown links as clickable labels in item bodies and option summaries, including nested lists and links with query strings.
+
 ## [1.10.0] - 2026-12-21
 
 ### Added
@@ -437,7 +443,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.11.0...HEAD
+[1.11.0]: https://github.com/argus-foundry/takk/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/argus-foundry/takk/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/argus-foundry/takk/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/argus-foundry/takk/compare/v1.7.1...v1.8.0

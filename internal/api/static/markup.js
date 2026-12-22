@@ -32,6 +32,14 @@ globalThis.BoardDecisions = (() => {
     if (draft.choice === 'other') return !!draft.note.trim();
     return !!item.structured?.options.some(option => option.id === draft.choice);
   }
+  function appendLink(parent,label,url,doc) {
+    const link=doc.createElement('a');
+    link.textContent=label;
+    link.setAttribute('href',url);
+    link.setAttribute('target','_blank');
+    link.setAttribute('rel','noopener noreferrer');
+    parent.append(link);
+  }
   function links(parent,text,doc,localPaths) {
     const appendPlain=value=>{
       if(localPaths&&globalThis.BoardLocalPaths)globalThis.BoardLocalPaths.append(parent,value,doc);
@@ -48,15 +56,43 @@ globalThis.BoardDecisions = (() => {
       }
       try {const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol) || !parsed.hostname)continue;}catch{continue;}
       appendPlain(text.slice(at,match.index));
-      const link=doc.createElement('a');link.textContent=url;
-      link.setAttribute('href',url);link.setAttribute('target','_blank');link.setAttribute('rel','noopener noreferrer');parent.append(link);
+      appendLink(parent,url,url,doc);
       at=match.index+url.length;
     }
     appendPlain(text.slice(at));
   }
+  function closingParens(text) {
+    const open=[],pairs=new Map();
+    for(const match of text.matchAll(/[()]/g)) {
+      if(match[0]==='(')open.push(match.index);
+      else if(open.length)pairs.set(open.pop(),match.index);
+    }
+    return pairs;
+  }
+  function safeDestination(url) {
+    if(!/^(?:https?:\/\/|mailto:)/i.test(url)||/[\s\x00-\x1f\x7f]/.test(url))return false;
+    try {
+      const parsed=new URL(url);
+      return parsed.protocol==='mailto:' ? !!parsed.pathname : !!parsed.hostname;
+    } catch {
+      return false;
+    }
+  }
   function inline(parent,text,doc,localPaths) {
-    let at=0;
-    for (const match of text.matchAll(/(`[^`]+`|\*\*[^*]+\*\*)/g)) {
+    const tokens=/`[^`]+`|\*\*[^*]+\*\*|\[([^[\]\r\n]+)\]\(/g;
+    let at=0,parens;
+    for(let match;(match=tokens.exec(text));) {
+      if(match[1]!==undefined) {
+        parens??=closingParens(text);
+        const start=tokens.lastIndex,end=parens.get(start-1);
+        if(end===undefined)continue;
+        links(parent,text.slice(at,match.index),doc,localPaths);
+        const url=text.slice(start,end);
+        if(safeDestination(url))appendLink(parent,match[1],url,doc);
+        else parent.append(doc.createTextNode(text.slice(match.index,end+1)));
+        at=tokens.lastIndex=end+1;
+        continue;
+      }
       links(parent,text.slice(at,match.index),doc,localPaths);
       const bold=match[0].startsWith('**'),node=doc.createElement(bold ? 'strong':'code');
       const content=match[0].slice(bold?2:1,bold?-2:-1);

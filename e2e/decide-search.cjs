@@ -42,7 +42,8 @@ async function check(page, launch, width) {
   assert.equal(await hits(page).nth(1).getAttribute("aria-selected"), "true");
   await page.keyboard.press("Enter");
   await page.locator("#search").waitFor({ state: "hidden" });
-  await page.getByText(fixture.finished.subject).first().waitFor();
+  const link = page.locator("#decision-" + fixture.finished.id).getByRole("link", { name: "deployment notes" });
+  assert.equal(await link.getAttribute("href"), "https://example.test/deployment");
 
   // Escape closes without navigating, and an unmatched query says so.
   await search(page, "zzz-no-such-item");
