@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 require("../internal/api/static/markup.js");
+require("../internal/api/static/local-paths.js");
 
 class Element {
   constructor(tag) {
@@ -8,10 +9,11 @@ class Element {
     this.children = [];
     this.attributes = {};
   }
-  append(node) { this.children.push(node); }
+  append(...nodes) { this.children.push(...nodes); }
   set textContent(text) { this.children = [text]; }
   get textContent() { return this.children.map(node => typeof node === "string" ? node : node.textContent).join(""); }
   setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener() {}
   all(tag) {
     return this.children.flatMap(node => {
       if (typeof node === "string") return [];
@@ -21,6 +23,7 @@ class Element {
 }
 
 const doc = {
+  location: new URL("https://review.example.test/decide"),
   createElement: tag => new Element(tag),
   createTextNode: text => text,
 };
@@ -38,6 +41,32 @@ test("renders the complete query URL in the nested list item", () => {
   assert.deepEqual(link.attributes, {
     href: url, target: "_blank", rel: "noopener noreferrer",
   });
+});
+
+test("local paths preserve literal copy controls and gain view links only when configured", () => {
+  const source = 'Read "/tmp/file with spaces.md", ~/note.txt and (/tmp/photo.png). Ignore `/tmp/code` and https://example.test/a.';
+  const paths = ["/tmp/file with spaces.md", "~/note.txt", "/tmp/photo.png"];
+  assert.deepEqual([...globalThis.LocalPaths.scan(source)], paths.map(path => ({
+    path, start: source.indexOf(path), end: source.indexOf(path) + path.length,
+  })));
+  const renderPaths = () => {
+    const node = new Element("div");
+    globalThis.BoardLocalPaths.append(node, source, doc);
+    assert.equal(node.textContent, source);
+    assert.deepEqual(node.all("button").map(button => button.attributes["aria-label"]), paths.map(path => "Copy path: " + path));
+    return node.all("a");
+  };
+  assert.equal(renderPaths().length, 0);
+  globalThis.LocalPaths.configure({baseURL: "/api/local-files/"});
+  try {
+    const links = renderPaths();
+    assert.deepEqual(links.filter(link => link.textContent).map(link => link.textContent), paths);
+    assert.deepEqual(links.filter(link => !link.textContent).map(link => link.attributes["aria-label"]), paths.map(path => "View: " + path));
+    globalThis.LocalPaths.configure({baseURL: "//other.example.test/files"});
+    assert.equal(renderPaths().length, 0);
+  } finally {
+    globalThis.LocalPaths.configure({});
+  }
 });
 
 test("handles balanced parentheses and preserves adjacent bare links and code", () => {

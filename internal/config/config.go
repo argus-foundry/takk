@@ -14,21 +14,27 @@ import (
 )
 
 type Config struct {
-	DataDir               string    `toml:"-"`
-	Listen                string    `toml:"listen_address"`
-	Port                  int       `toml:"port"`
-	Board                 Ownership `toml:"board"`
-	Kinds                 []string  `toml:"kinds"`
-	Theme                 string    `toml:"theme"`
-	EventRetention        int       `toml:"event_retention"`
-	TrustedOrigins        []string  `toml:"trusted_origins"`
-	TrustForwardedHeaders bool      `toml:"trust_forwarded_headers"`
-	TLSCertFile           string    `toml:"tls_cert_file"`
-	TLSKeyFile            string    `toml:"tls_key_file"`
-	Setup                 Setup     `toml:"setup"`
-	Hint                  Hint      `toml:"hint"`
-	UpdateCheck           bool      `toml:"update_check" json:"-"`
-	KeepRunning           bool      `toml:"-" json:"-"`
+	DataDir               string     `toml:"-"`
+	Listen                string     `toml:"listen_address"`
+	Port                  int        `toml:"port"`
+	Board                 Ownership  `toml:"board"`
+	Kinds                 []string   `toml:"kinds"`
+	Theme                 string     `toml:"theme"`
+	EventRetention        int        `toml:"event_retention"`
+	TrustedOrigins        []string   `toml:"trusted_origins"`
+	TrustForwardedHeaders bool       `toml:"trust_forwarded_headers"`
+	TLSCertFile           string     `toml:"tls_cert_file"`
+	TLSKeyFile            string     `toml:"tls_key_file"`
+	Setup                 Setup      `toml:"setup"`
+	Hint                  Hint       `toml:"hint"`
+	LocalFiles            LocalFiles `toml:"local_files"`
+	UpdateCheck           bool       `toml:"update_check" json:"-"`
+	KeepRunning           bool       `toml:"-" json:"-"`
+}
+
+// LocalFiles points at a same-origin file service provided by the host.
+type LocalFiles struct {
+	BaseURL string `toml:"base_url"`
 }
 
 type Setup struct {

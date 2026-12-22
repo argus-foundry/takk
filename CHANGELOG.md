@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-22
+
+### Added
+
+- Decide can preview host-served local files in a modal on desktop and mobile. Embedding hosts supply a same-origin endpoint, and standalone boards offer Copy path by default.
+
 ## [1.11.0] - 2026-12-21
 
 ### Fixed
@@ -443,7 +449,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/argus-foundry/takk/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/argus-foundry/takk/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/argus-foundry/takk/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/argus-foundry/takk/compare/v1.8.0...v1.9.0

@@ -4,8 +4,10 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime/debug"
@@ -37,15 +39,22 @@ type Server struct {
 	keepDisplayName bool
 }
 
-func New(ctx context.Context, dataDir string, settings board.Settings, redirectRoot bool, version string, logger *slog.Logger, appearance config.ThemePreference, tasks api.TaskBoards) (*Server, error) {
-	return newServer(ctx, dataDir, settings, redirectRoot, version, logger, appearance, tasks, nil)
+func New(ctx context.Context, dataDir string, settings board.Settings, redirectRoot bool, version string, logger *slog.Logger, appearance config.ThemePreference, tasks api.TaskBoards, localFilesBaseURL string) (*Server, error) {
+	return newServer(ctx, dataDir, settings, redirectRoot, version, logger, appearance, tasks, localFilesBaseURL, nil)
 }
 
 func NewLocal(ctx context.Context, cfg config.Config, version string, activate func(context.Context, string) error) (*Server, error) {
-	return newServer(ctx, cfg.DataDir, cfg.Settings(), true, version, nil, config.ThemePreference{Path: cfg.ConfigPath()}, api.TaskBoards{}, activate)
+	return newServer(ctx, cfg.DataDir, cfg.Settings(), true, version, nil, config.ThemePreference{Path: cfg.ConfigPath()}, api.TaskBoards{}, cfg.LocalFiles.BaseURL, activate)
 }
 
-func newServer(ctx context.Context, dataDir string, settings board.Settings, redirectRoot bool, version string, logger *slog.Logger, appearance config.ThemePreference, tasks api.TaskBoards, activate func(context.Context, string) error) (*Server, error) {
+func newServer(ctx context.Context, dataDir string, settings board.Settings, redirectRoot bool, version string, logger *slog.Logger, appearance config.ThemePreference, tasks api.TaskBoards, localFilesBaseURL string, activate func(context.Context, string) error) (*Server, error) {
+	if localFilesBaseURL != "" {
+		u, err := url.ParseRequestURI(localFilesBaseURL)
+		if err != nil || !strings.HasPrefix(localFilesBaseURL, "/") || strings.HasPrefix(localFilesBaseURL, "//") ||
+			strings.ContainsAny(localFilesBaseURL, "\\?#\r\n\t") || u.Host != "" || u.IsAbs() {
+			return nil, fmt.Errorf("%w: local files base URL must be a same-origin path such as /api/local-files", board.ErrInvalid)
+		}
+	}
 	if tasks != (api.TaskBoards{}) {
 		if err := tasks.Validate(); err != nil {
 			return nil, err
@@ -69,7 +78,7 @@ func newServer(ctx context.Context, dataDir string, settings board.Settings, red
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	api.MountWithRootRedirect(mux, service, redirectRoot, appearance, tasks)
+	api.MountWithRootRedirect(mux, service, redirectRoot, appearance, tasks, localFilesBaseURL)
 	if activate == nil {
 		mux.Handle("/mcp", mcp.NewHandler(service))
 	} else {
@@ -103,7 +112,7 @@ func OpenBoardService(ctx context.Context, dataDir string, settings board.Settin
 }
 
 func Mount(mux *http.ServeMux, service *board.Service, redirectRoot bool) {
-	api.MountWithRootRedirect(mux, service, redirectRoot, config.ThemePreference{}, api.TaskBoards{})
+	api.MountWithRootRedirect(mux, service, redirectRoot, config.ThemePreference{}, api.TaskBoards{}, "")
 	mux.Handle("/mcp", mcp.NewHandler(service))
 }
 

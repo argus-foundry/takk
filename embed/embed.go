@@ -130,6 +130,9 @@ type Options struct {
 	// New returns an error wrapping ErrInvalid if either field is invalid.
 	// Nil shows no Tasks tab or group.
 	TaskBoards *TaskBoards
+	// LocalFilesBaseURL enables Decide's local file viewer. It is an
+	// origin-relative path (for example, "/api/local-files") served by the host.
+	LocalFilesBaseURL string
 	// AllowArchiveHostBoards lets humans archive boards created with an
 	// external key, and makes Decide offer Remove board for them. By default
 	// the host manages those boards and only boards without an external key
@@ -158,7 +161,7 @@ func New(ctx context.Context, options Options) (*Server, error) {
 		}
 	}
 	theme := config.ThemePreference{Path: filepath.Join(options.DataDir, "config.toml"), Default: options.Theme}
-	instance, err := server.New(ctx, options.DataDir, settings, options.RedirectRoot, Version, options.Logger, theme, tasks)
+	instance, err := server.New(ctx, options.DataDir, settings, options.RedirectRoot, Version, options.Logger, theme, tasks, options.LocalFilesBaseURL)
 	if err != nil {
 		return nil, err
 	}
