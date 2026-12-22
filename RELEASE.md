@@ -118,6 +118,12 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.12.0
+
+- **Decide reviewers** can preview host-served local files on desktop and mobile. Standalone boards show Copy path by default.
+- **Plugin users** receive the updated Decide page after updating the plugin.
+- **Embedding hosts** can set `embed.Options.LocalFilesBaseURL` and serve the metadata and raw routes on Decide's origin. [Local file configuration](docs/configuration.md#local-file-previews)
+
 ### v1.11.0
 
 Decide shows Markdown link labels as clickable links in bodies and option summaries. This includes links in nested lists, query strings and balanced parentheses in destinations.

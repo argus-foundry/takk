@@ -19,6 +19,7 @@
   }
   const initialLaunch=readLaunch(true);
   const $=id=>document.getElementById(id),L=globalThis.BoardDecisions,T=globalThis.DecideAPI;
+  globalThis.BoardLocalPaths?.configure({baseURL:document.body.dataset.localFilesBaseUrl,renderMarkdown:(text,doc)=>L.markup(text,doc,false)});
   // Show the Tasks tab only when the embedding host configures a task kind.
   const TABS=T.taskKind?L.TABS:L.TABS.filter(kind=>kind!=='task');
   const {examplePrompt,reviewCommand,localHost,domainHost}=document.body.dataset;
@@ -2153,7 +2154,7 @@
   $('help-open').onclick=()=>help.showModal();$('shortcuts-close').onclick=()=>help.close();
   help.addEventListener('close',()=>{if(foldHeader.matches&&!headerBtn.hidden)headerBtn.focus({preventScroll:true});});
   help.addEventListener('click',e=>{if(e.target===help)help.close();});
-  const dialogOpen=()=>search.open||$('drawer').open||sheet.open||queueSheet.open||!!document.querySelector('.local-path-copy[open]');
+  const dialogOpen=()=>search.open||$('drawer').open||sheet.open||queueSheet.open||!!document.querySelector('.local-path-copy[open],.local-file-viewer[open]');
   // Capture phase: the focused card or text takes plain Enter, so claim the submit shortcut before it does.
   document.addEventListener('keydown',e=>{
     if(!(e.metaKey||e.ctrlKey)||e.key!=='Enter'||e.isComposing||finished||help.open||dialogOpen())return;

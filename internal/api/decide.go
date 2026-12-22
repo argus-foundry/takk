@@ -62,7 +62,7 @@ func validTaskKeyPrefix(prefix string) bool {
 	return last < '0' || last > '9'
 }
 
-func mountDecide(mux *http.ServeMux, appearance config.ThemePreference, tasks TaskBoards) {
+func mountDecide(mux *http.ServeMux, appearance config.ThemePreference, tasks TaskBoards, localFilesBaseURL string) {
 	mux.HandleFunc("GET "+decidePath+"/{$}", redirectToDecide)
 	mux.HandleFunc("GET /decide/themes.css", func(w http.ResponseWriter, r *http.Request) {
 		serveStyles(w, r, theme.Stylesheet())
@@ -70,7 +70,7 @@ func mountDecide(mux *http.ServeMux, appearance config.ThemePreference, tasks Ta
 	mux.HandleFunc("GET /decide/custom-themes.css", func(w http.ResponseWriter, r *http.Request) {
 		serveStyles(w, r, appearance.Store.CSS())
 	})
-	mountPageAssets(mux, appearance, tasks,
+	mountPageAssets(mux, appearance, tasks, localFilesBaseURL,
 		pageAsset{decidePath, "static/decide.html", "text/html; charset=utf-8"},
 		pageAsset{"/decide/app.js", "static/app.js", "text/javascript; charset=utf-8"},
 		pageAsset{"/decide/markup.js", "static/markup.js", "text/javascript; charset=utf-8"},
@@ -93,7 +93,7 @@ func serveStyles(w http.ResponseWriter, r *http.Request, css string) {
 	}
 }
 
-func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, tasks TaskBoards, assets ...pageAsset) {
+func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, tasks TaskBoards, localFilesBaseURL string, assets ...pageAsset) {
 	for _, asset := range assets {
 		data, err := decideAssets.ReadFile(asset.file)
 		if err != nil {
@@ -108,6 +108,7 @@ func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, task
 				"{{reviewCommand}}", html.EscapeString(brand.ReviewCommand),
 				"{{localHost}}", brand.LocalHost(), "{{domainHost}}", brand.DomainHost,
 				"{{taskKind}}", html.EscapeString(tasks.Kind), "{{taskKeyPrefix}}", html.EscapeString(tasks.ExternalKeyPrefix),
+				"{{localFilesBaseURL}}", html.EscapeString(localFilesBaseURL),
 			).Replace(string(data)))
 		}
 		decideWithSettings := data
@@ -138,11 +139,14 @@ func mountPageAssets(mux *http.ServeMux, appearance config.ThemePreference, task
 				content = bytes.Replace(content, []byte("{{customTheme}}"), []byte(attr), 1)
 			}
 			noStore(w)
-			images := ""
+			media := ""
 			if ancestors == "'self'" {
-				images = "img-src 'self' blob:; "
+				media = "img-src 'self' blob:; "
+				if localFilesBaseURL != "" {
+					media += "frame-src 'self'; "
+				}
 			}
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "+images+"base-uri 'none'; frame-ancestors "+ancestors+"; form-action 'none'")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "+media+"base-uri 'none'; frame-ancestors "+ancestors+"; form-action 'none'")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("Content-Type", asset.contentType)
 			w.Header().Set("Content-Length", strconv.Itoa(len(content)))

@@ -92,7 +92,7 @@ func TestSiteDemo(t *testing.T) {
 func siteDemoPage(t *testing.T) ([]byte, map[string][]byte) {
 	t.Helper()
 	mux := http.NewServeMux()
-	mountDecide(mux, config.ThemePreference{Default: "prism"}, TaskBoards{})
+	mountDecide(mux, config.ThemePreference{Default: "prism"}, TaskBoards{}, "")
 	get := func(path string) []byte {
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, httptest.NewRequest("GET", "http://127.0.0.1:7337"+path, nil))
