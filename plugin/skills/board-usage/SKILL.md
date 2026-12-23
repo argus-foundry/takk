@@ -86,7 +86,7 @@ Not rendered:
 Emphasis is narrower than on GitHub:
 
 - `**bold**` and `~~struck~~` need text on one line with no `*` (or `~`) inside.
-- `*italic*`, `_italic_` and `~struck~` need a space or bracket before, punctuation or a space after, a letter or digit at both ends and no `*`, `_`, `~` or backtick inside. `_italic_` works inside bold; there is no other nesting, and `***both***` and `__bold__` show as written.
+- `*italic*`, `_italic_` and `~struck~` need a space or bracket before, punctuation or a space after, a letter or digit at both ends and no `*`, `_`, `~` or backtick inside. `_italic_` works inside bold; there is no other nesting. `__bold__` shows as written, and `***both***` shows `*both*` in bold.
 
 Put code in backticks. `count(*)`, `snake_case`, globs and paths are left alone, but code can have the italic form, as in `int *p, char* q`, and `**` pairs match as before, as in `f(**a, **b)`.
 
