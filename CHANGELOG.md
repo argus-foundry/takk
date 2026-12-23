@@ -4,6 +4,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-23
+
 ### Added
 
 - Item text and Markdown file previews in Decide render much more GitHub-style Markdown: italics, single-tilde strikethrough, backslash escapes, entities, hard line breaks, reference links, autolinks, setext headings, indented code, several paragraphs and blocks inside a list item, footnotes and alert quotes such as `> [!WARNING]`.
@@ -490,7 +492,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.13.1...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/argus-foundry/takk/compare/v1.13.1...v1.14.0
 [1.13.1]: https://github.com/argus-foundry/takk/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/argus-foundry/takk/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/argus-foundry/takk/compare/v1.11.0...v1.12.0

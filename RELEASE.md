@@ -118,6 +118,18 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.14.0
+
+Item text and Markdown file previews in Decide render much more GitHub-style Markdown: italics, setext headings, indented code, blocks inside list items, reference links, autolinks, footnotes, alert quotes, a few attribute-free HTML tags and image links that never load remote content. The `board-usage` skill lists what renders.
+
+Bold and `~~` strikethrough match as before. Italics have a narrow form so that code keeps its characters: a space or punctuation around them, and no other marker inside. There is no bold italic.
+
+Some existing item text displays differently: a line of `---` or `===` directly under text makes a heading, text indented four spaces after a blank line is a code block, and backslash escapes and entities are now read. A comment or deletion drafted but not sent before the upgrade may need selecting again.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** can bump the module to `v1.14.0`; the REST, MCP, CLI and `embed` surfaces are unchanged and no host changes are required. Hosts that vendor the viewer must update `local-paths.js` and `markup.js` together, since `markup.js` now calls `LocalPaths.openable` and `LocalPaths.copyControl`, and take `style.css` for the new elements if they use Decide's styles.
+
 ### v1.13.1
 
 Fixes three problems in Decide: file paths in backticks could not be opened, closing a short file preview with its "..." menu open took two presses, and a link followed by a very long run of closing brackets froze the page.
