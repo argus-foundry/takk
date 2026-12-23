@@ -101,9 +101,26 @@ globalThis.BoardDecisions = (() => {
     }
     links(parent,text.slice(at),doc,localPaths);
   }
-  function markup(text,doc,localPaths) {
-    const root=doc.createElement('div');let lists=[],paragraph=null,blocks=0;
-    for (const line of String(text || '').split('\n')) {
+  // options.blocks adds headings and fenced code, for file previews. Board item
+  // text stays without them: annotation anchors hash its rendered text.
+  function markup(text,doc,localPaths,options) {
+    const root=doc.createElement('div');let lists=[],paragraph=null,blocks=0,fence='',code=null,codeLines=[];
+    const closeFence=()=>{code.textContent=codeLines.join('\n');fence='';codeLines=[];};
+    const block=node=>{if(blocks++)root.append(doc.createTextNode('\n'));root.append(node);lists=[];paragraph=null;};
+    let source=String(text || '');
+    if(options?.blocks)source=source.replace(/\r\n?/g,'\n');
+    for (const line of source.split('\n')) {
+      if(fence){
+        const end=line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+        if(end?.[1].startsWith(fence))closeFence();else codeLines.push(line);
+        continue;
+      }
+      if(options?.blocks){
+        const start=line.match(/^ {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$/);
+        if(start){const pre=doc.createElement('pre');code=doc.createElement('code');pre.append(code);block(pre);fence=start[1]||start[2];continue;}
+        const heading=line.match(/^ {0,3}(#{1,6})[ \t]+(.*)$/);
+        if(heading){const node=doc.createElement('h'+heading[1].length);inline(node,heading[2].replace(/(^|[ \t]+)#+[ \t]*$/,'').trim(),doc,localPaths);block(node);continue;}
+      }
       if (!line.trim()) {lists=[];paragraph=null;continue;}
       const bullet=line.match(/^(\s*)(- |\d+\. )(.*)$/);
       if (bullet) {
@@ -118,6 +135,7 @@ globalThis.BoardDecisions = (() => {
         lists=[];if (!paragraph) {paragraph=doc.createElement('p');if(blocks++)root.append(doc.createTextNode('\n'));root.append(paragraph);} else paragraph.append(doc.createTextNode(' '));inline(paragraph,line,doc,localPaths);
       }
     }
+    if(fence)closeFence();
     return root;
   }
   function batches(records) {

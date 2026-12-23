@@ -4,6 +4,16 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-22
+
+### Changed
+
+- Local file previews in Decide show the content first. The path, size, type, Copy path, Open in new tab, line wrapping and image zoom are behind a "..." button.
+
+### Fixed
+
+- Markdown file previews render headings and fenced code blocks instead of showing their markers.
+
 ## [1.12.0] - 2026-12-22
 
 ### Added
@@ -449,7 +459,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/argus-foundry/takk/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/argus-foundry/takk/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/argus-foundry/takk/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/argus-foundry/takk/compare/v1.9.0...v1.10.0

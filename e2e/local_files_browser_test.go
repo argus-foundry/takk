@@ -17,7 +17,7 @@ func TestLocalFilesInChromium(t *testing.T) {
 	requireChromium(t)
 	f, stop := setup(t)
 	input := decision("Review local files")
-	input["body"] = "Open \"/tmp/photo test.png\", ~/readme.md, /tmp/code.txt, /tmp/large.txt, /tmp/private.txt, /tmp/page.html."
+	input["body"] = "Open \"/tmp/photo test.png\", ~/readme.md, /tmp/code.txt, /tmp/large.txt, /tmp/private.txt, /tmp/page.html, /tmp/a-very-long-report-name-that-has-to-be-truncated-in-the-bar.pdf."
 	f.rest(t, f.client, "POST", f.boardPath+"/items", f.admin, "", 201, input)
 	stop()
 	cfg, err := config.LoadSaved(f.data, filepath.Join(f.data, "config.toml"))
