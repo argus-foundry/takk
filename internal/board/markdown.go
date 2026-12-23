@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 )
 
@@ -31,8 +30,13 @@ func boardTrim(text string) string { return strings.Trim(text, boardJSWhitespace
 
 // A rune of 0 stands for either end of the text.
 func boardSpace(r rune) bool { return r == 0 || strings.ContainsRune(boardJSWhitespace, r) }
-func boardPunct(r rune) bool { return unicode.IsPunct(r) || unicode.IsSymbol(r) }
-func boardAlnum(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }
+
+// Fixed ranges rather than Unicode classes, whose tables differ between the
+// server and each browser. Anything neither space nor punctuation is a letter.
+var boardPunctuation = regexp.MustCompile(`^[!-/:-@\[-\x60{-~\x{a1}-\x{a9}\x{ab}-\x{b4}\x{b6}-\x{b9}\x{bb}-\x{bf}\x{d7}\x{f7}\x{200b}-\x{2027}\x{202a}-\x{202e}\x{2030}-\x{205e}\x{2060}-\x{2bff}\x{3001}-\x{303f}\x{fe00}-\x{fe6f}\x{ff01}-\x{ff0f}\x{ff1a}-\x{ff20}\x{ff3b}-\x{ff40}\x{ff5b}-\x{ff65}\x{1f000}-\x{1faff}]$`)
+
+func boardPunct(r rune) bool { return r != 0 && boardPunctuation.MatchString(string(r)) }
+func boardAlnum(r rune) bool { return !boardSpace(r) && !boardPunct(r) }
 func boardDigit(r rune) bool { return r >= '0' && r <= '9' }
 func boardWord(r rune) bool {
 	return r < utf8.RuneSelf && (boardDigit(r) || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z')
@@ -87,10 +91,11 @@ var (
 	boardNote     = regexp.MustCompile(`(?s)^ {0,3}\[\^([^\]\[ \t]{1,64})\]:[ \t]*(.*)$`)
 	boardRef      = regexp.MustCompile(`^ {0,3}\[([^\]\[^][^\]\[]{0,998})\]:[ \t]+(<[^<>]*>|[^ \t]+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^()]*\)))?[ \t]*$`)
 	boardRuleCell = regexp.MustCompile(`^:?-+:?$`)
+	boardMarkers  = regexp.MustCompile(`^[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)+`)
 )
 
 // The same rule as SAFE_DESTINATION in markup.js, with ECMAScript's "." and "$".
-var boardDestination = regexp.MustCompile("(?i)^(?:https?://(?:[^/\\\\?#]*@)?(?:\\[[0-9a-f:.]+\\]|[^/\\\\?#:@\\[\\]<>{}|^$%\"`]+)(?::[0-9]*)?(?:[/?#]|$)|mailto:[^?#])")
+var boardDestination = regexp.MustCompile("^(?:https?://(?:[^/\\\\?#]*@)?(?:\\[[0-9a-f:.]+\\]|[^/\\\\?#:@\\[\\]<>{}|^$%\"`]+)(?::[0-9]*)?(?:[/?#]|$)|mailto:[^?#])")
 
 func boardControl(text string) bool {
 	return strings.ContainsFunc(text, func(r rune) bool { return r < 0x20 || r == 0x7f })
@@ -98,7 +103,7 @@ func boardControl(text string) bool {
 
 func boardSafeDestination(destination string) bool {
 	return !strings.ContainsAny(destination, boardJSWhitespace) && !boardControl(destination) &&
-		boardDestination.MatchString(destination)
+		boardDestination.MatchString(asciiLower(destination))
 }
 
 func boardLocal(destination string) bool {
@@ -349,7 +354,7 @@ func (s *boardSpans) globSuffix(n int) bool {
 	return s.at(end) == '.' && boardAlnum(s.at(end+1))
 }
 
-func (s *boardSpans) flanking(n, width int, open map[rune]int) (canOpen, canClose bool) {
+func (s *boardSpans) flanking(n, width int, open, pending map[rune]int, slashed map[rune]bool) (canOpen, canClose bool) {
 	ch, prev, next := s.c[n], s.at(n-1), s.at(n+width)
 	left := !boardSpace(next) && (!boardPunct(next) || boardSpace(prev) || boardPunct(prev))
 	right := !boardSpace(prev) && (!boardPunct(prev) || boardSpace(next) || boardPunct(next))
@@ -365,14 +370,27 @@ func (s *boardSpans) flanking(n, width int, open map[rune]int) (canOpen, canClos
 		canOpen = left && (!right || boardPunct(prev))
 		canClose = right && (!left || boardPunct(next))
 	}
+	// A slash makes a marker part of a path or glob.
 	if prev == '/' {
-		canOpen = false
-		if !boardAlnum(next) {
+		if !(s.at(n-2) == ch && boardAlnum(next)) {
+			canOpen = false
+		}
+		if !boardAlnum(next) && !(pending[ch] > 0 && !slashed[ch] && (ch != '*' || width > 1)) {
 			canClose = false
 		}
 	}
-	if next == '/' {
+	if next == '/' && !boardAlnum(prev) {
 		canClose = false
+	}
+	// Wildcards in code-like text: count(*), a[*], '*', s3:*, (_, x).
+	if next != 0 && strings.ContainsRune(")]},;:", next) {
+		canOpen = false
+		if prev != 0 && strings.ContainsRune("([{", prev) {
+			canClose = false
+		}
+	}
+	if (prev == '"' || prev == '\'') && next == prev {
+		return false, false
 	}
 	if ch == '*' {
 		if width == 1 {
@@ -382,10 +400,14 @@ func (s *boardSpans) flanking(n, width int, open map[rune]int) (canOpen, canClos
 			if (prev == '-' || prev == '_' && open['_'] == 0) && boardAlnum(s.at(n-2)) {
 				return false, false
 			}
-		} else if boardDigit(prev) && boardDigit(next) {
+		} else if boardAlnum(prev) && boardDigit(next) {
 			return false, false
 		}
 	} else {
+		// The _ after a wildcard, as in test_*_spec.
+		if prev == '*' && open['*'] == 0 && (boardAlnum(s.at(n-2)) || s.at(n-2) == '_') {
+			canOpen = false
+		}
 		if next == '(' || next == '.' && boardAlnum(s.at(n+width+1)) {
 			canClose = false
 		}
@@ -515,6 +537,8 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 	var plain bytes.Buffer
 	// Openers seen, and how many marker characters are still waiting to close.
 	open, pending := map[rune]int{}, map[rune]int{}
+	// Whether an opener stood before a slash, as the first marker of a glob does.
+	slashed := map[rune]bool{}
 	var delimiters []*boardDelimiter
 	push := func(node *boardNode) *boardItem {
 		item := &boardItem{node: node, prev: tail}
@@ -595,10 +619,9 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 				return 0
 			}
 			ref.used = true
-			if image {
-				// The page shows the definition's address when there is no label.
-				url = ref.url
-			}
+			// Never the definition's address: that would repeat one long line at
+			// every use.
+			url = "image"
 		}
 		if image {
 			if closing > n+1 {
@@ -742,11 +765,14 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 					continue
 				}
 			}
-			if canOpen, canClose := s.flanking(n, width, open); canOpen || canClose {
+			if canOpen, canClose := s.flanking(n, width, open, pending, slashed); canOpen || canClose {
 				item := add(strings.Repeat(string(ch), width))
 				delimiters = append(delimiters, &boardDelimiter{ch: ch, width: width, count: width, canOpen: canOpen, canClose: canClose, item: item})
 				if canOpen {
 					open[ch]++
+					if s.at(n+width) == '/' {
+						slashed[ch] = true
+					}
 				}
 				if canClose && pending[ch] > 0 {
 					pending[ch] = max(0, pending[ch]-width)
@@ -969,16 +995,24 @@ func boardTable(lines []string, n int, doc *boardDocument) (*boardBlock, int) {
 func boardDetailsEnds(lines []string) map[int]int {
 	ends := map[int]int{}
 	var open []int
-	marker := ""
+	// The open fence and, when it began on a list marker's line, its column.
+	marker, column := "", 0
 	for n, line := range lines {
 		if marker != "" {
-			if end := boardFenceEnd.FindStringSubmatch(line); end != nil && strings.HasPrefix(end[1], marker) {
-				marker = ""
+			// Leaving the list item ends its fence.
+			if boardBlank(line) || boardIndent(line) >= column {
+				rest := strings.TrimLeft(line, boardJSWhitespace)
+				if end := boardFenceEnd.FindStringSubmatch(rest); boardIndent(line) <= column+3 && end != nil && strings.HasPrefix(end[1], marker) {
+					marker = ""
+				}
+				continue
 			}
-			continue
+			marker = ""
 		}
 		lower := asciiLower(line)
-		if fence := boardFence.FindStringSubmatch(line); fence != nil {
+		items := boardMarkers.FindString(line)
+		column = len(items)
+		if fence := boardFence.FindStringSubmatch(line[len(items):]); fence != nil {
 			marker = fence[2] + fence[3]
 		} else if boardDetails.MatchString(lower) {
 			open = append(open, n)

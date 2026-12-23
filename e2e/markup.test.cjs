@@ -296,6 +296,36 @@ test("names, globs, paths, addresses and arithmetic stay as written", () => {
   }
 });
 
+test("wildcards in code-like text are not emphasis", () => {
+  for (const source of [
+    "SELECT count(*) FROM a; SELECT count(*) FROM b", "allow origin '*' and headers '*'", 'a "*" or "_" b "*"',
+    "s3:*, ec2:*", "a[*] b[*]", "(_, x) => (_, y)", "test_*_spec and foo_*", "x**2 + y**2 = z**2", "n**2 beats n**3",
+  ]) {
+    assert.deepEqual(formatted(source), [], source);
+    assert.equal(render(source).textContent, source);
+  }
+});
+
+test("bold next to a slash still works", () => {
+  for (const [source, count, text] of [
+    ["**Preview: https://x.test/app/**", 1, "Preview: https://x.test/app/"],
+    ["**Dir: internal/api/** holds", 1, "Dir: internal/api/ holds"],
+    ["**Yes**/**no**", 2, "Yes/no"],
+    ["**and**/or", 1, "and/or"],
+    ["*(see this)*, then", 1, "(see this), then"],
+  ]) {
+    assert.equal(formatted(source).length, count, source);
+    assert.equal(render(source).textContent, text, source);
+  }
+});
+
+test("a fence opened on a list marker line does not hide later details", () => {
+  for (const source of ["- ```sh\n  ls\n  ```\n\n<details>\nx\n</details>", "- ```\n  never closed\n<details>\nx\n</details>",
+    "1. - ~~~\n     </details>\n     ~~~\n\n<details>\nx\n</details>"]) {
+    assert.equal(render(source).all("details").length, 1, source);
+  }
+});
+
 test("escapes, entities and hard breaks", () => {
   const root = render("\\*not\\* \\_it\\_ \\` \\[x](y) &amp; &lt;b&gt; &#65;&#x1F600; &nope; C:\\dir");
   assert.equal(root.textContent, "*not* _it_ ` [x](y) & <b> A\u{1F600} &nope; C:\\dir");
@@ -346,6 +376,12 @@ test("images never load and link instead", () => {
     assert.deepEqual(local.all("button").map(b => b.attributes["aria-label"]), ["Image: shot", "Copy path: /tmp/s.png"]);
     assert.equal(local.textContent, "shot");
   });
+});
+
+test("a definition's address is not repeated into the text", () => {
+  const root = render("![][r] ![][r]\n[r]: https://x.test/" + "a".repeat(5000));
+  assert.equal(root.textContent, "image image");
+  assert.equal(root.all("a").length, 2);
 });
 
 test("setext headings, indented code and nested blocks", () => {

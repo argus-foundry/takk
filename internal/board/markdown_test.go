@@ -8,6 +8,16 @@ import (
 
 // The same runs the page is timed on: linear work takes milliseconds here and
 // quadratic work takes far longer than the limit.
+// One definition used many times must not multiply its address into the text.
+func TestRenderedTextStaysProportional(t *testing.T) {
+	source := "[r]: https://x.test/" + strings.Repeat("a", 50000) + "\n\n" + strings.Repeat("![][r] ", 5000)
+	for _, body := range []bool{true, false} {
+		if got := boardRenderedText(source, body); len(got) > 2*len(source) {
+			t.Errorf("body %v: %d bytes of text from %d of source", body, len(got), len(source))
+		}
+	}
+}
+
 func TestRenderedTextStaysResponsive(t *testing.T) {
 	const size = 100000
 	run := func(unit string) string { return strings.Repeat(unit, size/len(unit)+1)[:size] }

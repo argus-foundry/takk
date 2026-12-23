@@ -53,10 +53,12 @@ globalThis.BoardDecisions = (() => {
   // Empty cells added to short rows per text. Unbounded, a few wide rows of
   // input would grow into millions of cells.
   const MAX_PADDED_CELLS=1000;
-  const SPACE=/\s/u,PUNCT=/[\p{P}\p{S}]/u,ALNUM=/[\p{L}\p{N}]/u;
-  const isSpace=c=>c===undefined||SPACE.test(c);
+  // Fixed ranges rather than Unicode classes, whose tables differ between the
+  // server and each browser. Anything neither space nor punctuation is a letter.
+  const PUNCT=/[!-\/:-@[-`{-~\u00a1-\u00a9\u00ab-\u00b4\u00b6-\u00b9\u00bb-\u00bf\u00d7\u00f7\u200b-\u2027\u202a-\u202e\u2030-\u205e\u2060-\u2bff\u3001-\u303f\ufe00-\ufe6f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65\u{1f000}-\u{1faff}]/u;
+  const isSpace=c=>c===undefined||/\s/u.test(c);
   const isPunct=c=>c!==undefined&&PUNCT.test(c);
-  const isAlnum=c=>c!==undefined&&ALNUM.test(c);
+  const isAlnum=c=>c!==undefined&&!isSpace(c)&&!isPunct(c);
   const isDigit=c=>c>='0'&&c<='9';
   const isWord=c=>c!==undefined&&/^[A-Za-z0-9]$/.test(c);
   const ENTITIES={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:'\u00a0',ensp:'\u2002',emsp:'\u2003',thinsp:'\u2009',
@@ -170,7 +172,7 @@ globalThis.BoardDecisions = (() => {
   }
   // Whether a run of *, _ or ~ can open or close. Stricter than GitHub so that
   // globs, paths, identifiers and arithmetic stay text.
-  function flanking(c,n,width,open) {
+  function flanking(c,n,width,{open,pending,slashed}) {
     const ch=c[n],prev=c[n-1],next=c[n+width];
     const left=!isSpace(next)&&(!isPunct(next)||isSpace(prev)||isPunct(prev));
     const right=!isSpace(prev)&&(!isPunct(prev)||isSpace(next)||isPunct(next));
@@ -180,14 +182,25 @@ globalThis.BoardDecisions = (() => {
     }
     let canOpen=left,canClose=right;
     if(ch==='_'){canOpen=left&&(!right||isPunct(prev));canClose=right&&(!left||isPunct(next));}
-    if(prev==='/'){canOpen=false;if(!isAlnum(next))canClose=false;}
-    if(next==='/')canClose=false;
+    // A slash makes a marker part of a path or glob, except where it ends bold
+    // text such as "**see /tmp/**" or sits between "**yes**/**no**".
+    if(prev==='/'){
+      if(!(c[n-2]===ch&&isAlnum(next)))canOpen=false;
+      if(!isAlnum(next)&&!(pending[ch]&&!slashed[ch]&&(ch!=='*'||width>1)))canClose=false;
+    }
+    if(next==='/'&&!isAlnum(prev))canClose=false;
+    // Wildcards in code-like text: count(*), a[*], '*', s3:*, (_, x).
+    if(/^[)\]},;:]$/.test(next))canOpen=false;
+    if(/^[([{]$/.test(prev)&&/^[)\]},;:]$/.test(next))canClose=false;
+    if(/^["']$/.test(prev)&&next===prev)return [false,false];
     if(ch==='*'){
       if(width===1){
         if(isAlnum(prev)&&isAlnum(next))return [false,false];
         if((prev==='-'||(prev==='_'&&!open._))&&isAlnum(c[n-2]))return [false,false];
-      } else if(isDigit(prev)&&isDigit(next))return [false,false];
+      } else if(isAlnum(prev)&&isDigit(next))return [false,false];
     } else {
+      // The _ after a wildcard, as in test_*_spec.
+      if(prev==='*'&&!open['*']&&(isAlnum(c[n-2])||c[n-2]==='_'))canOpen=false;
       if(next==='('||(next==='.'&&isAlnum(c[n+width+1])))canClose=false;
       if(prev==='.'&&isAlnum(c[n-2]))canOpen=false;
     }
@@ -247,6 +260,8 @@ globalThis.BoardDecisions = (() => {
     let tail=head,plain=[];
     // Openers seen, and how many marker characters are still waiting to close.
     const open={'*':0,'_':0,'~':0},pending={'*':0,'_':0,'~':0},delimiters=[];
+    // Whether an opener stood before a slash, as the first marker of a glob does.
+    const slashed={'*':false,'_':false,'~':false},state={open,pending,slashed};
     const push=node=>{const item={node,prev:tail,next:null};tail.next=item;tail=item;return item;};
     const flush=()=>{if(plain.length){push({t:'text',s:plain.join('')});plain=[];}};
     const add=node=>{flush();return push(node);};
@@ -260,7 +275,7 @@ globalThis.BoardDecisions = (() => {
       if(inLink&&!image)return 0;
       const close=pairs.square.get(n),start=image?n-1:n;
       if(close===undefined||close>=hi||close===n+1&&!image)return 0;
-      let url,title,end;
+      let url,title,end,byReference=false;
       if(c[close+1]==='('&&pairs.round.has(close+1)&&pairs.round.get(close+1)<hi){
         if(within(pairs.marks,n+1,close))return 0;
         end=pairs.round.get(close+1)+1;
@@ -278,9 +293,11 @@ globalThis.BoardDecisions = (() => {
         }
         const ref=refs.get(refKey(label));
         if(!ref)return 0;
-        ref.used=true;url=ref.url;title=ref.title;
+        ref.used=true;url=ref.url;title=ref.title;byReference=true;
       }
-      if(image){add({t:'image',s:close>n+1?ascii(c,n+1,close):url,url,title});return end;}
+      // Without a label an image shows its address, but never a definition's: that
+      // would repeat one long line at every use.
+      if(image){add({t:'image',s:close>n+1?ascii(c,n+1,close):byReference?'image':url,url,title});return end;}
       wrap('link',inner(n+1,close,true),{url,title});
       return end;
     }
@@ -359,11 +376,11 @@ globalThis.BoardDecisions = (() => {
           const end=dunder(c,n,hi);
           if(end){literal(n,end);n=end-1;continue;}
         }
-        const [canOpen,canClose]=flanking(c,n,width,open);
+        const [canOpen,canClose]=flanking(c,n,width,state);
         if(canOpen||canClose){
           const item=add({t:'text',s:ch.repeat(width)});
           delimiters.push({ch,width,count:width,canOpen,canClose,item});
-          if(canOpen)open[ch]++;
+          if(canOpen){open[ch]++;if(c[n+width]==='/')slashed[ch]=true;}
           if(canClose&&pending[ch])pending[ch]=Math.max(0,pending[ch]-width);
           else if(canOpen)pending[ch]+=width;
         } else literal(n,n+width);
@@ -489,6 +506,7 @@ globalThis.BoardDecisions = (() => {
   const SUMMARY=/^ {0,3}<summary>(.*)<\/summary>[ \t]*$/is;
   const NOTE=/^ {0,3}\[\^([^\]\[ \t]{1,64})\]:[ \t]*(.*)$/su;
   const REFERENCE=/^ {0,3}\[([^\]\[^][^\]\[]{0,998})\]:[ \t]+(<[^<>]*>|[^ \t]+)(?:[ \t]+(?:"([^"]*)"|'([^']*)'|\(([^()]*)\)))?[ \t]*$/u;
+  const MARKERS=/^[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)+/;
   const blank=line=>!line.trim();
   // Columns of leading space, with tab stops every four.
   function indentOf(line) {
@@ -551,11 +569,21 @@ globalThis.BoardDecisions = (() => {
   // Where each <details> line ends, skipping lines inside fenced code.
   function detailsEnds(lines) {
     const ends=new Map(),open=[];
-    let marker='';
+    // The open fence and, when it began on a list marker's line, its column.
+    let marker='',column=0;
     for(let n=0;n<lines.length;n++){
       const line=lines[n];
-      if(marker){if(line.match(FENCE_END)?.[1].startsWith(marker))marker='';continue;}
-      const fence=line.match(FENCE);
+      if(marker){
+        // Leaving the list item ends its fence.
+        if(blank(line)||indentOf(line)>=column){
+          if(indentOf(line)<=column+3&&line.trimStart().match(FENCE_END)?.[1].startsWith(marker))marker='';
+          continue;
+        }
+        marker='';
+      }
+      const items=line.match(MARKERS)?.[0]||'';
+      const fence=line.slice(items.length).match(FENCE);
+      column=items.length;
       if(fence)marker=fence[2]||fence[3];
       else if(DETAILS.test(line))open.push(n);
       else if(DETAILS_END.test(line)&&open.length)ends.set(open.pop(),n);
