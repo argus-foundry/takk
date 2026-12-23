@@ -15,6 +15,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 - As on GitHub, a line of `---` or `===` directly under text now makes it a heading, and text indented four spaces after a blank line is a code block.
 - A comment or deletion you had drafted but not sent on newly formatted text may need selecting again after the upgrade.
+- Bold starts and ends at word boundaries, so that code keeps its characters. Text such as `v**4**`, `**Total**5` and `**see /tmp/**` now shows its asterisks.
 
 ### Fixed
 

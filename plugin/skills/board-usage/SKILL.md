@@ -83,7 +83,9 @@ Not rendered:
 - No math, Mermaid, syntax colouring, emoji `:shortcodes:` (type the emoji), `==highlight==`, definition lists, or `#123` and `@name` linking.
 - A quote ends at the first line without `>`.
 
-Names are left alone: `snake_case`, globs, paths, `2*3*4` and a lone lowercase `__word__` are not turned into formatting. Put code in backticks anyway.
+Put code-like text in backticks. Names, globs and paths are normally left alone, but Markdown can still read some code as formatting, such as `*ptr and &ref*` or `**kwargs` followed by a `**` later in the line.
+
+Leave a space or punctuation around bold and italic. A marker that touches a word on its outer side shows as written: `v**4**`, `**Total**5`, bold inside Chinese or Japanese text, and bold ending in `/` such as `**see /tmp/**`.
 
 ## Word an action
 

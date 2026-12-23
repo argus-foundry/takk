@@ -170,41 +170,22 @@ globalThis.BoardDecisions = (() => {
     let end=n+1;while(c[end]==='_'||c[end]==='-'||isAlnum(c[end]))end++;
     return c[end]==='.'&&isAlnum(c[end+1]);
   }
-  // Whether a run of *, _ or ~ can open or close. Stricter than GitHub so that
-  // globs, paths, identifiers and arithmetic stay text.
-  function flanking(c,n,width,{open,pending,slashed}) {
-    const ch=c[n],prev=c[n-1],next=c[n+width];
-    const left=!isSpace(next)&&(!isPunct(next)||isSpace(prev)||isPunct(prev));
-    const right=!isSpace(prev)&&(!isPunct(prev)||isSpace(next)||isPunct(next));
-    if(ch==='~'){
-      if(width>2||(width===1&&((isAlnum(prev)&&isAlnum(next))||prev==='/')))return [false,false];
-      return [!isSpace(next)&&!(width===1&&next==='/'),!isSpace(prev)&&!(width===1&&(next==='/'||isDigit(next)))];
-    }
-    let canOpen=left,canClose=right;
-    if(ch==='_'){canOpen=left&&(!right||isPunct(prev));canClose=right&&(!left||isPunct(next));}
-    // A slash makes a marker part of a path or glob, except where it ends bold
-    // text such as "**see /tmp/**" or sits between "**yes**/**no**".
-    if(prev==='/'){
-      if(!(c[n-2]===ch&&isAlnum(next)))canOpen=false;
-      if(!isAlnum(next)&&!(pending[ch]&&!slashed[ch]&&(ch!=='*'||width>1)))canClose=false;
-    }
-    if(next==='/'&&!isAlnum(prev))canClose=false;
-    // Wildcards in code-like text: count(*), a[*], '*', s3:*, (_, x).
-    if(/^[)\]},;:]$/.test(next))canOpen=false;
-    if(/^[([{]$/.test(prev)&&/^[)\]},;:]$/.test(next))canClose=false;
-    if(/^["']$/.test(prev)&&next===prev)return [false,false];
-    if(ch==='*'){
-      if(width===1){
-        if(isAlnum(prev)&&isAlnum(next))return [false,false];
-        if((prev==='-'||(prev==='_'&&!open._))&&isAlnum(c[n-2]))return [false,false];
-      } else if(isAlnum(prev)&&isDigit(next))return [false,false];
-    } else {
-      // The _ after a wildcard, as in test_*_spec.
-      if(prev==='*'&&!open['*']&&(isAlnum(c[n-2])||c[n-2]==='_'))canOpen=false;
-      if(next==='('||(next==='.'&&isAlnum(c[n+width+1])))canClose=false;
-      if(prev==='.'&&isAlnum(c[n-2]))canOpen=false;
-    }
-    return [canOpen,canClose];
+  // Whether a run of *, _ or ~ can open or close. One rule, stricter than GitHub
+  // so that code-like text keeps its characters: looking past neighbouring
+  // markers, emphasis starts after a space or opening punctuation and before
+  // text, and ends after text and before a space or closing punctuation. Doubled
+  // markers also count / as punctuation, for "**yes**/**no**".
+  function flanking(c,n,width) {
+    if(c[n]==='~'&&width>2)return [false,false];
+    let before=n-1,after=n+width;
+    // Bounded, so that a long run of mixed markers stays linear.
+    for(let k=0;k<8&&/^[*_~]$/.test(c[before]||'');k++)before--;
+    for(let k=0;k<8&&/^[*_~]$/.test(c[after]||'');k++)after++;
+    const behind=c[before],ahead=c[after],slash=x=>width>1&&x==='/';
+    const starts=behind===undefined||isSpace(behind)||/^[([{—>]$/.test(behind)||slash(behind);
+    const ends=ahead===undefined||isSpace(ahead)||/^[.,;:!?)\]}—-]$/.test(ahead)||slash(ahead);
+    const word=isAlnum(ahead)||/^[("'`[{“‘\u2600-\u27bf\u{1f000}-\u{1faff}]$/u.test(ahead||'')||(ahead===':'&&isAlnum(c[after+1]));
+    return [starts&&word,ends&&!isSpace(c[n-1])&&!isSpace(behind)&&behind!=='/'];
   }
   // Pairs emphasis delimiters, as CommonMark does. Items form a linked list.
   function emphasis(head,delimiters) {
@@ -260,8 +241,6 @@ globalThis.BoardDecisions = (() => {
     let tail=head,plain=[];
     // Openers seen, and how many marker characters are still waiting to close.
     const open={'*':0,'_':0,'~':0},pending={'*':0,'_':0,'~':0},delimiters=[];
-    // Whether an opener stood before a slash, as the first marker of a glob does.
-    const slashed={'*':false,'_':false,'~':false},state={open,pending,slashed};
     const push=node=>{const item={node,prev:tail,next:null};tail.next=item;tail=item;return item;};
     const flush=()=>{if(plain.length){push({t:'text',s:plain.join('')});plain=[];}};
     const add=node=>{flush();return push(node);};
@@ -376,11 +355,11 @@ globalThis.BoardDecisions = (() => {
           const end=dunder(c,n,hi);
           if(end){literal(n,end);n=end-1;continue;}
         }
-        const [canOpen,canClose]=flanking(c,n,width,state);
+        const [canOpen,canClose]=flanking(c,n,width);
         if(canOpen||canClose){
           const item=add({t:'text',s:ch.repeat(width)});
           delimiters.push({ch,width,count:width,canOpen,canClose,item});
-          if(canOpen){open[ch]++;if(c[n+width]==='/')slashed[ch]=true;}
+          if(canOpen)open[ch]++;
           if(canClose&&pending[ch])pending[ch]=Math.max(0,pending[ch]-width);
           else if(canOpen)pending[ch]+=width;
         } else literal(n,n+width);

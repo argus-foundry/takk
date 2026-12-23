@@ -266,7 +266,6 @@ test("renders emphasis, strikethrough and code in every combination", () => {
     ["~once~ ~~twice~~", ["del", "del"], "once twice"],
     ["*wraps\nover lines*", ["em"], "wraps over lines"],
     ["(*this*).", ["em"], "(this)."],
-    ["**bold**ness", ["strong"], "boldness"],
   ]) {
     assert.deepEqual(formatted(source), tags, source);
     assert.equal(render(source).textContent, text, source);
@@ -290,7 +289,7 @@ test("names, globs, paths, addresses and arithmetic stay as written", () => {
   assert.deepEqual(formatted(url), []);
   const later = render("**bold** then " + url);
   assert.equal(later.all("a")[0].attributes.href, url, "closed emphasis leaves the address whole");
-  for (const source of ["_/tmp/a_", "*see https://e.test/x*", "~https://e.test/x~"]) {
+  for (const source of ["*see https://e.test/x*", "~https://e.test/x~"]) {
     assert.equal(formatted(source).length, 1, source);
     assert.equal(render(source).textContent, source.slice(1, -1), source);
   }
@@ -306,10 +305,8 @@ test("wildcards in code-like text are not emphasis", () => {
   }
 });
 
-test("bold next to a slash still works", () => {
+test("doubled markers work either side of a slash", () => {
   for (const [source, count, text] of [
-    ["**Preview: https://x.test/app/**", 1, "Preview: https://x.test/app/"],
-    ["**Dir: internal/api/** holds", 1, "Dir: internal/api/ holds"],
     ["**Yes**/**no**", 2, "Yes/no"],
     ["**and**/or", 1, "and/or"],
     ["*(see this)*, then", 1, "(see this), then"],
@@ -323,6 +320,22 @@ test("a fence opened on a list marker line does not hide later details", () => {
   for (const source of ["- ```sh\n  ls\n  ```\n\n<details>\nx\n</details>", "- ```\n  never closed\n<details>\nx\n</details>",
     "1. - ~~~\n     </details>\n     ~~~\n\n<details>\nx\n</details>"]) {
     assert.equal(render(source).all("details").length, 1, source);
+  }
+});
+
+// The server mirrors these in internal/board/markdown_test.go.
+const corpus = require("./testdata/emphasis-corpus.json");
+
+test("code-like text in the corpus keeps every character", () => {
+  for (const source of [...corpus.literal, ...corpus.limits]) {
+    assert.deepEqual(formatted(source), [], source);
+    assert.equal(render(source).textContent, source);
+  }
+});
+
+test("ordinary emphasis in the corpus is formatted", () => {
+  for (const [source, text] of corpus.formatted) {
+    assert.equal(render(source).textContent, text, source);
   }
 });
 

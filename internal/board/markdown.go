@@ -354,68 +354,29 @@ func (s *boardSpans) globSuffix(n int) bool {
 	return s.at(end) == '.' && boardAlnum(s.at(end+1))
 }
 
-func (s *boardSpans) flanking(n, width int, open, pending map[rune]int, slashed map[rune]bool) (canOpen, canClose bool) {
-	ch, prev, next := s.c[n], s.at(n-1), s.at(n+width)
-	left := !boardSpace(next) && (!boardPunct(next) || boardSpace(prev) || boardPunct(prev))
-	right := !boardSpace(prev) && (!boardPunct(prev) || boardSpace(next) || boardPunct(next))
-	if ch == '~' {
-		if width > 2 || width == 1 && (boardAlnum(prev) && boardAlnum(next) || prev == '/') {
-			return false, false
-		}
-		return !boardSpace(next) && !(width == 1 && next == '/'),
-			!boardSpace(prev) && !(width == 1 && (next == '/' || boardDigit(next)))
-	}
-	canOpen, canClose = left, right
-	if ch == '_' {
-		canOpen = left && (!right || boardPunct(prev))
-		canClose = right && (!left || boardPunct(next))
-	}
-	// A slash makes a marker part of a path or glob.
-	if prev == '/' {
-		if !(s.at(n-2) == ch && boardAlnum(next)) {
-			canOpen = false
-		}
-		if !boardAlnum(next) && !(pending[ch] > 0 && !slashed[ch] && (ch != '*' || width > 1)) {
-			canClose = false
-		}
-	}
-	if next == '/' && !boardAlnum(prev) {
-		canClose = false
-	}
-	// Wildcards in code-like text: count(*), a[*], '*', s3:*, (_, x).
-	if next != 0 && strings.ContainsRune(")]},;:", next) {
-		canOpen = false
-		if prev != 0 && strings.ContainsRune("([{", prev) {
-			canClose = false
-		}
-	}
-	if (prev == '"' || prev == '\'') && next == prev {
+func (s *boardSpans) flanking(n, width int) (canOpen, canClose bool) {
+	ch := s.at(n)
+	if ch == '~' && width > 2 {
 		return false, false
 	}
-	if ch == '*' {
-		if width == 1 {
-			if boardAlnum(prev) && boardAlnum(next) {
-				return false, false
-			}
-			if (prev == '-' || prev == '_' && open['_'] == 0) && boardAlnum(s.at(n-2)) {
-				return false, false
-			}
-		} else if boardAlnum(prev) && boardDigit(next) {
-			return false, false
-		}
-	} else {
-		// The _ after a wildcard, as in test_*_spec.
-		if prev == '*' && open['*'] == 0 && (boardAlnum(s.at(n-2)) || s.at(n-2) == '_') {
-			canOpen = false
-		}
-		if next == '(' || next == '.' && boardAlnum(s.at(n+width+1)) {
-			canClose = false
-		}
-		if prev == '.' && boardAlnum(s.at(n-2)) {
-			canOpen = false
-		}
+	marker := func(r rune) bool { return r == '*' || r == '_' || r == '~' }
+	before, after := n-1, n+width
+	// Bounded, so that a long run of mixed markers stays linear.
+	for k := 0; k < 8 && marker(s.at(before)); k++ {
+		before--
 	}
-	return canOpen, canClose
+	for k := 0; k < 8 && marker(s.at(after)); k++ {
+		after++
+	}
+	behind, ahead := s.at(before), s.at(after)
+	slash := func(r rune) bool { return width > 1 && r == '/' }
+	// A rune of 0 is an end of the text, which counts as a space.
+	starts := boardSpace(behind) || strings.ContainsRune("([{—>", behind) || slash(behind)
+	ends := boardSpace(ahead) || strings.ContainsRune(".,;:!?)]}—-", ahead) || slash(ahead)
+	word := ahead != 0 && (boardAlnum(ahead) || strings.ContainsRune("(\"'`[{“‘", ahead) ||
+		ahead >= 0x2600 && ahead <= 0x27bf || ahead >= 0x1f000 && ahead <= 0x1faff ||
+		ahead == ':' && boardAlnum(s.at(after+1)) && s.at(after+1) != 0)
+	return starts && word, ends && !boardSpace(s.at(n-1)) && !boardSpace(behind) && behind != '/'
 }
 
 // boardEmphasis pairs delimiters and returns the resulting nodes.
@@ -537,8 +498,6 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 	var plain bytes.Buffer
 	// Openers seen, and how many marker characters are still waiting to close.
 	open, pending := map[rune]int{}, map[rune]int{}
-	// Whether an opener stood before a slash, as the first marker of a glob does.
-	slashed := map[rune]bool{}
 	var delimiters []*boardDelimiter
 	push := func(node *boardNode) *boardItem {
 		item := &boardItem{node: node, prev: tail}
@@ -765,14 +724,11 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 					continue
 				}
 			}
-			if canOpen, canClose := s.flanking(n, width, open, pending, slashed); canOpen || canClose {
+			if canOpen, canClose := s.flanking(n, width); canOpen || canClose {
 				item := add(strings.Repeat(string(ch), width))
 				delimiters = append(delimiters, &boardDelimiter{ch: ch, width: width, count: width, canOpen: canOpen, canClose: canClose, item: item})
 				if canOpen {
 					open[ch]++
-					if s.at(n+width) == '/' {
-						slashed[ch] = true
-					}
 				}
 				if canClose && pending[ch] > 0 {
 					pending[ch] = max(0, pending[ch]-width)

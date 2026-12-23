@@ -1,6 +1,8 @@
 package board
 
 import (
+	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,29 @@ func TestRenderedTextStaysProportional(t *testing.T) {
 	for _, body := range []bool{true, false} {
 		if got := boardRenderedText(source, body); len(got) > 2*len(source) {
 			t.Errorf("body %v: %d bytes of text from %d of source", body, len(got), len(source))
+		}
+	}
+}
+
+// The page's test runs the same corpus, so the two cannot drift apart.
+func TestRenderedTextEmphasisCorpus(t *testing.T) {
+	data, err := os.ReadFile("../../e2e/testdata/emphasis-corpus.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var corpus struct {
+		Literal, Limits []string
+		Formatted       [][2]string
+	}
+	if err := json.Unmarshal(data, &corpus); err != nil {
+		t.Fatal(err)
+	}
+	for _, source := range append(corpus.Literal, corpus.Limits...) {
+		corpus.Formatted = append(corpus.Formatted, [2]string{source, source})
+	}
+	for _, c := range corpus.Formatted {
+		if got := boardRenderedText(c[0], true); got != c[1] {
+			t.Errorf("%q: got %q, want %q", c[0], got, c[1])
 		}
 	}
 }
