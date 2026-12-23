@@ -50,10 +50,15 @@ globalThis.BoardDecisions = (() => {
       let url=match[0];
       // Sentence punctuation is text; balanced URL brackets stay in the link.
       const pairs={')':'(',']':'[','}':'{'};
-      while(url) {
-        const end=url.slice(-1),open=pairs[end];
-        if(/[.,!?:;]/.test(end) || (open && url.split(end).length>url.split(open).length))url=url.slice(0,-1);else break;
+      // Count once; recounting after each character would stall on long runs.
+      const excess={};
+      for(const [close,open] of Object.entries(pairs))excess[close]=url.split(close).length-url.split(open).length;
+      let length=url.length;
+      for(;length;length--) {
+        const end=url[length-1];
+        if(excess[end]>0)excess[end]--;else if(!/[.,!?:;]/.test(end))break;
       }
+      url=url.slice(0,length);
       try {const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol) || !parsed.hostname)continue;}catch{continue;}
       appendPlain(text.slice(at,match.index));
       appendLink(parent,url,url,doc);
@@ -91,7 +96,9 @@ globalThis.BoardDecisions = (() => {
       const code=match[0].startsWith('`'),width=code?1:2;
       const node=doc.createElement(code ? 'code':match[0].startsWith('*') ? 'strong':'del');
       const content=match[0].slice(width,-width);
-      if(code)node.textContent=content;else inline(node,content,doc,localPaths);
+      if(!code)inline(node,content,doc,localPaths);
+      else if(localPaths&&globalThis.BoardLocalPaths?.whole(content,doc))globalThis.BoardLocalPaths.append(node,content,doc);
+      else node.textContent=content;
       parent.append(node);at=match.index+match[0].length;
     }
     links(parent,text.slice(at),doc,localPaths);

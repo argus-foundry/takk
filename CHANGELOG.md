@@ -4,6 +4,12 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- A file path in backticks now opens the file preview, with the same View and Copy path controls as a plain path. This needs local file support, and fenced code blocks stay unlinked.
+- One press on the close button closes a short file preview while its "..." menu is open.
+- A link followed by a very long run of closing brackets no longer freezes the page.
+
 ## [1.13.0] - 2026-12-22
 
 ### Added
