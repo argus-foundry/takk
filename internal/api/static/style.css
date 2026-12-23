@@ -217,10 +217,29 @@ section.decision[data-done="true"] .state { color: var(--ok); }
 .annotation-trigger:hover { background: var(--hover); color: var(--ink); }
 .annotation-trigger[data-n]:not([data-n="0"]) { color: var(--accent-ink); }
 section.decision h2 { font-size: var(--card-size); letter-spacing: var(--card-tracking); }
-.situation { display: grid; gap: 8px; color: var(--ink-2); font-size: var(--body-size); line-height: 1.6; }
+.situation { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 8px; color: var(--ink-2); font-size: var(--body-size); line-height: 1.6; }
 .situation p { margin: 0; }
 .situation ul, .situation ol { margin: 4px 0; padding-left: 20px; }
 .situation li + li { margin-top: 2px; }
+/* Markdown blocks from markup.js, in item text and file previews. */
+.md { min-width: 0; }
+.md :is(h1, h2, h3, h4, h5, h6), section.decision .md h2 { margin: .5em 0 .2em; font-size: 1em; line-height: 1.35; letter-spacing: normal; color: var(--ink); }
+.md h1, section.decision .md h1 { font-size: 1.25em; }
+.md h2, section.decision .md h2 { font-size: 1.12em; }
+.md pre { max-width: 100%; margin: 4px 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--hover); font: .88em/1.5 var(--mono); }
+.md pre code { padding: 0; border: 0; background: none; font: inherit; color: inherit; }
+.md blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--line-strong); color: var(--muted); }
+.md hr { width: 100%; margin: 8px 0; border: 0; border-top: 1px solid var(--line-strong); }
+.md li.md-task { list-style: none; }
+.md-checkbox { display: inline-block; width: .85em; height: .85em; margin: 0 .45em 0 -1.3em; border: 1px solid var(--line-strong); border-radius: 3px; vertical-align: -.05em; }
+.md-checkbox.checked { background: var(--ink-2); box-shadow: inset 0 0 0 2px var(--card-bg); }
+.md-table { max-width: 100%; margin: 4px 0; overflow-x: auto; overscroll-behavior-x: contain; }
+.md-table table { min-width: 100%; border-collapse: collapse; }
+.md-table :is(th, td) { min-width: 7em; padding: 5px 9px; border: 1px solid var(--line-strong); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.md-table th { background: var(--hover); color: var(--ink); }
+.md-table [data-align="center"] { text-align: center; }
+.md-table [data-align="right"] { text-align: right; }
+.md-table .local-path { overflow-wrap: break-word; }
 .pill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--pill-radius); background: var(--pill-bg); color: var(--reason-text); font: 600 11px/1 var(--body); box-shadow: var(--pill-shadow); }
 .rec-pill { background: var(--rec-fill); color: var(--on-rec); box-shadow: var(--rec-shadow); font-weight: 700; letter-spacing: .02em; }
 .pill.blocking { background: var(--warn); color: var(--bg); }

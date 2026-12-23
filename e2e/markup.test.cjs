@@ -96,20 +96,82 @@ test("preserves rejected Markdown links as literal text", () => {
   assert.equal(root.all("a").length, 0);
 });
 
-test("renders headings and fenced blocks only when blocks are enabled", () => {
+test("renders headings and fenced blocks", () => {
   const source = "# File viewer test\n## Part two ##\n### Three\n###### Six\n#123 is an item\n`# code`\n\n```sh\n# comment\n- not a list\n```\n~~~\n## unclosed";
-  const root = globalThis.BoardDecisions.markup(source, doc, false, {blocks: true});
+  const root = render(source);
   assert.deepEqual(["h1", "h2", "h3", "h6"].map(tag => root.all(tag).map(node => node.textContent)),
     [["File viewer test"], ["Part two"], ["Three"], ["Six"]]);
   assert.deepEqual(root.all("p").map(node => node.textContent), ["#123 is an item # code"]);
   assert.deepEqual(root.all("pre").map(node => node.textContent), ["# comment\n- not a list", "## unclosed"]);
   assert.equal(root.all("li").length, 0);
-  // Board item text keeps its literal rendering, which annotation anchors hash.
-  assert.equal(render("# Title").textContent, "# Title");
-  assert.equal(render("# Title").all("h1").length, 0);
 });
 
 test("keeps blank lines at the start of a fenced block", () => {
-  const root = globalThis.BoardDecisions.markup("```\n\n\nfoo\n\n```", doc, false, {blocks: true});
+  const root = render("```\n\n\nfoo\n\n```");
   assert.equal(root.all("pre")[0].textContent, "\n\nfoo\n");
+});
+
+const sample = [
+  "The pilot is not affected. A read-only check found nobody affected.",
+  "| What the user sees | Today | Option 1 (dashboard) | Option 2 (each report) |",
+  "|---|---|---|---|",
+  '| A headline number | 0 | "This section is not available." | "–", "Hidden for your role" |',
+  '| A filter list that reads hidden data | empty list | "couldn\'t load. Retry" | empty list |',
+  "Picture with made-up data: /private/tmp/claude-501/s/895028070727/scratchpad/hidden/sample/host-error-sample.png",
+].join("\n");
+const rows = root => root.all("tr").map(tr => tr.children.filter(node => typeof node !== "string").map(cell => cell.textContent));
+
+test("renders a table that has no blank lines around it", () => {
+  const root = new Element("div");
+  root.append(globalThis.BoardDecisions.markup(sample, doc, true));
+  assert.equal(root.all("table").length, 1);
+  assert.equal(root.all("th").length, 4);
+  assert.equal(rows(root).length, 3);
+  assert.deepEqual(rows(root)[1], ["A headline number", "0", '"This section is not available."', '"–", "Hidden for your role"']);
+  const paragraphs = root.all("p").map(p => p.textContent);
+  assert.deepEqual(paragraphs, [sample.split("\n")[0], sample.split("\n")[5]]);
+  assert(root.all("button").some(b => b.attributes["aria-label"].endsWith("host-error-sample.png")));
+});
+
+test("tables handle alignment, outer pipes, escapes, code and uneven rows", () => {
+  const root = render("a | **b** | c\n:--|:-:|--:\n`x|y` | p\\|q\n1 | 2 | 3 | 4\n[l](https://example.test/a) | ~~s~~ |\n\nafter");
+  assert.deepEqual(rows(root), [["a", "b", "c"], ["x|y", "p|q", ""], ["1", "2", "3 | 4"], ["l", "s", ""]]);
+  assert.deepEqual(root.all("th").map(th => th.attributes["data-align"]), ["left", "center", "right"]);
+  assert.equal(root.all("code").length, 1);
+  assert.equal(root.all("strong").length, 1);
+  assert.equal(root.all("del").length, 1);
+  assert.equal(root.all("a").length, 1);
+  assert.equal(root.all("p")[0].textContent, "after");
+});
+
+test("pipes without a matching delimiter row stay text", () => {
+  for (const source of ["a | b\nc | d", "| a | b |\n|---|\n| 1 | 2 |", "run `a | b`\n|---|---|", "x || y\n---"]) {
+    assert.equal(render(source).all("table").length, 0, source);
+  }
+});
+
+test("renders the other common blocks", () => {
+  const root = render("## Part\n#123 is an item\n```sh\n# comment | **x**\n```\n> quoted\n> - item\n---\n3. three\n- [ ] open\n- [x] done\n* star\n~~gone~~ <b>raw</b> ![i](https://example.test/i.png)");
+  assert.equal(root.all("h2")[0].textContent, "Part");
+  assert.equal(root.all("pre")[0].textContent, "# comment | **x**");
+  assert.equal(root.all("blockquote")[0].all("li")[0].textContent, "item");
+  assert.equal(root.all("hr").length, 1);
+  assert.equal(root.all("ol")[0].attributes.start, "3");
+  assert.deepEqual(root.all("li").slice(2, 4).map(li => li.textContent), ["open", "done"]);
+  assert.deepEqual(root.all("span").map(span => span.attributes["aria-label"]), ["Not done", "Done"]);
+  assert.equal(root.all("input").length, 0);
+  assert.equal(root.all("del")[0].textContent, "gone");
+  assert.equal(root.all("b").length + root.all("img").length, 0);
+});
+
+test("hostile sizes stay bounded", () => {
+  const wide = "a|".repeat(8000) + "\n" + "-|".repeat(8000) + "\n" + "|\n".repeat(8000);
+  assert(render(wide).all("td").length <= 1000);
+  const started = process.hrtime.bigint();
+  render("# a" + " ".repeat(60000) + "x");
+  assert(Number(process.hrtime.bigint() - started) < 5e8, "a long heading renders quickly");
+});
+
+test("a quote nested past the limit stays text", () => {
+  assert.equal(render(">".repeat(5000) + " deep").all("blockquote").length, 8);
 });

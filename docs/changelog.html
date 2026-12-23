@@ -38,13 +38,19 @@
 <p>What changed in each Takk release, newest first. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and Takk uses <a href="https://semver.org/">semantic versioning</a> from 1.0. Upgrade steps for hosts and checkout users are in the <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md">release guide</a>.</p>
 <h2 id="unreleased">Unreleased</h2>
 <h2 id="v1.13.0"><a href="https://github.com/argus-foundry/takk/compare/v1.12.0...v1.13.0">1.13.0</a> <time datetime="2026-12-22">2026-12-22</time></h2>
+<h3>Added</h3>
+<ul>
+<li>Item bodies and Markdown file previews in Decide render tables, fenced code blocks, headings, block quotes, horizontal rules, task-list checkboxes, strikethrough and <code>*</code> or <code>+</code> bullets. Wide tables scroll inside their own box. Numbered lists keep their first number.</li>
+</ul>
 <h3>Changed</h3>
 <ul>
-<li>Local file previews in Decide show the content first. The path, size, type, Copy path, Open in new tab, line wrapping and image zoom are behind a &#34;...&#34; button.</li>
+<li>Local file previews in Decide show the content first. The path, size, type, Copy path, Open in new tab and line wrapping are behind a &#34;...&#34; button.</li>
+<li>Image zoom makes the picture as wide as the preview and scrolls up and down. A button beside the file name, or a press on the picture, zooms; neither is offered when the picture already fills the width.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>
-<li>Markdown file previews render headings and fenced code blocks instead of showing their markers.</li>
+<li>Zoomed images no longer sit off to one side with a cut-off edge and sideways scrolling.</li>
+<li>Comments and deletion suggestions on item text containing a Markdown link are no longer rejected.</li>
 </ul>
 <h2 id="v1.12.0"><a href="https://github.com/argus-foundry/takk/compare/v1.11.0...v1.12.0">1.12.0</a> <time datetime="2026-12-22">2026-12-22</time></h2>
 <h3>Added</h3>
