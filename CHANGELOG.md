@@ -4,6 +4,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-22
+
 ### Fixed
 
 - A file path in backticks now opens the file preview, with the same View and Copy path controls as a plain path. This needs local file support, and fenced code blocks stay unlinked.
@@ -471,7 +473,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.13.1...HEAD
+[1.13.1]: https://github.com/argus-foundry/takk/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/argus-foundry/takk/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/argus-foundry/takk/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/argus-foundry/takk/compare/v1.10.0...v1.11.0
