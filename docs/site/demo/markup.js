@@ -145,110 +145,55 @@ globalThis.BoardDecisions = (() => {
     return {url,title:title?.[1]??title?.[2]??title?.[3]};
   }
   const LOCAL=/^(?:~\/|\/(?!\/))/;
-  // Sentence punctuation, unbalanced brackets and closing emphasis are not part
-  // of an address. Counted once; recounting would stall on long runs.
-  function urlEnd(c,from,end,pending) {
-    const unclosed={...pending};
+  // Sentence punctuation and unbalanced brackets are not part of an address.
+  // Counted once; recounting would stall on long runs.
+  function urlEnd(c,from,end) {
     const excess={')':0,']':0,'}':0},opening={'(':')','[':']','{':'}'};
     for(let n=from;n<end;n++){if(c[n] in excess)excess[c[n]]++;else if(c[n] in opening)excess[opening[c[n]]]--;}
     for(;end>from;end--){
       const last=c[end-1];
       if(excess[last]>0)excess[last]--;
-      else if(unclosed[last]>0)unclosed[last]--;
       else if(!/^[.,!?:;]$/.test(last))break;
     }
     return end;
   }
-  // A lowercase word between double underscores is a name, such as __init__.
-  function dunder(c,n,hi) {
-    let end=n+2;while(end<hi&&/^[a-z0-9_]$/.test(c[end]))end++;
-    return end-n>4&&c[end-1]==='_'&&c[end-2]==='_'&&!isAlnum(c[end])?end:0;
+  // Bold and strikethrough as releases up to 1.13.1 matched them: two markers on
+  // each side of text on one line that has none of that marker. Returns where the
+  // closing pair starts, or 0.
+  function doubled(c,n,hi) {
+    const ch=c[n],blank=x=>x===' '||x==='\t';
+    let end=n+2;while(end<hi&&c[end]!==ch&&c[end]!=='\n')end++;
+    if(end===n+2||end+1>=hi||c[end]!==ch||c[end+1]!==ch)return 0;
+    return ch==='~'&&(blank(c[n+2])||blank(c[end-1]))?0:end;
   }
-  function globSuffix(c,n) {
-    if(c[n]==='.')return isAlnum(c[n+1]);
-    if(c[n]!=='_'&&c[n]!=='-')return false;
-    let end=n+1;while(c[end]==='_'||c[end]==='-'||isAlnum(c[end]))end++;
-    return c[end]==='.'&&isAlnum(c[end+1]);
-  }
-  // Whether a run of *, _ or ~ can open or close. One rule, stricter than GitHub
-  // so that code-like text keeps its characters: looking past neighbouring
-  // markers, emphasis starts after a space or opening punctuation and before
-  // text, and ends after text and before a space or closing punctuation. Doubled
-  // markers also count / as punctuation, for "**yes**/**no**".
-  function flanking(c,n,width) {
-    if(c[n]==='~'&&width>2)return [false,false];
-    let before=n-1,after=n+width;
-    // Bounded, so that a long run of mixed markers stays linear.
-    for(let k=0;k<8&&/^[*_~]$/.test(c[before]||'');k++)before--;
-    for(let k=0;k<8&&/^[*_~]$/.test(c[after]||'');k++)after++;
-    const behind=c[before],ahead=c[after],slash=x=>width>1&&x==='/';
-    const starts=behind===undefined||isSpace(behind)||/^[([{—>]$/.test(behind)||slash(behind);
-    const ends=ahead===undefined||isSpace(ahead)||/^[.,;:!?)\]}—-]$/.test(ahead)||slash(ahead);
-    const word=isAlnum(ahead)||/^[("'`[{“‘\u2600-\u27bf\u{1f000}-\u{1faff}]$/u.test(ahead||'')||(ahead===':'&&isAlnum(c[after+1]));
-    return [starts&&word,ends&&!isSpace(c[n-1])&&!isSpace(behind)&&behind!=='/'];
-  }
-  // Pairs emphasis delimiters, as CommonMark does. Items form a linked list.
-  function emphasis(head,delimiters) {
-    for(let n=0;n<delimiters.length;n++){delimiters[n].index=n;delimiters[n].before=delimiters[n-1];delimiters[n].after=delimiters[n+1];}
-    const bottom=new Map();
-    let floor=-1;
-    const unlist=d=>{if(d.before)d.before.after=d.after;if(d.after)d.after.before=d.before;d.gone=true;};
-    const unlink=item=>{item.prev.next=item.next;if(item.next)item.next.prev=item.prev;};
-    for(const closer of delimiters){
-      if(closer.gone||!closer.canClose)continue;
-      while(closer.count){
-        const key=closer.ch+(closer.canOpen?1:0)+(closer.ch==='~'?closer.width:closer.width%3);
-        const limit=Math.max(floor,bottom.get(key)??-1);
-        let opener=closer.before;
-        for(;opener&&opener.index>limit;opener=opener.before){
-          if(opener.ch!==closer.ch||!opener.canOpen)continue;
-          if(closer.ch==='~'){if(opener.width===closer.width)break;continue;}
-          if((opener.canClose||closer.canOpen)&&(opener.width+closer.width)%3===0&&!(opener.width%3===0&&closer.width%3===0))continue;
-          break;
-        }
-        if(!opener||opener.index<=limit){bottom.set(key,closer.before?closer.before.index:-1);break;}
-        let height=0;
-        for(let item=opener.item.next;item!==closer.item;item=item.next)height=Math.max(height,item.node.height||0);
-        // Too deep: leave it as text and never look behind this point again.
-        if(height+1>MAX_INLINE_DEPTH){floor=closer.index;break;}
-        const use=closer.ch==='~'?closer.count:opener.count>=2&&closer.count>=2?2:1;
-        const node={t:closer.ch==='~'?'del':use===2?'strong':'em',kids:[],height:height+1};
-        for(let item=opener.item.next;item!==closer.item;item=item.next)node.kids.push(item.node);
-        const wrapped={node,prev:opener.item,next:closer.item};
-        opener.item.next=wrapped;closer.item.prev=wrapped;
-        for(let inner=opener.after;inner!==closer;inner=inner.after)inner.gone=true;
-        opener.after=closer;closer.before=opener;
-        for(const d of [opener,closer]){
-          d.count-=use;d.item.node.s=d.ch.repeat(d.count);
-          if(!d.count){unlink(d.item);unlist(d);}
-        }
-      }
-      if(closer.count&&!closer.canOpen&&!closer.gone)unlist(closer);
-    }
-    const nodes=[];
-    for(let item=head.next;item;item=item.next){
-      const node=item.node,last=nodes.at(-1);
-      if(node.t==='text'&&last?.t==='text')last.parts.push(node.s);
-      else nodes.push(node.t==='text'?{t:'text',parts:[node.s]}:node);
-    }
-    for(const node of nodes)if(node.parts){node.s=node.parts.join('');delete node.parts;}
-    return nodes;
+  // Bold and strikethrough are matched before addresses and paths are read.
+  const pairAt=(c,n,hi)=>(c[n]==='*'||c[n]==='~')&&c[n+1]===c[n]&&doubled(c,n,hi)>0;
+  // Italics, and strikethrough with one tilde: a word or phrase that starts and
+  // ends with a letter or digit, stands apart from the text around it and has no
+  // marker or backtick inside. Anything else stays as written, so that code keeps
+  // its characters. Returns where the closing marker is, or 0.
+  function single(c,n,lo,hi) {
+    const ch=c[n];
+    if(n>lo&&!isSpace(c[n-1])&&!/^[([{—]$/.test(c[n-1]))return 0;
+    if(!isAlnum(c[n+1]))return 0;
+    let end=n+1;while(end<hi&&!/^[*_~`\n]$/.test(c[end]))end++;
+    if(end>=hi||c[end]!==ch||!isAlnum(c[end-1]))return 0;
+    const next=c[end+1];
+    if(end+1<hi&&!isSpace(next)&&!/^[)\]}.,;:!?—]$/.test(next))return 0;
+    // Not the start of a file name or a key, as in "_x_.py".
+    return (next==='.'||next===':')&&isAlnum(c[end+2])?0:end;
   }
   // Nodes for c[lo, hi). `text` holds the pairs and the whole-text definitions.
   function spans(text,lo,hi,depth,inLink) {
     const {c,pairs,refs,notes,soft}=text;
-    const head={node:null,next:null};
-    let tail=head,plain=[];
-    // Openers seen, and how many marker characters are still waiting to close.
-    const open={'*':0,'_':0,'~':0},pending={'*':0,'_':0,'~':0},delimiters=[];
-    const push=node=>{const item={node,prev:tail,next:null};tail.next=item;tail=item;return item;};
-    const flush=()=>{if(plain.length){push({t:'text',s:plain.join('')});plain=[];}};
-    const add=node=>{flush();return push(node);};
+    const nodes=[];
+    let plain=[];
+    const flush=()=>{if(plain.length){nodes.push({t:'text',s:plain.join('')});plain=[];}};
+    const add=node=>{flush();nodes.push(node);};
     const literal=(from,to)=>{for(let n=from;n<to;n++)plain.push(c[n]);};
     const trimPlain=()=>{while(plain.length&&(plain.at(-1)===' '||plain.at(-1)==='\t'))plain.pop();};
     const inner=(from,to,link)=>depth<MAX_INLINE_DEPTH?spans(text,from,to,depth+1,link):[{t:'text',s:ascii(c,from,to)}];
-    const height=kids=>1+kids.reduce((n,kid)=>Math.max(n,kid.height||0),0);
-    const wrap=(t,kids,extra)=>add({t,kids,height:height(kids),...extra});
+    const wrap=(t,kids,extra)=>add({t,kids,...extra});
     // A link or image starting with the [ at n. Returns where to carry on.
     function linkAt(n,image) {
       if(inLink&&!image)return 0;
@@ -345,32 +290,22 @@ globalThis.BoardDecisions = (() => {
         if(end){n=end-1;continue;}
         plain.push(ch);continue;
       }
-      if(ch==='*'&&c[n+1]!=='*'&&c[n-1]!=='*'&&globSuffix(c,n+1)){
-        let end=n+1;while(end<hi&&(c[end]==='_'||c[end]==='-'||c[end]==='.'||isAlnum(c[end])))end++;
-        literal(n,end);n=end-1;continue;
-      }
       if(ch==='*'||ch==='_'||ch==='~'){
-        let width=1;while(n+width<hi&&c[n+width]===ch)width++;
-        if(ch==='_'&&width===2&&!isAlnum(prev)&&prev!=='_'){
-          const end=dunder(c,n,hi);
-          if(end){literal(n,end);n=end-1;continue;}
+        // __ stays literal, as it always has.
+        const double=c[n+1]===ch&&ch!=='_';
+        const close=double?doubled(c,n,hi):single(c,n,lo,hi);
+        if(close){
+          wrap(ch==='~'?'del':double?'strong':'em',inner(n+(double?2:1),close,inLink));
+          n=close+(double?1:0);continue;
         }
-        const [canOpen,canClose]=flanking(c,n,width);
-        if(canOpen||canClose){
-          const item=add({t:'text',s:ch.repeat(width)});
-          delimiters.push({ch,width,count:width,canOpen,canClose,item});
-          if(canOpen)open[ch]++;
-          if(canClose&&pending[ch])pending[ch]=Math.max(0,pending[ch]-width);
-          else if(canOpen)pending[ch]+=width;
-        } else literal(n,n+width);
-        n+=width-1;continue;
+        plain.push(ch);continue;
       }
       // Addresses and paths are read whole, so their characters are never markers.
-      if((ch==='h'||ch==='w')&&(!isWord(prev)&&(prev!=='_'||open._))){
+      if((ch==='h'||ch==='w')&&(!isWord(prev)&&(prev!=='_'||n===lo))){
         const start=ascii(c,n,n+8),www=ch==='w'&&/^www\./.test(start)&&(n===lo||isSpace(prev)||/^[(*_~]$/.test(prev));
         if(www||/^https?:\/\//i.test(start)){
-          let end=n;while(end<hi&&!isSpace(c[end])&&!/^[<>"'`]$/.test(c[end]))end++;
-          end=urlEnd(c,n,end,pending);
+          let end=n;while(end<hi&&!isSpace(c[end])&&!/^[<>"'`]$/.test(c[end])&&!pairAt(c,end,hi))end++;
+          end=urlEnd(c,n,end);
           const shown=ascii(c,n,end);
           if(!inLink&&linkable(www?'http://'+shown:shown,www)){add({t:'link',kids:[{t:'text',s:shown}],url:www?'http://'+shown:shown});}
           else literal(n,end);
@@ -380,11 +315,9 @@ globalThis.BoardDecisions = (() => {
       if(ch==='/'||(ch==='~'&&c[n+1]==='/')){
         if(n===lo||isSpace(prev)||/^[([{*_~"']$/.test(prev)){
           let end=n;
-          if(prev==='"'||prev==="'"){while(end<hi&&c[end]!==prev&&!/^[\n<>`]$/.test(c[end]))end++;if(c[end]!==prev)end=n;}
+          if(prev==='"'||prev==="'"){while(end<hi&&c[end]!==prev&&!/^[\n<>`]$/.test(c[end])&&!pairAt(c,end,hi))end++;if(c[end]!==prev)end=n;}
           if(end===n){
-            while(end<hi&&!isSpace(c[end])&&!/^[<>"'`*]$/.test(c[end]))end++;
-            const unclosed={...pending};
-            while(end>n+1&&unclosed[c[end-1]]>0)unclosed[c[--end]]--;
+            while(end<hi&&!isSpace(c[end])&&!/^[<>"'`*]$/.test(c[end])&&!pairAt(c,end,hi))end++;
           }
           literal(n,end);n=end-1;continue;
         }
@@ -392,7 +325,7 @@ globalThis.BoardDecisions = (() => {
       plain.push(ch);
     }
     flush();
-    return emphasis(head,delimiters);
+    return nodes;
   }
   function linkable(url,www) {
     try {

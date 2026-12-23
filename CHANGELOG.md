@@ -6,7 +6,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Added
 
-- Item text and Markdown file previews in Decide render much more GitHub-style Markdown: italics and nested emphasis, single-tilde strikethrough, backslash escapes, entities, hard line breaks, reference links, autolinks, setext headings, indented code, several paragraphs and blocks inside a list item, footnotes and alert quotes such as `> [!WARNING]`.
+- Item text and Markdown file previews in Decide render much more GitHub-style Markdown: italics, single-tilde strikethrough, backslash escapes, entities, hard line breaks, reference links, autolinks, setext headings, indented code, several paragraphs and blocks inside a list item, footnotes and alert quotes such as `> [!WARNING]`.
 - `<br>`, `<kbd>`, `<sub>`, `<sup>` and `<details>` render when written without attributes. All other HTML still shows as text.
 - Image syntax shows as a labelled link, and an image with a local path opens in the file viewer. Remote images are never loaded.
 - The `board-usage` skill lists what renders and what does not.
@@ -15,7 +15,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 - As on GitHub, a line of `---` or `===` directly under text now makes it a heading, and text indented four spaces after a blank line is a code block.
 - A comment or deletion you had drafted but not sent on newly formatted text may need selecting again after the upgrade.
-- Bold starts and ends at word boundaries, so that code keeps its characters. Text such as `v**4**`, `**Total**5` and `**see /tmp/**` now shows its asterisks.
+- Bold and `~~` strikethrough are unchanged. Italics need a space or punctuation around them and no other marker inside, so that code keeps its characters.
 
 ### Fixed
 

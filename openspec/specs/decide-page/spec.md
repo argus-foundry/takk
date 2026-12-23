@@ -771,31 +771,24 @@ Trimming sentence punctuation and unbalanced closing brackets from a bare link S
 
 ### Requirement: Inline Markdown formatting
 
-Formatted item text and Markdown file previews SHALL render italics with `*` or `_`, bold with `**` or `__`, both together and nested, strikethrough with `~` or `~~`, code spans delimited by equal runs of backticks, backslash escapes of ASCII punctuation, numeric and common named entities, and hard line breaks from two trailing spaces or a trailing backslash. Emphasis SHALL span wrapped lines of one paragraph.
+Formatted item text and Markdown file previews SHALL render bold with `**` and strikethrough with `~~` around text on one line that contains none of that marker. They SHALL render italics with `*` or `_`, and strikethrough with a single `~`, only where the marker pair follows the start of the text, a space, an opening bracket or a dash; starts and ends with a letter or digit; holds no `*`, `_`, `~` or backtick; and is followed by the end of the text, a space, a closing bracket or sentence punctuation. The italic form SHALL also apply inside bold and strikethrough. Markers that meet neither form, including `__`, SHALL display as written.
 
-Looking past neighbouring `*`, `_` and `~`, emphasis and strikethrough SHALL start only after the start of text, a space or opening punctuation and before text, and SHALL end only after text and before the end of text, a space or closing punctuation. Doubled markers SHALL also count `/` as punctuation. Markers that do not meet this SHALL display as written.
-
-Identifiers, file names, globs, local paths, web addresses and arithmetic such as `2*3*4` SHALL NOT become emphasis or strikethrough. A lone lowercase word between double underscores, such as `__init__`, SHALL stay literal.
+Formatted text SHALL also render code spans delimited by equal runs of backticks, backslash escapes of ASCII punctuation, numeric and common named entities, and hard line breaks from two trailing spaces or a trailing backslash. A lone `_` or `*` inside an identifier, glob, path or address SHALL NOT become emphasis.
 
 #### Scenario: Nested emphasis
 
-- **WHEN** a body contains `*a **b** c*`, `***both***` and `~once~`
+- **WHEN** a body contains `**bold with _italic_ inside**` and `~once~`
 - **THEN** each shows its formatting without markers.
 
 #### Scenario: Code-like text
 
-- **WHEN** a body contains `snake_case_name`, `__init__.py`, `*.go and *.ts`, `src/**/*.ts`, `2*3*4`, `~/a and ~/b` and a web address containing `_` and `*`
+- **WHEN** a body contains `count(*)`, `__DEV__`, `snake_case_name`, `*.go and *.ts`, `src/**/*.ts`, `2*3*4` and `~/a and ~/b`
 - **THEN** every character stays and nothing is italic, bold or struck.
 
-#### Scenario: Bold either side of a slash
+#### Scenario: Marker inside bold
 
-- **WHEN** a body contains `**Yes**/**no**`
-- **THEN** both words are bold without markers.
-
-#### Scenario: Marker inside a word
-
-- **WHEN** a body contains `v**4**`, `**see /tmp/**` or `**/test*/fixtures`
-- **THEN** every character stays and nothing is bold or italic.
+- **WHEN** a body contains `**Use count(*)** here`
+- **THEN** it reads as written, as it did in 1.13.1.
 
 ### Requirement: Inert HTML tags
 

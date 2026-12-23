@@ -26,19 +26,16 @@ func TestRenderedTextEmphasisCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var corpus struct {
-		Literal, Limits []string
-		Formatted       [][2]string
+	var corpus []struct {
+		Source string
+		Now    struct{ Text string }
 	}
-	if err := json.Unmarshal(data, &corpus); err != nil {
-		t.Fatal(err)
+	if err := json.Unmarshal(data, &corpus); err != nil || len(corpus) == 0 {
+		t.Fatal("no corpus:", err)
 	}
-	for _, source := range append(corpus.Literal, corpus.Limits...) {
-		corpus.Formatted = append(corpus.Formatted, [2]string{source, source})
-	}
-	for _, c := range corpus.Formatted {
-		if got := boardRenderedText(c[0], true); got != c[1] {
-			t.Errorf("%q: got %q, want %q", c[0], got, c[1])
+	for _, c := range corpus {
+		if got := boardRenderedText(c.Source, true); got != c.Now.Text {
+			t.Errorf("%q: got %q, want %q", c.Source, got, c.Now.Text)
 		}
 	}
 }
