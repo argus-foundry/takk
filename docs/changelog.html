@@ -39,7 +39,7 @@
 <h2 id="unreleased">Unreleased</h2>
 <h3>Added</h3>
 <ul>
-<li>Item text and Markdown file previews in Decide render much more GitHub-style Markdown: italics and nested emphasis, single-tilde strikethrough, backslash escapes, entities, hard line breaks, reference links, autolinks, setext headings, indented code, several paragraphs and blocks inside a list item, footnotes and alert quotes such as <code>&gt; [!WARNING]</code>.</li>
+<li>Item text and Markdown file previews in Decide render much more GitHub-style Markdown: italics, single-tilde strikethrough, backslash escapes, entities, hard line breaks, reference links, autolinks, setext headings, indented code, several paragraphs and blocks inside a list item, footnotes and alert quotes such as <code>&gt; [!WARNING]</code>.</li>
 <li><code>&lt;br&gt;</code>, <code>&lt;kbd&gt;</code>, <code>&lt;sub&gt;</code>, <code>&lt;sup&gt;</code> and <code>&lt;details&gt;</code> render when written without attributes. All other HTML still shows as text.</li>
 <li>Image syntax shows as a labelled link, and an image with a local path opens in the file viewer. Remote images are never loaded.</li>
 <li>The <code>board-usage</code> skill lists what renders and what does not.</li>
@@ -48,6 +48,7 @@
 <ul>
 <li>As on GitHub, a line of <code>---</code> or <code>===</code> directly under text now makes it a heading, and text indented four spaces after a blank line is a code block.</li>
 <li>A comment or deletion you had drafted but not sent on newly formatted text may need selecting again after the upgrade.</li>
+<li>Bold and <code>~~</code> strikethrough are unchanged. Italics need a space or punctuation around them and no other marker inside, so that code keeps its characters.</li>
 </ul>
 <h3>Fixed</h3>
 <ul>

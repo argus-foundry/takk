@@ -1,7 +1,7 @@
 Release check
 =============
 
-*Italic*, _also italic_, **bold**, __Bold too__, ***both***, ~~struck~~ and ~struck once~, with **bold holding _italic_ inside**.
+*Italic*, _also italic_, **bold**, **Bold too**, ~~struck~~ and ~struck once~, with **bold holding _italic_ inside**.
 Names stay as written: snake_case_name, __init__.py, *.go, src/**/*.ts, 2*3*4 and https://example.test/_a_/*b*.
 A line ending in two spaces  
 breaks here, and \*escaped\* stays. &copy; &rarr; &#x1F600; and ``a ` tick``.

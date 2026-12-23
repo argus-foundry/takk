@@ -32,7 +32,7 @@ async function shoot(page, locator, name) {
 }
 
 async function checkRendering(scope) {
-  const counts = {h1: 1, h3: 1, em: 7, strong: 4, del: 3, kbd: 2, sub: 1, br: 1, ".md-alert": 5, ".md-table th": 4,
+  const counts = {h1: 1, h3: 1, em: 6, strong: 3, del: 3, kbd: 2, sub: 1, br: 1, ".md-alert": 5, ".md-table th": 4,
     ".md-checkbox.checked": 1, ".md-footnotes li": 1, ".md-fnref": 1, "blockquote blockquote": 1, "li > p": 2, "li pre": 1,
     "li ul li ol": 1, "details > summary": 1, "img": 0, "b": 0, "button.md-image": 1, "a.md-image": 1};
   for (const [selector, count] of Object.entries(counts)) {

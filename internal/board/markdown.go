@@ -3,7 +3,6 @@ package board
 import (
 	"bytes"
 	"html"
-	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -278,42 +277,61 @@ func boardWithin(list []int, from, to int) bool {
 	return at < len(list) && list[at] < to
 }
 
-// boardNode is a run of inline text: a leaf holds text, others hold kids.
-type boardNode struct {
-	text   []string
-	kids   []*boardNode
-	height int
-}
-
-func (n *boardNode) write(out *strings.Builder) {
-	for _, text := range n.text {
-		out.WriteString(text)
-	}
-	for _, kid := range n.kids {
-		kid.write(out)
-	}
-}
-
-type boardItem struct {
-	node       *boardNode
-	prev, next *boardItem
-}
-
-type boardDelimiter struct {
-	ch                rune
-	width, count      int
-	canOpen, canClose bool
-	gone              bool
-	index             int
-	item              *boardItem
-	before, after     *boardDelimiter
-}
-
 type boardSpans struct {
 	c     []rune
 	pairs boardPairs
 	doc   *boardDocument
 	soft  string
+	out   bytes.Buffer
+}
+
+func boardMarkerOrEnd(r rune) bool { return strings.ContainsRune("*_~`\n", r) }
+
+// Where the closing pair of the bold or strikethrough opened at n starts, or 0.
+func (s *boardSpans) doubled(n, hi int) int {
+	ch, end := s.c[n], n+2
+	for end < hi && s.c[end] != ch && s.c[end] != '\n' {
+		end++
+	}
+	blank := func(r rune) bool { return r == ' ' || r == '\t' }
+	if end == n+2 || end+1 >= hi || s.c[end] != ch || s.c[end+1] != ch || ch == '~' && (blank(s.c[n+2]) || blank(s.c[end-1])) {
+		return 0
+	}
+	return end
+}
+
+// Bold and strikethrough are matched before addresses and paths are read.
+func (s *boardSpans) pairAt(n, hi int) bool {
+	return (s.c[n] == '*' || s.c[n] == '~') && s.at(n+1) == s.c[n] && s.doubled(n, hi) > 0
+}
+
+// Where the italics or single tilde opened at n closes, or 0. The page's rule,
+// in markup.js, says what qualifies.
+func (s *boardSpans) single(n, lo, hi int) int {
+	ch := s.c[n]
+	if n > lo && !boardSpace(s.at(n-1)) && !strings.ContainsRune("([{—", s.at(n-1)) {
+		return 0
+	}
+	alnum := func(r rune) bool { return r != 0 && boardAlnum(r) }
+	if !alnum(s.at(n + 1)) {
+		return 0
+	}
+	end := n + 1
+	for end < hi && !boardMarkerOrEnd(s.c[end]) {
+		end++
+	}
+	if end >= hi || s.c[end] != ch || !alnum(s.c[end-1]) {
+		return 0
+	}
+	next := s.at(end + 1)
+	if end+1 < hi && !boardSpace(next) && !strings.ContainsRune(")]}.,;:!?—", next) {
+		return 0
+	}
+	// Not the start of a file name or a key, as in "_x_.py".
+	if (next == '.' || next == ':') && alnum(s.at(end+2)) {
+		return 0
+	}
+	return end
 }
 
 func (s *boardSpans) at(n int) rune {
@@ -328,250 +346,25 @@ func (s *boardSpans) slice(from, to int) string {
 	return string(s.c[from:max(from, min(to, len(s.c)))])
 }
 
-// boardDunder reports the end of a lowercase word between double underscores.
-func (s *boardSpans) dunder(n, hi int) int {
-	end := n + 2
-	for end < hi && (s.c[end] == '_' || s.c[end] >= 'a' && s.c[end] <= 'z' || boardDigit(s.c[end])) {
-		end++
+// spans writes the text of c[lo:hi].
+func (s *boardSpans) spans(lo, hi, depth int, inLink bool) {
+	// Where the current run of plain text starts, which a line end may trim.
+	mark := s.out.Len()
+	add := func(text string) {
+		s.out.WriteString(text)
+		mark = s.out.Len()
 	}
-	if end-n > 4 && s.c[end-1] == '_' && s.c[end-2] == '_' && !boardAlnum(s.at(end)) {
-		return end
-	}
-	return 0
-}
-
-func (s *boardSpans) globSuffix(n int) bool {
-	if s.at(n) == '.' {
-		return boardAlnum(s.at(n + 1))
-	}
-	if s.at(n) != '_' && s.at(n) != '-' {
-		return false
-	}
-	end := n + 1
-	for s.at(end) == '_' || s.at(end) == '-' || boardAlnum(s.at(end)) {
-		end++
-	}
-	return s.at(end) == '.' && boardAlnum(s.at(end+1))
-}
-
-func (s *boardSpans) flanking(n, width int, open, pending map[rune]int, slashed map[rune]bool) (canOpen, canClose bool) {
-	ch, prev, next := s.c[n], s.at(n-1), s.at(n+width)
-	left := !boardSpace(next) && (!boardPunct(next) || boardSpace(prev) || boardPunct(prev))
-	right := !boardSpace(prev) && (!boardPunct(prev) || boardSpace(next) || boardPunct(next))
-	if ch == '~' {
-		if width > 2 || width == 1 && (boardAlnum(prev) && boardAlnum(next) || prev == '/') {
-			return false, false
-		}
-		return !boardSpace(next) && !(width == 1 && next == '/'),
-			!boardSpace(prev) && !(width == 1 && (next == '/' || boardDigit(next)))
-	}
-	canOpen, canClose = left, right
-	if ch == '_' {
-		canOpen = left && (!right || boardPunct(prev))
-		canClose = right && (!left || boardPunct(next))
-	}
-	// A slash makes a marker part of a path or glob.
-	if prev == '/' {
-		if !(s.at(n-2) == ch && boardAlnum(next)) {
-			canOpen = false
-		}
-		if !boardAlnum(next) && !(pending[ch] > 0 && !slashed[ch] && (ch != '*' || width > 1)) {
-			canClose = false
-		}
-	}
-	if next == '/' && !boardAlnum(prev) {
-		canClose = false
-	}
-	// Wildcards in code-like text: count(*), a[*], '*', s3:*, (_, x).
-	if next != 0 && strings.ContainsRune(")]},;:", next) {
-		canOpen = false
-		if prev != 0 && strings.ContainsRune("([{", prev) {
-			canClose = false
-		}
-	}
-	if (prev == '"' || prev == '\'') && next == prev {
-		return false, false
-	}
-	if ch == '*' {
-		if width == 1 {
-			if boardAlnum(prev) && boardAlnum(next) {
-				return false, false
-			}
-			if (prev == '-' || prev == '_' && open['_'] == 0) && boardAlnum(s.at(n-2)) {
-				return false, false
-			}
-		} else if boardAlnum(prev) && boardDigit(next) {
-			return false, false
-		}
-	} else {
-		// The _ after a wildcard, as in test_*_spec.
-		if prev == '*' && open['*'] == 0 && (boardAlnum(s.at(n-2)) || s.at(n-2) == '_') {
-			canOpen = false
-		}
-		if next == '(' || next == '.' && boardAlnum(s.at(n+width+1)) {
-			canClose = false
-		}
-		if prev == '.' && boardAlnum(s.at(n-2)) {
-			canOpen = false
-		}
-	}
-	return canOpen, canClose
-}
-
-// boardEmphasis pairs delimiters and returns the resulting nodes.
-func boardEmphasis(head *boardItem, delimiters []*boardDelimiter) []*boardNode {
-	for n, d := range delimiters {
-		d.index = n
-		if n > 0 {
-			d.before, delimiters[n-1].after = delimiters[n-1], d
-		}
-	}
-	type key struct {
-		ch      rune
-		canOpen bool
-		width   int
-	}
-	bottom := map[key]int{}
-	floor := -1
-	unlist := func(d *boardDelimiter) {
-		if d.before != nil {
-			d.before.after = d.after
-		}
-		if d.after != nil {
-			d.after.before = d.before
-		}
-		d.gone = true
-	}
-	unlink := func(item *boardItem) {
-		item.prev.next = item.next
-		if item.next != nil {
-			item.next.prev = item.prev
-		}
-	}
-	for _, closer := range delimiters {
-		if closer.gone || !closer.canClose {
-			continue
-		}
-		for closer.count > 0 {
-			k := key{closer.ch, closer.canOpen, closer.width % 3}
-			if closer.ch == '~' {
-				k.width = closer.width
-			}
-			limit := floor
-			if at, ok := bottom[k]; ok {
-				limit = max(limit, at)
-			}
-			opener := closer.before
-			for ; opener != nil && opener.index > limit; opener = opener.before {
-				if opener.ch != closer.ch || !opener.canOpen {
-					continue
-				}
-				if closer.ch == '~' {
-					if opener.width == closer.width {
-						break
-					}
-					continue
-				}
-				if (opener.canClose || closer.canOpen) && (opener.width+closer.width)%3 == 0 && !(opener.width%3 == 0 && closer.width%3 == 0) {
-					continue
-				}
-				break
-			}
-			if opener == nil || opener.index <= limit {
-				bottom[k] = -1
-				if closer.before != nil {
-					bottom[k] = closer.before.index
-				}
-				break
-			}
-			height := 0
-			for item := opener.item.next; item != closer.item; item = item.next {
-				height = max(height, item.node.height)
-			}
-			// Too deep: leave it as text and never look behind this point again.
-			if height+1 > boardMaxInlineDepth {
-				floor = closer.index
-				break
-			}
-			use := 1
-			if closer.ch == '~' {
-				use = closer.count
-			} else if opener.count >= 2 && closer.count >= 2 {
-				use = 2
-			}
-			node := &boardNode{height: height + 1}
-			for item := opener.item.next; item != closer.item; item = item.next {
-				node.kids = append(node.kids, item.node)
-			}
-			wrapped := &boardItem{node, opener.item, closer.item}
-			opener.item.next, closer.item.prev = wrapped, wrapped
-			for inner := opener.after; inner != closer; inner = inner.after {
-				inner.gone = true
-			}
-			opener.after, closer.before = closer, opener
-			for _, d := range []*boardDelimiter{opener, closer} {
-				d.count -= use
-				d.item.node.text = []string{strings.Repeat(string(d.ch), d.count)}
-				if d.count == 0 {
-					unlink(d.item)
-					unlist(d)
-				}
-			}
-		}
-		if closer.count > 0 && !closer.canOpen && !closer.gone {
-			unlist(closer)
-		}
-	}
-	var nodes []*boardNode
-	for item := head.next; item != nil; item = item.next {
-		nodes = append(nodes, item.node)
-	}
-	return nodes
-}
-
-// spans reads c[lo:hi].
-func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
-	head := &boardItem{}
-	tail := head
-	// A buffer, so that trimming a line end does not copy the paragraph.
-	var plain bytes.Buffer
-	// Openers seen, and how many marker characters are still waiting to close.
-	open, pending := map[rune]int{}, map[rune]int{}
-	// Whether an opener stood before a slash, as the first marker of a glob does.
-	slashed := map[rune]bool{}
-	var delimiters []*boardDelimiter
-	push := func(node *boardNode) *boardItem {
-		item := &boardItem{node: node, prev: tail}
-		tail.next, tail = item, item
-		return item
-	}
-	flush := func() {
-		if plain.Len() > 0 {
-			push(&boardNode{text: []string{plain.String()}})
-			plain.Reset()
-		}
-	}
-	add := func(text string) *boardItem {
-		flush()
-		return push(&boardNode{text: []string{text}})
-	}
-	literal := func(from, to int) { plain.WriteString(s.slice(from, to)) }
+	literal := func(from, to int) { s.out.WriteString(s.slice(from, to)) }
 	trimPlain := func() {
-		plain.Truncate(len(bytes.TrimRight(plain.Bytes(), " \t")))
+		s.out.Truncate(mark + len(bytes.TrimRight(s.out.Bytes()[mark:], " \t")))
 	}
-	inner := func(from, to int, link bool) []*boardNode {
+	inner := func(from, to int, link bool) {
 		if depth < boardMaxInlineDepth {
-			return s.spans(from, to, depth+1, link)
+			s.spans(from, to, depth+1, link)
+		} else {
+			literal(from, to)
 		}
-		return []*boardNode{{text: []string{s.slice(from, to)}}}
-	}
-	wrap := func(kids []*boardNode) {
-		height := 0
-		for _, kid := range kids {
-			height = max(height, kid.height)
-		}
-		flush()
-		push(&boardNode{kids: kids, height: height + 1})
+		mark = s.out.Len()
 	}
 	// A link or image starting with the [ at n. Returns where to carry on.
 	linkAt := func(n int, image bool) int {
@@ -630,7 +423,7 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 			add(url)
 			return end
 		}
-		wrap(inner(n+1, closing, true))
+		inner(n+1, closing, true)
 		return end
 	}
 	for n := lo; n < hi; n++ {
@@ -646,10 +439,10 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 				add("\n")
 				n++
 			case next > ' ' && next < 0x7f && !boardWord(next):
-				plain.WriteRune(next)
+				s.out.WriteRune(next)
 				n++
 			default:
-				plain.WriteRune(ch)
+				s.out.WriteRune(ch)
 			}
 			continue
 		case ch == '\n':
@@ -658,7 +451,7 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 			if hard {
 				add("\n")
 			} else {
-				plain.WriteString(s.soft)
+				s.out.WriteString(s.soft)
 			}
 			continue
 		case ch == '`':
@@ -684,7 +477,7 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 				continue
 			}
 			if closing, paired := s.pairs.tags[n]; ok && !tag.closing && paired && closing+tag.width+1 <= hi {
-				wrap(inner(n+tag.width, closing, inLink))
+				inner(n+tag.width, closing, inLink)
 				n = closing + tag.width
 				continue
 			}
@@ -704,24 +497,24 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 					continue
 				}
 			}
-			plain.WriteRune(ch)
+			s.out.WriteRune(ch)
 			continue
 		case ch == '&':
 			if match := boardEntity.FindStringSubmatch(s.slice(n, min(hi, n+12))); match != nil {
 				if value, ok := boardEntityValue(match); ok {
-					plain.WriteString(value)
+					s.out.WriteString(value)
 					n += len(match[0]) - 1
 					continue
 				}
 			}
-			plain.WriteRune(ch)
+			s.out.WriteRune(ch)
 			continue
 		case ch == '!' && s.at(n+1) == '[' && n+1 < hi:
 			if end := linkAt(n+1, true); end > 0 {
 				n = end - 1
 				continue
 			}
-			plain.WriteRune(ch)
+			s.out.WriteRune(ch)
 			continue
 		case ch == '[':
 			closing, ok := s.pairs.square[n]
@@ -741,61 +534,36 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 				n = end - 1
 				continue
 			}
-			plain.WriteRune(ch)
-			continue
-		}
-		if ch == '*' && s.at(n+1) != '*' && prev != '*' && s.globSuffix(n+1) {
-			end := n + 1
-			for end < hi && (s.c[end] == '_' || s.c[end] == '-' || s.c[end] == '.' || boardAlnum(s.c[end])) {
-				end++
-			}
-			literal(n, end)
-			n = end - 1
+			s.out.WriteRune(ch)
 			continue
 		}
 		if ch == '*' || ch == '_' || ch == '~' {
-			width := 1
-			for n+width < hi && s.c[n+width] == ch {
-				width++
-			}
-			if ch == '_' && width == 2 && !boardAlnum(prev) && prev != '_' {
-				if end := s.dunder(n, hi); end > 0 {
-					literal(n, end)
-					n = end - 1
-					continue
-				}
-			}
-			if canOpen, canClose := s.flanking(n, width, open, pending, slashed); canOpen || canClose {
-				item := add(strings.Repeat(string(ch), width))
-				delimiters = append(delimiters, &boardDelimiter{ch: ch, width: width, count: width, canOpen: canOpen, canClose: canClose, item: item})
-				if canOpen {
-					open[ch]++
-					if s.at(n+width) == '/' {
-						slashed[ch] = true
-					}
-				}
-				if canClose && pending[ch] > 0 {
-					pending[ch] = max(0, pending[ch]-width)
-				} else if canOpen {
-					pending[ch] += width
-				}
+			// __ stays literal, as it always has.
+			width, closing := 1, 0
+			if s.at(n+1) == ch && ch != '_' {
+				width, closing = 2, s.doubled(n, hi)
 			} else {
-				literal(n, n+width)
+				closing = s.single(n, lo, hi)
 			}
-			n += width - 1
+			if closing > 0 {
+				inner(n+width, closing, inLink)
+				n = closing + width - 1
+				continue
+			}
+			s.out.WriteRune(ch)
 			continue
 		}
 		// Addresses and paths are read whole, so their characters are never markers.
-		if (ch == 'h' || ch == 'w') && !boardWord(prev) && (prev != '_' || open['_'] > 0) {
+		if (ch == 'h' || ch == 'w') && !boardWord(prev) && (prev != '_' || n == lo) {
 			start := s.slice(n, n+8)
 			www := ch == 'w' && strings.HasPrefix(start, "www.") && (n == lo || boardSpace(prev) || strings.ContainsRune("(*_~", prev))
 			lower := asciiLower(start)
 			if www || strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
 				end := n
-				for end < hi && !boardSpace(s.c[end]) && !strings.ContainsRune("<>\"'`", s.c[end]) {
+				for end < hi && !boardSpace(s.c[end]) && !strings.ContainsRune("<>\"'`", s.c[end]) && !s.pairAt(end, hi) {
 					end++
 				}
-				end = s.urlEnd(n, end, pending)
+				end = s.urlEnd(n, end)
 				literal(n, end)
 				n = end - 1
 				continue
@@ -805,7 +573,7 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 			if n == lo || boardSpace(prev) || strings.ContainsRune("([{*_~\"'", prev) {
 				end := n
 				if prev == '"' || prev == '\'' {
-					for end < hi && s.c[end] != prev && !strings.ContainsRune("\n<>`", s.c[end]) {
+					for end < hi && s.c[end] != prev && !strings.ContainsRune("\n<>`", s.c[end]) && !s.pairAt(end, hi) {
 						end++
 					}
 					if s.at(end) != prev {
@@ -813,11 +581,8 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 					}
 				}
 				if end == n {
-					for end < hi && !boardSpace(s.c[end]) && !strings.ContainsRune("<>\"'`*", s.c[end]) {
+					for end < hi && !boardSpace(s.c[end]) && !strings.ContainsRune("<>\"'`*", s.c[end]) && !s.pairAt(end, hi) {
 						end++
-					}
-					for unclosed := maps.Clone(pending); end > n+1 && unclosed[s.c[end-1]] > 0; end-- {
-						unclosed[s.c[end-1]]--
 					}
 				}
 				literal(n, end)
@@ -825,16 +590,12 @@ func (s *boardSpans) spans(lo, hi, depth int, inLink bool) []*boardNode {
 				continue
 			}
 		}
-		plain.WriteRune(ch)
+		s.out.WriteRune(ch)
 	}
-	flush()
-	return boardEmphasis(head, delimiters)
 }
 
-// Sentence punctuation, unbalanced brackets and closing emphasis are not part
-// of an address.
-func (s *boardSpans) urlEnd(from, end int, pending map[rune]int) int {
-	unclosed := maps.Clone(pending)
+// Sentence punctuation and unbalanced brackets are not part of an address.
+func (s *boardSpans) urlEnd(from, end int) int {
 	excess := map[rune]int{')': 0, ']': 0, '}': 0}
 	closers := map[rune]rune{'(': ')', '[': ']', '{': '}'}
 	for _, r := range s.c[from:end] {
@@ -848,8 +609,6 @@ func (s *boardSpans) urlEnd(from, end int, pending map[rune]int) int {
 		last := s.c[end-1]
 		if excess[last] > 0 {
 			excess[last]--
-		} else if unclosed[last] > 0 {
-			unclosed[last]--
 		} else if !strings.ContainsRune(".,!?:;", last) {
 			break
 		}
@@ -863,12 +622,9 @@ func boardInlineRead(source string, doc *boardDocument, soft string) string {
 	for len(c) > 0 && strings.ContainsRune(" \t\n", c[len(c)-1]) {
 		c = c[:len(c)-1]
 	}
-	s := &boardSpans{c, boardScanPairs(c), doc, soft}
-	var out strings.Builder
-	for _, node := range s.spans(0, len(c), 0, false) {
-		node.write(&out)
-	}
-	return out.String()
+	s := &boardSpans{c: c, pairs: boardScanPairs(c), doc: doc, soft: soft}
+	s.spans(0, len(c), 0, false)
+	return s.out.String()
 }
 
 func boardBlank(line string) bool { return boardTrim(line) == "" }

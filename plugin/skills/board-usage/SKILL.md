@@ -61,7 +61,7 @@ The item body renders this GitHub-style Markdown. So do Markdown files previewed
 
 | Use | For |
 |---|---|
-| `**bold**`, `*italic*`, `_italic_`, `***both***`, `~~struck~~` | The one or two words that matter |
+| `**bold**`, `*italic*`, `_italic_`, `~~struck~~` | The one or two words that matter |
 | `-`, `1.`, `- [x]`, nested lists, indented paragraphs and code under an item | Steps, findings, checklists |
 | `#` headings (or `===` and `---` under a line), `---` rules | Longer bodies with parts |
 | Pipe tables with `:--`, `:-:`, `--:` alignment | Comparing several things on several points |
@@ -83,7 +83,12 @@ Not rendered:
 - No math, Mermaid, syntax colouring, emoji `:shortcodes:` (type the emoji), `==highlight==`, definition lists, or `#123` and `@name` linking.
 - A quote ends at the first line without `>`.
 
-Names are left alone: `snake_case`, globs, paths, `2*3*4` and a lone lowercase `__word__` are not turned into formatting. Put code in backticks anyway.
+Emphasis is narrower than on GitHub:
+
+- `**bold**` and `~~struck~~` need text on one line with no `*` (or `~`) inside.
+- `*italic*`, `_italic_` and `~struck~` need a space or bracket before, punctuation or a space after, a letter or digit at both ends and no `*`, `_`, `~` or backtick inside. `_italic_` works inside bold; there is no other nesting. `__bold__` shows as written, and `***both***` shows `*both*` in bold.
+
+Put code in backticks. `count(*)`, `snake_case`, globs and paths are left alone, but code can have the italic form, as in `int *p, char* q`, and `**` pairs match as before, as in `f(**a, **b)`.
 
 ## Word an action
 

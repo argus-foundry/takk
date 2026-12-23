@@ -255,18 +255,17 @@ const nodes = (root, out = []) => {
 };
 const formatted = source => nodes(render(source)).filter(tag => ["em", "strong", "del", "kbd", "sub", "sup"].includes(tag));
 
-test("renders emphasis, strikethrough and code in every combination", () => {
+test("bold and strikethrough as before, with one narrow italic form", () => {
   for (const [source, tags, text] of [
-    ["*a* _b_", ["em", "em"], "a b"],
-    ["**a** __two words__", ["strong", "strong"], "a two words"],
-    ["***both***", ["em", "strong"], "both"],
-    ["*a **b** c*", ["em", "strong"], "a b c"],
+    ["*a* _b c_", ["em", "em"], "a b c"],
+    ["**a** __two words__", ["strong"], "a __two words__"],
+    ["***both***", ["strong"], "*both*"],
     ["**a _b_ c**", ["strong", "em"], "a b c"],
-    ["_**a** ~b~_", ["em", "strong", "del"], "a b"],
     ["~once~ ~~twice~~", ["del", "del"], "once twice"],
-    ["*wraps\nover lines*", ["em"], "wraps over lines"],
+    ["*a **b** c*", ["strong"], "*a b c*"],
     ["(*this*).", ["em"], "(this)."],
     ["**bold**ness", ["strong"], "boldness"],
+    ["**wraps\nover lines**", [], "**wraps over lines**"],
   ]) {
     assert.deepEqual(formatted(source), tags, source);
     assert.equal(render(source).textContent, text, source);
@@ -274,49 +273,87 @@ test("renders emphasis, strikethrough and code in every combination", () => {
   assert.equal(render("``a ` b`` `` `c` ``").all("code").map(code => code.textContent).join("|"), "a ` b|`c`");
 });
 
-test("names, globs, paths, addresses and arithmetic stay as written", () => {
-  for (const source of [
-    "snake_case_name and a_b_c", "__init__.py self.__dict__ __init__(x) __name__", "*.go and *.ts", "*.go,*.ts",
-    "src/**/*.ts and lib/**", "**/*.ts and src/**", "foo_* and bar_*", "*_test.go or foo_*", "dir/*,lib/*",
-    "2*3*4 and 2**3**4 and 5 * 3 * 4", "~/a and ~/b", "~5 and ~10, ~5-~10", "/tmp/_x_ and ./_y_ and a/_b_/c",
-    "_private", "trailing_", "set _id and _name", "git@github.com:org/repo_a_", "x ~~~ y",
-  ]) {
-    assert.deepEqual(formatted(source), [], source);
-    assert.equal(render(source).textContent, source);
-  }
+test("addresses keep their characters inside and beside emphasis", () => {
   const url = "https://e.test/_a_/*b*?q=__c__&d=~e~";
-  const root = render(url + " and **see " + url + "** _" + url + "_");
-  assert.deepEqual(root.all("a").map(a => a.attributes.href), [url, url, url]);
+  const plain = url.replace(/[_*~]/g, "");
+  const root = render(url + " and **see " + plain + "** _" + plain + "_");
+  assert.deepEqual(root.all("a").map(a => a.attributes.href), [url, plain, plain]);
+  assert.deepEqual(formatted(url + " and **see " + plain + "** _" + plain + "_"), ["strong", "em"]);
   assert.deepEqual(formatted(url), []);
-  const later = render("**bold** then " + url);
-  assert.equal(later.all("a")[0].attributes.href, url, "closed emphasis leaves the address whole");
-  for (const source of ["_/tmp/a_", "*see https://e.test/x*", "~https://e.test/x~"]) {
-    assert.equal(formatted(source).length, 1, source);
-    assert.equal(render(source).textContent, source.slice(1, -1), source);
+  assert.equal(render("**bold** then " + url).all("a")[0].attributes.href, url);
+});
+
+// Recorded from 1.13.1 and from this renderer; internal/board/markdown_test.go
+// holds the server to the same text.
+const corpus = require("./testdata/emphasis-corpus.json");
+const marks = (root, out = []) => {
+  for (const node of root.children) if (typeof node !== "string") {
+    if (["em", "strong", "del"].includes(node.tag)) out.push([node.tag, node.textContent]);
+    marks(node, out);
+  }
+  return out;
+};
+const unmarked = text => text.replace(/[*_~]/g, "");
+
+test("the corpus renders as recorded", () => {
+  for (const { source, now } of corpus) {
+    const root = render(source);
+    assert.equal(root.textContent, now.text, source);
+    assert.deepEqual(marks(root), now.marks, source);
   }
 });
 
-test("wildcards in code-like text are not emphasis", () => {
-  for (const source of [
-    "SELECT count(*) FROM a; SELECT count(*) FROM b", "allow origin '*' and headers '*'", 'a "*" or "_" b "*"',
-    "s3:*, ec2:*", "a[*] b[*]", "(_, x) => (_, y)", "test_*_spec and foo_*", "x**2 + y**2 = z**2", "n**2 beats n**3",
-  ]) {
-    assert.deepEqual(formatted(source), [], source);
-    assert.equal(render(source).textContent, source);
+test("bold and strikethrough have not moved since 1.13.1", () => {
+  for (const { source, released, now } of corpus) {
+    const of = (list, tag) => list.filter(mark => mark[0] === tag).map(mark => unmarked(mark[1]));
+    assert.deepEqual(of(now.marks, "strong"), of(released.marks, "strong"), source);
+    for (const text of of(released.marks, "del")) assert.ok(of(now.marks, "del").includes(text), source);
+    // Only italics and a single tilde are new, and each removes its own markers.
+    assert.equal(unmarked(now.text), unmarked(released.text), source);
+    if (!now.marks.some(([tag]) => tag !== "strong")) assert.equal(now.text, released.text, source);
   }
 });
 
-test("bold next to a slash still works", () => {
-  for (const [source, count, text] of [
-    ["**Preview: https://x.test/app/**", 1, "Preview: https://x.test/app/"],
-    ["**Dir: internal/api/** holds", 1, "Dir: internal/api/ holds"],
-    ["**Yes**/**no**", 2, "Yes/no"],
-    ["**and**/or", 1, "and/or"],
-    ["*(see this)*, then", 1, "(see this), then"],
-  ]) {
-    assert.equal(formatted(source).length, count, source);
-    assert.equal(render(source).textContent, text, source);
+// EMPHASIS_FUZZ_SECONDS=60 for a long run.
+test("generated text loses only the markers of a matched form", () => {
+  const atoms = ["a", "b", "Z", "1", " ", " ", " ", "*", "*", "**", "_", "__", "~", "~~", "(", ")", "[", "]", ".", ",", ":", "'", '"', "/", "-", "=", "é", "✅", "\n"];
+  const markers = { em: ["*", "_"], strong: ["**"], del: ["~~", "~"] };
+  let seed = Number(process.env.EMPHASIS_FUZZ_SEED || 1);
+  const random = n => (seed = (seed * 48271) % 2147483647) % n;
+  // Puts the markers back around each element and expects the source.
+  const restore = (node, source, at) => {
+    for (const child of node.children) {
+      if (typeof child === "string") {
+        // A line end kept in literal text shows as a space.
+        assert.equal(source.startsWith(child.replace(/\n/g, " "), at), true, JSON.stringify([source, at, child]));
+        at += child.length;
+        continue;
+      }
+      if (!markers[child.tag]) { at = restore(child, source, at); continue; }
+      const marker = markers[child.tag].find(m => source.startsWith(m, at));
+      assert.ok(marker, JSON.stringify(source));
+      at = restore(child, source, at + marker.length);
+      assert.equal(source.startsWith(marker, at), true, JSON.stringify(source));
+      at += marker.length;
+    }
+    return at;
+  };
+  const until = Date.now() + 1000 * Number(process.env.EMPHASIS_FUZZ_SECONDS || 2);
+  let count = 0;
+  while (Date.now() < until) {
+    for (let batch = 0; batch < 500; batch++, count++) {
+      let source = "x";
+      for (let n = random(24); n; n--) source += atoms[random(atoms.length)];
+      source = source.trimEnd() + "y";
+      // One paragraph: a line may not start a block.
+      source = source.replace(/\n\s*/g, "\nx ").replace(/ +\n/g, "\n");
+      const paragraph = render(source).all("p")[0];
+      assert.ok(paragraph, JSON.stringify(source));
+      const joined = source.replace(/\n/g, " ");
+      assert.equal(restore(paragraph, joined, 0), joined.length, JSON.stringify(source));
+    }
   }
+  assert.ok(count > 0);
 });
 
 test("a fence opened on a list marker line does not hide later details", () => {
