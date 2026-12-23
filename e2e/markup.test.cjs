@@ -236,11 +236,14 @@ test("trims punctuation and unbalanced brackets from bare links", () => {
 test("a very long run of closing brackets renders quickly", () => {
   const url = "https://e.test/a(b)";
   const source = [")", "]", "}"].map(close => url + close.repeat(200000)).join(" ");
-  globalThis.renderHostile = () => render(source);
   try {
-    const root = require("node:vm").runInThisContext("renderHostile()", {timeout: 10000});
-    assert.deepEqual(root.all("a").map(link => link.textContent), [url, url, url]);
-    assert.equal(root.textContent, source);
+    // Item bodies render with local paths on; other fields render without.
+    for (const localPaths of [false, true]) {
+      globalThis.renderHostile = () => globalThis.BoardDecisions.markup(source, doc, localPaths);
+      const root = require("node:vm").runInThisContext("renderHostile()", {timeout: 10000});
+      assert.deepEqual(root.all("a").map(link => link.textContent), [url, url, url]);
+      assert.equal(root.textContent, source);
+    }
   } finally {
     delete globalThis.renderHostile;
   }

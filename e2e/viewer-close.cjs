@@ -30,6 +30,11 @@ async function check(page, launch, mobile) {
     else await page.mouse.click(...point);
   };
 
+  if (fixture.screenshots) {
+    await page.locator("code").first().waitFor();
+    await page.screenshot({path: `${fixture.screenshots}/code-paths-${fixture.browser}-${mobile ? "phone" : "desktop"}.png`, fullPage: true});
+  }
+
   for (const [path, settled] of [[report, "short"], [large, "Too large to preview."], [refused, "Secret files are never shown"]]) {
     const link = page.locator("code").getByRole("link", {name: path, exact: true});
     await press(link);
@@ -43,6 +48,7 @@ async function check(page, launch, mobile) {
     await dialog.waitFor({state: "hidden", timeout: 2000}).catch(() => {
       assert.fail(`${path}: one press on close left the viewer open (${mobile ? "phone" : "desktop"})`);
     });
+    assert(await link.evaluate(node => node === document.activeElement), path + ": focus did not return to the path");
   }
   assert.deepEqual(errors, []);
 }

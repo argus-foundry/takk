@@ -166,9 +166,9 @@ globalThis.BoardLocalPaths = globalThis.LocalPaths = (() => {
     const close = button(doc, '✕', () => dialog.close());
     close.className = 'local-file-icon';
     close.setAttribute('aria-label', 'Close');
-    // A press on these must not take focus: that closes the menu, which can
-    // shrink the dialog and move the button before the click lands.
-    for (const node of [zoom, close]) node.addEventListener('mousedown', event => event.preventDefault());
+    // A press must not focus this: that closes the menu, which can shrink the
+    // dialog and move the button before the click lands.
+    close.addEventListener('mousedown', event => event.preventDefault());
     // The menu shares a grid cell with the content, so the dialog grows to fit it.
     const main = element(doc, 'div', 'local-file-main');
     // Frame and image presses don't reach the dialog, so catch them above the content.
