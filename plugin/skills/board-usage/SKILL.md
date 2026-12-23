@@ -49,9 +49,41 @@ Use a custom kind only for what its guidance says. If a post is rejected because
 
 Each `id` is up to 40 letters, digits and hyphens, starting with a letter or digit (not `other`), each `label` is required, 2 to 4 options, and `recommended` is one of the ids. `board_kinds` shows this shape on the options field. A rejection names the property that is wrong.
 
-Keep every string plain. Never put a double quote inside a subject, body or option text: write `'real product'` or use curly quotes, because one unescaped double quote makes the whole call unparseable and nothing is posted.
+Mind the quoting. Never put a double quote inside a subject, body or option text: write `'real product'` or use curly quotes, because one unescaped double quote makes the whole call unparseable and nothing is posted.
 
 One decision per item. Several unrelated questions are several items.
+
+## Formatting
+
+Bodies stay short and easy to scan. Markdown is there when it helps the human read faster; none of it is required.
+
+The item body renders this GitHub-style Markdown. So do Markdown files previewed from a local path.
+
+| Use | For |
+|---|---|
+| `**bold**`, `*italic*`, `_italic_`, `***both***`, `~~struck~~` | The one or two words that matter |
+| `-`, `1.`, `- [x]`, nested lists, indented paragraphs and code under an item | Steps, findings, checklists |
+| `#` headings (or `===` and `---` under a line), `---` rules | Longer bodies with parts |
+| Pipe tables with `:--`, `:-:`, `--:` alignment | Comparing several things on several points |
+| Backticks, fenced blocks (backticks or `~~~`), four-space indented code | Commands, output, identifiers |
+| `[label](url)`, `[label][ref]` with `[ref]: url`, `<url>`, bare URLs, `www.` and email addresses | Links (http, https and mailto only) |
+| Local paths, plain or in backticks | Files the human can open |
+| `> quote`, and `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` | Quoting, or one thing that must not be missed |
+| `<details><summary>Title</summary>` … `</details>`, each tag on its own line | Evidence most readers can skip |
+| `text[^1]` with `[^1]: note` | Sources and asides |
+| `<kbd>`, `<sub>`, `<sup>`, `<br>`, two trailing spaces, `\*` escapes, `&rarr;` entities | Small touches |
+
+Subjects, option text and reasons are single fields: they render the inline formats (emphasis, code, links, tags) but no blocks, reference links or footnotes.
+
+Not rendered:
+
+- Other HTML, and the tags above when they carry attributes, show as text.
+- Images never load. `![alt](url)` becomes a link; `![alt](/absolute/path.png)` opens in the file viewer.
+- Relative links and other link schemes show as text.
+- No math, Mermaid, syntax colouring, emoji `:shortcodes:` (type the emoji), `==highlight==`, definition lists, or `#123` and `@name` linking.
+- A quote ends at the first line without `>`.
+
+Names are left alone: `snake_case`, globs, paths, `2*3*4` and a lone lowercase `__word__` are not turned into formatting. Put code in backticks anyway.
 
 ## Word an action
 

@@ -21,6 +21,10 @@ func TestRenderedTextMatchesDecide(t *testing.T) {
 		"`", "```", "~~~", "**", "~~", "~", "*", "_", "#", "## ", ">", "> ", "- ", "* ", "+ ", "1. ", "3. ", "[ ] ", "[x] ",
 		"[", "]", "(", ")", "](", "https://example.test/a", "mailto:x@example.test", "javascript:x", "https://", "http:// x", "/tmp/a.png", "<b>", "!",
 		"%", "${H}", "@", ":99", "\\", "<", "{",
+		"__", "***", "``", " ~", "&amp;", "&#65;", "&nope;", "&", "<kbd>", "</kbd>", "<sub>", "</sub>", "<br>", "<br/>",
+		"<details>", "</details>", "<summary>", "</summary>", "<details><summary>s</summary>", "![", "](/tmp/i.png)", "![a](b.png)",
+		"[^1]", "[^1]: ", "[r]", "[r]: https://example.test/r", "[r]: nope", "> [!NOTE]", "===", "    ", "      ", "1) ",
+		"www.example.test/x", "🫩", "🛘", "⚠️", "httpſ://x", "- ```", "(*)", "'*'", "/**", "**/", "a@example.test", "~/a_b", "*.go", "_test.go", "/", ".", "__init__", "\n\n", "  \n", "\\\n", "\"",
 	}
 	random := rand.New(rand.NewPCG(1, 2))
 	sources := []string{

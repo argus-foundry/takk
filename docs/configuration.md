@@ -49,7 +49,7 @@ LocalPaths.configure({baseURL: "/api/local-files"});
 LocalPaths.append(element, item.body);
 ```
 
-Pass `renderMarkdown(text, document)` as an optional configuration callback that returns a safely rendered DOM node and leaves relative links inert. Decide supplies its shared renderer, with headings and fenced code enabled. With the two local-path assets alone, Markdown previews use the plain text viewer. Host pages with a CSP must permit same-origin requests and frames and blob images for image previews.
+Pass `renderMarkdown(text, document)` as an optional configuration callback that returns a safely rendered DOM node and leaves relative links inert. Decide supplies its shared GitHub-style Markdown renderer. With the two local-path assets alone, Markdown previews use the plain text viewer. Host pages with a CSP must permit same-origin requests and frames and blob images for image previews.
 
 Custom renderers can iterate over `LocalPaths.scan(text)` for `{path, start, end}` matches with end-exclusive JavaScript string offsets. Call `LocalPaths.open(path, opener)` to activate a match. The optional opener receives focus after the dialog closes and defaults to the currently focused element.
 

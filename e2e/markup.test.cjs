@@ -248,3 +248,207 @@ test("a very long run of closing brackets renders quickly", () => {
     delete globalThis.renderHostile;
   }
 });
+
+const nodes = (root, out = []) => {
+  for (const node of root.children) if (typeof node !== "string") { out.push(node.tag); nodes(node, out); }
+  return out;
+};
+const formatted = source => nodes(render(source)).filter(tag => ["em", "strong", "del", "kbd", "sub", "sup"].includes(tag));
+
+test("renders emphasis, strikethrough and code in every combination", () => {
+  for (const [source, tags, text] of [
+    ["*a* _b_", ["em", "em"], "a b"],
+    ["**a** __two words__", ["strong", "strong"], "a two words"],
+    ["***both***", ["em", "strong"], "both"],
+    ["*a **b** c*", ["em", "strong"], "a b c"],
+    ["**a _b_ c**", ["strong", "em"], "a b c"],
+    ["_**a** ~b~_", ["em", "strong", "del"], "a b"],
+    ["~once~ ~~twice~~", ["del", "del"], "once twice"],
+    ["*wraps\nover lines*", ["em"], "wraps over lines"],
+    ["(*this*).", ["em"], "(this)."],
+    ["**bold**ness", ["strong"], "boldness"],
+  ]) {
+    assert.deepEqual(formatted(source), tags, source);
+    assert.equal(render(source).textContent, text, source);
+  }
+  assert.equal(render("``a ` b`` `` `c` ``").all("code").map(code => code.textContent).join("|"), "a ` b|`c`");
+});
+
+test("names, globs, paths, addresses and arithmetic stay as written", () => {
+  for (const source of [
+    "snake_case_name and a_b_c", "__init__.py self.__dict__ __init__(x) __name__", "*.go and *.ts", "*.go,*.ts",
+    "src/**/*.ts and lib/**", "**/*.ts and src/**", "foo_* and bar_*", "*_test.go or foo_*", "dir/*,lib/*",
+    "2*3*4 and 2**3**4 and 5 * 3 * 4", "~/a and ~/b", "~5 and ~10, ~5-~10", "/tmp/_x_ and ./_y_ and a/_b_/c",
+    "_private", "trailing_", "set _id and _name", "git@github.com:org/repo_a_", "x ~~~ y",
+  ]) {
+    assert.deepEqual(formatted(source), [], source);
+    assert.equal(render(source).textContent, source);
+  }
+  const url = "https://e.test/_a_/*b*?q=__c__&d=~e~";
+  const root = render(url + " and **see " + url + "** _" + url + "_");
+  assert.deepEqual(root.all("a").map(a => a.attributes.href), [url, url, url]);
+  assert.deepEqual(formatted(url), []);
+  const later = render("**bold** then " + url);
+  assert.equal(later.all("a")[0].attributes.href, url, "closed emphasis leaves the address whole");
+  for (const source of ["_/tmp/a_", "*see https://e.test/x*", "~https://e.test/x~"]) {
+    assert.equal(formatted(source).length, 1, source);
+    assert.equal(render(source).textContent, source.slice(1, -1), source);
+  }
+});
+
+test("wildcards in code-like text are not emphasis", () => {
+  for (const source of [
+    "SELECT count(*) FROM a; SELECT count(*) FROM b", "allow origin '*' and headers '*'", 'a "*" or "_" b "*"',
+    "s3:*, ec2:*", "a[*] b[*]", "(_, x) => (_, y)", "test_*_spec and foo_*", "x**2 + y**2 = z**2", "n**2 beats n**3",
+  ]) {
+    assert.deepEqual(formatted(source), [], source);
+    assert.equal(render(source).textContent, source);
+  }
+});
+
+test("bold next to a slash still works", () => {
+  for (const [source, count, text] of [
+    ["**Preview: https://x.test/app/**", 1, "Preview: https://x.test/app/"],
+    ["**Dir: internal/api/** holds", 1, "Dir: internal/api/ holds"],
+    ["**Yes**/**no**", 2, "Yes/no"],
+    ["**and**/or", 1, "and/or"],
+    ["*(see this)*, then", 1, "(see this), then"],
+  ]) {
+    assert.equal(formatted(source).length, count, source);
+    assert.equal(render(source).textContent, text, source);
+  }
+});
+
+test("a fence opened on a list marker line does not hide later details", () => {
+  for (const source of ["- ```sh\n  ls\n  ```\n\n<details>\nx\n</details>", "- ```\n  never closed\n<details>\nx\n</details>",
+    "1. - ~~~\n     </details>\n     ~~~\n\n<details>\nx\n</details>"]) {
+    assert.equal(render(source).all("details").length, 1, source);
+  }
+});
+
+test("escapes, entities and hard breaks", () => {
+  const root = render("\\*not\\* \\_it\\_ \\` \\[x](y) &amp; &lt;b&gt; &#65;&#x1F600; &nope; C:\\dir");
+  assert.equal(root.textContent, "*not* _it_ ` [x](y) & <b> A\u{1F600} &nope; C:\\dir");
+  assert.equal(root.all("b").length + root.all("em").length + root.all("a").length, 0);
+  const broken = render("a  \nb\\\nc<br>d\ne");
+  assert.equal(broken.all("br").length, 3);
+  assert.equal(broken.textContent, "a\nb\nc\nd e");
+});
+
+test("only five tags render, and never with attributes", () => {
+  const root = render("<kbd>Ctrl</kbd> H<sub>2</sub>O x<sup>2</sup> <KBD>K</KBD>");
+  assert.deepEqual(nodes(root).filter(tag => tag !== "p"), ["kbd", "sub", "sup", "kbd"]);
+  const literal = '<kbd onclick=x>a</kbd> <img src=x onerror=y> <script>z</script> <b>b</b> <kbd>open <br class=x>\n\n<details open>\n<summary>s</summary>\n</details>';
+  const plain = render(literal);
+  assert.deepEqual([...new Set(nodes(plain))], ["p"]);
+  const folded = render("<details>\n<summary>Why *so*</summary>\n\n- x\n\n</details>\nafter");
+  const [details] = folded.all("details");
+  assert.deepEqual(details.attributes, {});
+  assert.equal(details.all("summary")[0].textContent, "Why so");
+  assert.equal(details.all("li")[0].textContent, "x");
+  assert.equal(folded.all("p")[0].textContent, "after");
+  assert.equal(render("<details><summary>one line</summary>\nbody\n</details>").all("summary")[0].textContent, "one line");
+});
+
+test("reference links, autolinks and definitions", () => {
+  const root = render('[t][R] [r][] [r] [no] <https://a.test/x> <a@b.co> www.example.com c@d.org <javascript:x>\n[r]: https://x.test/r "Title"\n[unused]: https://x.test/u\n[error]: timeout\n[bad]: javascript:x\n[b][bad]');
+  assert.deepEqual(root.all("a").map(a => a.attributes.href), [
+    "https://x.test/r", "https://x.test/r", "https://x.test/r", "https://a.test/x", "mailto:a@b.co",
+    "http://www.example.com", "mailto:c@d.org", "https://x.test/u",
+  ]);
+  assert.equal(root.all("a")[0].attributes.title, "Title");
+  const text = root.textContent;
+  for (const kept of ["[no]", "<javascript:x>", "[unused]: ", "[error]: timeout", "[bad]: javascript:x", "[b][bad]"]) assert(text.includes(kept), kept);
+  assert(!text.includes("[r]: "), "a used definition is hidden");
+  assert.equal(render('[t](https://x.test/a "Title")').all("a")[0].attributes.title, "Title");
+});
+
+test("images never load and link instead", () => {
+  const root = render("![chart](https://x.test/c.png) ![](https://x.test/d.png) ![shot](/tmp/s.png) ![rel](a.png) ![d](data:image/png;base64,x) [![badge](https://x.test/b.png)](https://x.test/ci)");
+  assert.equal(root.all("img").length, 0);
+  assert.deepEqual(root.all("a").map(a => [a.textContent, a.attributes.href]), [
+    ["chart", "https://x.test/c.png"], ["https://x.test/d.png", "https://x.test/d.png"], ["badge", "https://x.test/ci"], ["badge", "https://x.test/b.png"],
+  ]);
+  assert.equal(root.all("a")[0].attributes["aria-label"], "Image: chart");
+  assert(root.textContent.includes("shot ![rel](a.png) ![d](data:image/png;base64,x)"));
+  endpointed(() => {
+    const local = localMarkup("![shot](/tmp/s.png)");
+    assert.deepEqual(local.all("button").map(b => b.attributes["aria-label"]), ["Image: shot", "Copy path: /tmp/s.png"]);
+    assert.equal(local.textContent, "shot");
+  });
+});
+
+test("a definition's address is not repeated into the text", () => {
+  const root = render("![][r] ![][r]\n[r]: https://x.test/" + "a".repeat(5000));
+  assert.equal(root.textContent, "image image");
+  assert.equal(root.all("a").length, 2);
+});
+
+test("setext headings, indented code and nested blocks", () => {
+  const root = render("One\n===\nTwo\nlines\n---\n\n    code\n      *more*\n\ntext\n    continued\n\n> a\n> > b\n> - c\n\n~~~\n`x`\n~~~");
+  assert.deepEqual([root.all("h1")[0].textContent, root.all("h2")[0].textContent], ["One", "Two lines"]);
+  assert.deepEqual(root.all("pre").map(pre => pre.textContent), ["code\n  *more*", "`x`"]);
+  assert(root.all("p").some(p => p.textContent === "text continued"));
+  assert.equal(root.all("blockquote").length, 2);
+  assert.equal(root.all("blockquote")[0].all("li")[0].textContent, "c");
+});
+
+test("list items hold paragraphs, code and mixed nested lists", () => {
+  const root = render("- a\n\n  second\n\n  ```\n  f\n  ```\n  1) n\n  2) m\n     - deep\n- b\n\n- c\nafter");
+  const [list] = root.all("ul");
+  const items = list.children.filter(node => node.tag === "li");
+  assert.equal(items.length, 3);
+  assert.deepEqual(items[0].all("p").map(p => p.textContent), ["a", "second"]);
+  assert.equal(items[0].all("pre")[0].textContent, "f");
+  assert.equal(items[0].all("ol")[0].all("ul")[0].textContent, "deep");
+  assert.equal(items[1].all("p").length, 0, "a single paragraph stays inline");
+  assert.equal(root.all("p").at(-1).textContent, "after");
+});
+
+test("footnotes and alerts", () => {
+  const root = render("x[^b] y[^a] z[^missing] `[^a]`\n[^a]: note *a*\n[^b]: one\n    more\n[^c]: unused");
+  assert.deepEqual(root.all("sup").map(sup => sup.textContent), ["1", "2"]);
+  const [notes] = root.all("section");
+  assert.deepEqual(notes.all("li").map(li => [li.attributes.value, li.textContent]), [["1", "one more"], ["2", "note a"], ["3", "unused"]]);
+  assert(root.textContent.includes("z[^missing] [^a]"));
+  for (const kind of ["NOTE", "tip", "Important", "WARNING", "CAUTION"]) {
+    const alert = render(`> [!${kind}]\n> careful *now*`);
+    const [box] = alert.all("div").filter(div => div.className?.startsWith("md-alert"));
+    assert.equal(box.attributes.role, "note");
+    assert.equal(box.attributes["aria-label"].toUpperCase(), kind.toUpperCase());
+    assert.equal(alert.textContent, "careful now");
+  }
+  assert.equal(render("> [!OTHER]\n> x").all("blockquote")[0].textContent, "[!OTHER] x");
+});
+
+test("front matter in a file preview is not a heading", () => {
+  const root = globalThis.BoardDecisions.markup("---\ntitle: x\n---\n# Doc", doc, false, {frontMatter: true});
+  assert.equal(root.all("pre")[0].textContent, "title: x");
+  assert.equal(root.all("h2").length, 0);
+  assert.equal(root.all("h1")[0].textContent, "Doc");
+});
+
+// Each of these takes milliseconds when rendering is linear and minutes when it
+// is quadratic.
+test("long runs of markers and deep nesting render quickly", () => {
+  const size = 100000;
+  const run = unit => unit.repeat(Math.ceil(size / unit.length)).slice(0, size);
+  const nest = (open, close) => open.repeat(size / (open.length + close.length)) + close.repeat(size / (open.length + close.length));
+  const sources = [
+    ...["*", "_", "~", "[", "]", ">", "`", "<", "&", "![", "*a ", "a_ ", "*a_ ", "a* _b ", "*a **b ", "__a", "[a](", "<kbd>", "- ", "> ",
+      "<details>\n", "[^1]: a\n", "a\n===\n", "a\n", "a.", "a@", "*_a", "https://", "/a_ ", "\"/ ", "\\", "a|"].map(run),
+    run("*a ") + run("a* "), nest("[", "]"), nest("[a](", ")"), nest("<kbd>", "</kbd>"), nest("<details>\n", "</details>\n"),
+    "[r]: https://x.test\n" + nest("[", "]"), "[^a]: x\n" + run("[^a]"), "x@" + run("a."),
+    Array.from({length: 450}, (_, n) => "`".repeat(n + 1)).join("a"),
+    Array.from({length: 600}, (_, n) => " ".repeat(n) + "- a").join("\n"),
+    "- a\n" + "\n".repeat(size) + "b", run("a|") + "\n" + run("-|"),
+  ];
+  try {
+    for (const source of sources) {
+      globalThis.renderHostile = () => globalThis.BoardDecisions.markup(source, doc, true);
+      require("node:vm").runInThisContext("renderHostile()", {timeout: 5000});
+    }
+  } finally {
+    delete globalThis.renderHostile;
+  }
+});
