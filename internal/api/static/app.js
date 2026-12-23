@@ -19,7 +19,7 @@
   }
   const initialLaunch=readLaunch(true);
   const $=id=>document.getElementById(id),L=globalThis.BoardDecisions,T=globalThis.DecideAPI;
-  globalThis.BoardLocalPaths?.configure({baseURL:document.body.dataset.localFilesBaseUrl,renderMarkdown:(text,doc)=>L.markup(text,doc,false)});
+  globalThis.BoardLocalPaths?.configure({baseURL:document.body.dataset.localFilesBaseUrl,renderMarkdown:(text,doc)=>L.markup(text,doc,false,{frontMatter:true})});
   // Show the Tasks tab only when the embedding host configures a task kind.
   const TABS=T.taskKind?L.TABS:L.TABS.filter(kind=>kind!=='task');
   const {examplePrompt,reviewCommand,localHost,domainHost}=document.body.dataset;
@@ -278,7 +278,8 @@
   function sortedAnnotations(r){const paths=fieldsFor(r).map(fieldKey);return anns(r).map((a,n)=>({...a,sequence:n})).sort((a,b)=>paths.indexOf(a.start_path)-paths.indexOf(b.start_path)||a.start_offset-b.start_offset||paths.indexOf(a.end_path)-paths.indexOf(b.end_path)||a.end_offset-b.end_offset||a.sequence-b.sequence);}
   function chooseAnnotation(r,a,edit=false){
     activeItem=key(r.role,r.item.id);activeAnnotation=a.annotation_id;composer=edit?{...a,record:activeItem,revision:r.item.revision}:null;renderPanel();
-    const marks=[...document.querySelectorAll('mark[data-ann]')].filter(n=>n.dataset.ann===a.annotation_id);marks[0]?.scrollIntoView({block:'center',behavior:'smooth'});for(const m of marks)m.classList.add('range-flash');setTimeout(()=>marks.forEach(m=>m.classList.remove('range-flash')),2000);if(edit)openPanel(activeItem,true);
+    const marks=[...document.querySelectorAll('mark[data-ann]')].filter(n=>n.dataset.ann===a.annotation_id);for(const m of marks)for(let fold=m.closest('.md details');fold;fold=fold.parentElement.closest('.md details'))fold.open=true;
+    marks[0]?.scrollIntoView({block:'center',behavior:'smooth'});for(const m of marks)m.classList.add('range-flash');setTimeout(()=>marks.forEach(m=>m.classList.remove('range-flash')),2000);if(edit)openPanel(activeItem,true);
   }
   function renderPanel(){
     const r=records[activeItem]?.role===selected&&!records[activeItem].closed&&!records[activeItem].unavailable&&T.category(records[activeItem].item.kind)===tab?records[activeItem]:Object.values(records).find(r=>r.role===selected&&!r.closed&&!r.unavailable&&T.category(r.item.kind)===tab);
@@ -321,7 +322,8 @@
         for(let n=start;n<=end;n++){
           const field=fields[n],lo=n===start?a.start_offset:0,hi=n===end?a.end_offset:field.textContent.length;
           const walker=document.createTreeWalker(field,NodeFilter.SHOW_TEXT),pieces=[];let text,offset=0;
-          while(text=walker.nextNode()){const len=text.textContent.length,from=Math.max(0,lo-offset),to=Math.min(len,hi-offset);if(to>from&&!(text.parentElement.matches('table,thead,tbody,tr,ul,ol')&&!text.textContent.trim()))pieces.push({text,from,to});offset+=len;}
+          while(text=walker.nextNode()){const len=text.textContent.length,from=Math.max(0,lo-offset),to=Math.min(len,hi-offset);const spacing=!text.textContent.trim()&&(text.parentElement.matches('table,thead,tbody,tr,ul,ol')||text.textContent==='\n'&&text.parentElement.matches('.md,.md-alert,blockquote,li,details,section'));
+            if(to>from&&!spacing)pieces.push({text,from,to});offset+=len;}
           for(const p of pieces.reverse()){const range=document.createRange();range.setStart(p.text,p.from);range.setEnd(p.text,p.to);const mark=el('mark','range-highlight '+(a.type==='DELETION'?'range-delete':'range-comment'));mark.dataset.ann=a.annotation_id;mark.tabIndex=0;mark.setAttribute('aria-label',a.type==='DELETION'?'Delete suggestion':'Comment');mark.onclick=e=>{if(getSelection()?.toString().trim())return;e.preventDefault();e.stopPropagation();openPanel(key(r.role,r.item.id));chooseAnnotation(r,a);};mark.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();openPanel(key(r.role,r.item.id));chooseAnnotation(r,a);}};range.surroundContents(mark);}
         }
       }
@@ -1275,11 +1277,17 @@
     browse(selected,kind);
     document.querySelector(`[data-tab="${kind}"]`)?.focus({preventScroll:true});
   }
+  // A details block in item text stays open when its card is built again.
+  const detailsKeys=()=>[...document.querySelectorAll('#main .md details')].map(node=>{
+    const host=node.closest('.decision,.task-card');
+    return [node,`${host?.id||host?.dataset.key}|${[...host?.querySelectorAll('.md details')||[]].indexOf(node)}|${node.querySelector('summary')?.textContent||''}`];
+  });
   function render(changed=null){
     requestAnimationFrame(markStuck);
     if(finished)return;
     if(!changed)toolbar.hidden=true;
     const previousHero=$('main').querySelector('.hero-stat');
+    const openDetails=new Set(detailsKeys().filter(([node])=>node.open).map(([,id])=>id));
     const main=changed?document.createDocumentFragment():$('main');
     main.replaceChildren();drawNav();
     if(screen==='review')renderReview(main);
@@ -1310,6 +1318,7 @@
     }
     renderRecovery(main);
     const retained=changed?applyLiveLayout(main,changed):null;
+    for(const [node,id] of detailsKeys())if(openDetails.has(id))node.open=true;
     updateBoardCounts();update();paintHighlights(retained);
     if(!changed||!composer)renderPanel();
     applyKb(false);
@@ -1689,7 +1698,7 @@
   function closeDrawer(){$('drawer').close();$('drawer-trigger').focus();}
   $('drawer-trigger').onclick=()=>{$('drawer').showModal();};$('drawer-close').onclick=closeDrawer;$('drawer').addEventListener('cancel',e=>{e.preventDefault();closeDrawer();});
   $('drawer').addEventListener('keydown',e=>{if(e.key!=='Tab')return;const nodes=[...$('drawer').querySelectorAll('button')],first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
-  let touch=null;$('main').addEventListener('touchstart',e=>{touch=e.touches.length===1&&!L.editable(e.target)&&!e.target.closest('button,a,label,input,textarea,select,[data-field],.md-table,pre,mark,[role="button"],[role="tab"]')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
+  let touch=null;$('main').addEventListener('touchstart',e=>{touch=e.touches.length===1&&!L.editable(e.target)&&!e.target.closest('button,a,label,input,textarea,select,[data-field],.md-table,summary,pre,mark,[role="button"],[role="tab"]')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
   $('main').addEventListener('touchend',e=>{const start=touch;touch=null;if(!start||!e.changedTouches.length||busy||answering||screen!=='browse'||getSelection()?.toString())return;const dx=e.changedTouches[0].clientX-start.x,dy=e.changedTouches[0].clientY-start.y;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5)browse(selected,L.adjacent(tab,dx));},{passive:true});
   $('main').addEventListener('input',clearNotice);
   $('main').addEventListener('change',clearNotice);

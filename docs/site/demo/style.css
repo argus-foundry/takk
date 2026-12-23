@@ -233,6 +233,25 @@ section.decision h2 { font-size: var(--card-size); letter-spacing: var(--card-tr
 .md li.md-task { list-style: none; }
 .md-checkbox { display: inline-block; width: .85em; height: .85em; margin: 0 .45em 0 -1.3em; border: 1px solid var(--line-strong); border-radius: 3px; vertical-align: -.05em; }
 .md-checkbox.checked { background: var(--ink-2); box-shadow: inset 0 0 0 2px var(--card-bg); }
+.md del { text-decoration-color: currentColor; }
+.md kbd { padding: 0 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; font: .85em var(--mono); white-space: nowrap; }
+.md sub, .md sup { line-height: 0; }
+.md details { margin: 4px 0; padding: 4px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.md summary { min-height: 24px; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.md :is(ul, ol) { padding-left: 1.6em; }
+.md li > p { margin: .2em 0; }
+.md-alert { margin: 4px 0; padding: 4px 10px; border-left: 3px solid var(--accent-ink); border-radius: 0 var(--r-sm) var(--r-sm) 0; background: var(--hover); }
+.md-alert::before { content: attr(aria-label); display: block; font-weight: 700; color: var(--accent-ink); }
+.md-alert-tip { border-left-color: var(--ok); }
+.md-alert-tip::before { color: var(--ok); }
+.md-alert-warning, .md-alert-caution { border-left-color: var(--warn); }
+.md-alert-warning::before, .md-alert-caution::before { color: var(--warn); }
+.md-alert-caution { background: var(--warn-bg); }
+.md-footnotes { margin-top: 8px; border-top: 1px solid var(--line-strong); font-size: .9em; color: var(--muted); }
+.md-fnref { font-weight: 600; color: var(--accent-ink); }
+.md-fnref + .md-fnref { margin-left: .25em; }
+.md-image::before { content: "Image · "; font-weight: 400; opacity: .75; }
+button.md-image { padding: 0; border: 0; background: none; color: var(--accent-ink); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .md-table { max-width: 100%; margin: 4px 0; overflow-x: auto; overscroll-behavior-x: contain; }
 .md-table table { min-width: 100%; border-collapse: collapse; }
 .md-table :is(th, td) { min-width: 7em; padding: 5px 9px; border: 1px solid var(--line-strong); text-align: left; vertical-align: top; overflow-wrap: normal; }
