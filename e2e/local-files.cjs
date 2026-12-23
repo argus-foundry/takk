@@ -114,11 +114,16 @@ async function checkViewer(page, launch, mobile) {
   await pressContent(image);
   await expanded(false);
   assert(await focused(toggle));
-  await press(toggle);
-  await press(dialog.getByRole("button", {name: "Zoom in"}));
-  await expanded(false);
-  await press(toggle);
-  await press(dialog.getByRole("button", {name: "Zoom out"}));
+  // The 1x1 image is square: it fits narrower than the desktop modal, and fills the phone's.
+  const zoom = dialog.getByRole("button", {name: "Zoom in"});
+  if (mobile) {
+    assert.equal(await zoom.count(), 0);
+  } else {
+    await press(toggle);
+    await press(zoom);
+    await expanded(false);
+    await press(dialog.getByRole("button", {name: "Zoom out"}));
+  }
   assert(await contained());
   if (mobile) {
     for (const control of [toggle, dialog.getByRole("button", {name: "Close", exact: true})]) {

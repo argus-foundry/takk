@@ -159,6 +159,10 @@ globalThis.BoardLocalPaths = globalThis.LocalPaths = (() => {
     toggle.setAttribute('aria-label', 'File details');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', 'local-file-menu');
+    // Each image preview supplies what this does.
+    const zoom = button(doc, '⊕', () => viewer.toggleZoom());
+    zoom.className = 'local-file-icon';
+    zoom.hidden = true;
     const close = button(doc, '✕', () => dialog.close());
     close.className = 'local-file-icon';
     close.setAttribute('aria-label', 'Close');
@@ -176,9 +180,9 @@ globalThis.BoardLocalPaths = globalThis.LocalPaths = (() => {
     const openRaw = rawLink(doc, 'Open in new tab');
     const tools = element(doc, 'div', 'local-file-tools');
     const body = element(doc, 'div', 'local-file-body');
-    const viewer = {dialog, title, toggle, close, scrim, menu, path, facts, status, copyPath, openRaw, tools, body};
+    const viewer = {dialog, title, zoom, toggle, close, scrim, menu, path, facts, status, copyPath, openRaw, tools, body};
     menu.append(path, facts, copyPath, openRaw, tools, status);
-    header.append(title, toggle, close);
+    header.append(title, zoom, toggle, close);
     main.append(scrim, menu, body);
     dialog.append(header, main);
     dialog.addEventListener('close', () => {
@@ -236,6 +240,7 @@ globalThis.BoardLocalPaths = globalThis.LocalPaths = (() => {
     const node = element(viewer.body.ownerDocument, 'p', 'local-file-message', text);
     node.setAttribute('role', 'status');
     viewer.tools.replaceChildren();
+    viewer.zoom.hidden = true;
     viewer.body.replaceChildren(node);
   }
 
@@ -276,21 +281,54 @@ globalThis.BoardLocalPaths = globalThis.LocalPaths = (() => {
     pane.setAttribute('aria-label', 'Image preview');
     const image = element(doc, 'img', 'local-file-image');
     image.alt = file.name || viewer.title.textContent;
-    const toggle = () => {
-      setMenu(viewer, false, !viewer.menu.hidden);
-      const zoomed = pane.classList.toggle('zoomed');
-      zoom.textContent = zoomed ? 'Zoom out' : 'Zoom in';
-      zoom.setAttribute('aria-pressed', String(zoomed));
-      if (!zoomed) pane.scrollTo(0, 0);
+    const show = zoomed => {
+      pane.classList.toggle('zoomed', zoomed);
+      const label = zoomed ? 'Zoom out' : 'Zoom in';
+      viewer.zoom.textContent = zoomed ? '⊖' : '⊕';
+      viewer.zoom.setAttribute('aria-label', label);
+      viewer.zoom.title = label;
     };
-    const zoom = button(doc, 'Zoom in', toggle);
-    zoom.setAttribute('aria-pressed', 'false');
+    // Zoom means full width, so it only helps a picture that fits narrower than that.
+    const measure = () => {
+      const zoomable = image.naturalWidth > 0 &&
+        pane.offsetWidth * image.naturalHeight / image.naturalWidth > pane.offsetHeight + 1;
+      if (!zoomable) show(false);
+      pane.classList.toggle('zoomable', zoomable);
+      viewer.zoom.hidden = !zoomable;
+    };
+    const toggle = point => {
+      if (!pane.classList.contains('zoomable')) return;
+      setMenu(viewer, false);
+      if (pane.classList.contains('zoomed')) {
+        show(false);
+        pane.scrollTop = 0;
+        return;
+      }
+      // How far down the picture, inside its letterboxed fit, the press landed.
+      let down = 0, offset = 0;
+      if (point) {
+        const box = image.getBoundingClientRect();
+        const height = image.naturalHeight *
+          Math.min(box.width / image.naturalWidth, box.height / image.naturalHeight);
+        offset = point.clientY - box.top;
+        down = Math.min(1, Math.max(0, (offset - (box.height - height) / 2) / height));
+      }
+      show(true);
+      pane.scrollTop = down * image.offsetHeight - offset;
+    };
+    viewer.toggleZoom = () => toggle();
     image.addEventListener('click', toggle);
+    image.addEventListener('load', measure);
+    // Covers window resizes and rotation.
+    const resized = new doc.defaultView.ResizeObserver(measure);
+    resized.observe(pane);
+    request.signal.addEventListener('abort', () => resized.disconnect(), {once: true});
+    show(false);
     image.addEventListener('error', () => {
       if (!request.signal.aborted) unavailable(viewer, 'The image could not be displayed.');
     });
     pane.append(image);
-    viewer.tools.replaceChildren(zoom);
+    viewer.tools.replaceChildren();
     viewer.body.replaceChildren(pane);
     image.src = source;
   }

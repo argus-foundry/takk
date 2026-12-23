@@ -6,13 +6,19 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [1.13.0] - 2026-12-22
 
+### Added
+
+- Item bodies and Markdown file previews in Decide render tables, fenced code blocks, headings, block quotes, horizontal rules, task-list checkboxes, strikethrough and `*` or `+` bullets. Wide tables scroll inside their own box. Numbered lists keep their first number.
+
 ### Changed
 
-- Local file previews in Decide show the content first. The path, size, type, Copy path, Open in new tab, line wrapping and image zoom are behind a "..." button.
+- Local file previews in Decide show the content first. The path, size, type, Copy path, Open in new tab and line wrapping are behind a "..." button.
+- Image zoom makes the picture as wide as the preview and scrolls up and down. A button beside the file name, or a press on the picture, zooms; neither is offered when the picture already fills the width.
 
 ### Fixed
 
-- Markdown file previews render headings and fenced code blocks instead of showing their markers.
+- Zoomed images no longer sit off to one side with a cut-off edge and sideways scrolling.
+- Comments and deletion suggestions on item text containing a Markdown link are no longer rejected.
 
 ## [1.12.0] - 2026-12-22
 
