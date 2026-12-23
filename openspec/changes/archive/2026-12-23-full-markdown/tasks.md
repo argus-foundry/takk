@@ -12,4 +12,4 @@
 ## 3. Verification
 
 - [x] 3.1 Browser tests and desktop and phone screenshots
-- [ ] 3.2 `make build test vet`, `openspec validate --all --strict`, `make e2e`
+- [x] 3.2 `make build test vet`, `openspec validate --all --strict`, `make e2e`
