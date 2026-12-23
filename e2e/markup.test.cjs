@@ -175,3 +175,76 @@ test("hostile sizes stay bounded", () => {
 test("a quote nested past the limit stays text", () => {
   assert.equal(render(">".repeat(5000) + " deep").all("blockquote").length, 8);
 });
+
+const paths = root => root.all("a").filter(link => link.textContent).map(link => link.textContent);
+const endpointed = run => {
+  globalThis.LocalPaths.configure({baseURL: "/api/local-files"});
+  try { run(); } finally { globalThis.LocalPaths.configure({}); }
+};
+const localMarkup = text => globalThis.BoardDecisions.markup(text, doc, true);
+
+test("a code span that is one local path gets the path controls inside it", () => {
+  const found = ["/tmp/report.html", "~/.sketch/staging/x/report.html", "/Users/a/.config/app.toml", '"/tmp/file with spaces.md"', "'~/My Notes/a.md'"];
+  endpointed(() => {
+    for (const content of found) {
+      const source = "- **see `" + content + "`** now";
+      const root = localMarkup(source);
+      const [code] = root.all("code");
+      const path = content.replace(/^["']|["']$/g, "");
+      assert.equal(code.textContent, content);
+      assert.deepEqual(paths(code), [path], content);
+      assert.deepEqual(code.all("button").map(button => button.attributes["aria-label"]), ["Copy path: " + path]);
+      assert.equal(root.textContent, "see " + content + " now");
+    }
+    for (const source of ["# `/tmp/a.md`", "> `/tmp/a.md`", "a | b\n--|--\n`/tmp/a.md` | 1"]) {
+      assert.deepEqual(paths(localMarkup(source).all("code")[0]), ["/tmp/a.md"], source);
+    }
+  });
+});
+
+test("other code stays literal", () => {
+  endpointed(() => {
+    for (const content of ["cat /tmp/a", "/tmp/a /tmp/b", "/tmp/file with spaces.md", "/tmp/a.", " /tmp/a", "/tmp/a ", " /tmp/a ", "(/tmp/a)", '"/tmp/a', "https://example.test/a", "file:///tmp/a", "//host/a", "./a", "/", "~/", "plain"]) {
+      const [code] = localMarkup("`" + content + "`").all("code");
+      assert.deepEqual(code.children, [content], content);
+    }
+    const fenced = localMarkup("```\n/tmp/a\n```\n~~~\n`/tmp/b`\n~~~");
+    assert.equal(fenced.all("a").length + fenced.all("button").length, 0);
+    assert.deepEqual(render("`/tmp/a`").all("code")[0].children, ["/tmp/a"], "local paths not requested");
+  });
+  assert.deepEqual(localMarkup("`/tmp/a`").all("code")[0].children, ["/tmp/a"], "no endpoint");
+});
+
+test("trims punctuation and unbalanced brackets from bare links", () => {
+  for (const [text, url] of [
+    ["https://e.test/a(b)", "https://e.test/a(b)"],
+    ["(https://e.test/a(b)).", "https://e.test/a(b)"],
+    ["https://e.test/a(b(c)d)))", "https://e.test/a(b(c)d)"],
+    ["https://e.test/a[1]{2}]}!?", "https://e.test/a[1]{2}"],
+    ["https://e.test/a).)],:;", "https://e.test/a"],
+    ["https://e.test/)a(", "https://e.test/)a("],
+    ["https://e.test/((a)", "https://e.test/((a)"],
+  ]) {
+    const root = render(text);
+    assert.deepEqual(root.all("a").map(link => link.textContent), [url], text);
+    assert.equal(root.textContent, text);
+  }
+});
+
+// Linear trimming takes milliseconds here and quadratic trimming takes minutes,
+// so the limit separates them on any machine.
+test("a very long run of closing brackets renders quickly", () => {
+  const url = "https://e.test/a(b)";
+  const source = [")", "]", "}"].map(close => url + close.repeat(200000)).join(" ");
+  try {
+    // Item bodies render with local paths on; other fields render without.
+    for (const localPaths of [false, true]) {
+      globalThis.renderHostile = () => globalThis.BoardDecisions.markup(source, doc, localPaths);
+      const root = require("node:vm").runInThisContext("renderHostile()", {timeout: 10000});
+      assert.deepEqual(root.all("a").map(link => link.textContent), [url, url, url]);
+      assert.equal(root.textContent, source);
+    }
+  } finally {
+    delete globalThis.renderHostile;
+  }
+});
