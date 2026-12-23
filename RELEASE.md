@@ -118,6 +118,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.13.1
+
+Fixes three problems in Decide: file paths in backticks could not be opened, closing a short file preview with its "..." menu open took two presses, and a link followed by a very long run of closing brackets froze the page.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** can bump the module to `v1.13.1`; no host changes are required. Hosts that vendor the viewer must update `local-paths.js` and `markup.js` together, since `markup.js` now calls `LocalPaths.whole` to link backticked paths.
+
 ### v1.13.0
 
 Item bodies and Markdown file previews render tables and other common Markdown blocks. Local file previews show the content first, with the file's details behind a "..." button, and image zoom now fills the preview's width.
