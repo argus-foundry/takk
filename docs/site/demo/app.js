@@ -19,7 +19,7 @@
   }
   const initialLaunch=readLaunch(true);
   const $=id=>document.getElementById(id),L=globalThis.BoardDecisions,T=globalThis.DecideAPI;
-  globalThis.BoardLocalPaths?.configure({baseURL:document.body.dataset.localFilesBaseUrl,renderMarkdown:(text,doc)=>L.markup(text,doc,false)});
+  globalThis.BoardLocalPaths?.configure({baseURL:document.body.dataset.localFilesBaseUrl,renderMarkdown:(text,doc)=>L.markup(text,doc,false,{blocks:true})});
   // Show the Tasks tab only when the embedding host configures a task kind.
   const TABS=T.taskKind?L.TABS:L.TABS.filter(kind=>kind!=='task');
   const {examplePrompt,reviewCommand,localHost,domainHost}=document.body.dataset;

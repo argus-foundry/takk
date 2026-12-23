@@ -118,6 +118,14 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.13.0
+
+Local file previews show the content first, with the file's details and controls behind a "..." button. Markdown previews render headings and fenced code blocks.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and then run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** can bump the module to `v1.13.0`. The `LocalPaths` API is unchanged. Hosts that vendor the viewer need both `local-paths.js` and `local-paths.css`. Hosts that pass `markup` from `markup.js` as `renderMarkdown` can add `{blocks: true}` as its fourth argument to render headings.
+
 ### v1.12.0
 
 - **Decide reviewers** can preview host-served local files on desktop and mobile. Standalone boards show Copy path by default.

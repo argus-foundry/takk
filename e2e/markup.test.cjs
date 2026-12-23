@@ -95,3 +95,21 @@ test("preserves rejected Markdown links as literal text", () => {
   assert.equal(root.textContent, input);
   assert.equal(root.all("a").length, 0);
 });
+
+test("renders headings and fenced blocks only when blocks are enabled", () => {
+  const source = "# File viewer test\n## Part two ##\n### Three\n###### Six\n#123 is an item\n`# code`\n\n```sh\n# comment\n- not a list\n```\n~~~\n## unclosed";
+  const root = globalThis.BoardDecisions.markup(source, doc, false, {blocks: true});
+  assert.deepEqual(["h1", "h2", "h3", "h6"].map(tag => root.all(tag).map(node => node.textContent)),
+    [["File viewer test"], ["Part two"], ["Three"], ["Six"]]);
+  assert.deepEqual(root.all("p").map(node => node.textContent), ["#123 is an item # code"]);
+  assert.deepEqual(root.all("pre").map(node => node.textContent), ["# comment\n- not a list", "## unclosed"]);
+  assert.equal(root.all("li").length, 0);
+  // Board item text keeps its literal rendering, which annotation anchors hash.
+  assert.equal(render("# Title").textContent, "# Title");
+  assert.equal(render("# Title").all("h1").length, 0);
+});
+
+test("keeps blank lines at the start of a fenced block", () => {
+  const root = globalThis.BoardDecisions.markup("```\n\n\nfoo\n\n```", doc, false, {blocks: true});
+  assert.equal(root.all("pre")[0].textContent, "\n\nfoo\n");
+});
