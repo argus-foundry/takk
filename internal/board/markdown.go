@@ -379,15 +379,21 @@ func (s *boardSpans) flanking(n, width int, open, pending map[rune]int, slashed 
 			canClose = false
 		}
 	}
-	if next == '/' && !boardAlnum(prev) {
+	if next == '/' && (!boardAlnum(prev) || slashed[ch]) {
 		canClose = false
 	}
 	// Wildcards in code-like text: count(*), a[*], '*', s3:*, (_, x).
 	if next != 0 && strings.ContainsRune(")]},;:", next) {
-		canOpen = false
+		if width == 1 || prev != 0 && strings.ContainsRune("([{", prev) {
+			canOpen = false
+		}
 		if prev != 0 && strings.ContainsRune("([{", prev) {
 			canClose = false
 		}
+	}
+	// A quoted wildcard, as in "s3:*" or "users.*".
+	if width == 1 && prev != 0 && strings.ContainsRune(":.“‘", prev) && next != 0 && strings.ContainsRune("\"'”’", next) {
+		canOpen = false
 	}
 	if (prev == '"' || prev == '\'') && next == prev {
 		return false, false
@@ -400,8 +406,20 @@ func (s *boardSpans) flanking(n, width int, open, pending map[rune]int, slashed 
 			if (prev == '-' || prev == '_' && open['_'] == 0) && boardAlnum(s.at(n-2)) {
 				return false, false
 			}
-		} else if boardAlnum(prev) && boardDigit(next) {
+		} else if boardDigit(prev) && boardDigit(next) {
 			return false, false
+		} else if boardAlnum(prev) && boardDigit(next) {
+			// An exponent such as x**2, unless the number is itself bold, as in v**4**.
+			end := n + width
+			for boardDigit(s.at(end)) {
+				end++
+			}
+			if s.at(end) != '*' || s.at(end+1) != '*' {
+				canOpen = false
+				if pending['*'] == 0 {
+					canClose = false
+				}
+			}
 		}
 	} else {
 		// The _ after a wildcard, as in test_*_spec.

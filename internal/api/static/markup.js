@@ -188,16 +188,24 @@ globalThis.BoardDecisions = (() => {
       if(!(c[n-2]===ch&&isAlnum(next)))canOpen=false;
       if(!isAlnum(next)&&!(pending[ch]&&!slashed[ch]&&(ch!=='*'||width>1)))canClose=false;
     }
-    if(next==='/'&&!isAlnum(prev))canClose=false;
+    if(next==='/'&&(!isAlnum(prev)||slashed[ch]))canClose=false;
     // Wildcards in code-like text: count(*), a[*], '*', s3:*, (_, x).
-    if(/^[)\]},;:]$/.test(next))canOpen=false;
+    if(/^[)\]},;:]$/.test(next)&&(width===1||/^[([{]$/.test(prev)))canOpen=false;
+    // A quoted wildcard, as in "s3:*" or "users.*".
+    if(width===1&&/^[:.“‘]$/.test(prev)&&/^["'”’]$/.test(next))canOpen=false;
     if(/^[([{]$/.test(prev)&&/^[)\]},;:]$/.test(next))canClose=false;
     if(/^["']$/.test(prev)&&next===prev)return [false,false];
     if(ch==='*'){
       if(width===1){
         if(isAlnum(prev)&&isAlnum(next))return [false,false];
         if((prev==='-'||(prev==='_'&&!open._))&&isAlnum(c[n-2]))return [false,false];
-      } else if(isAlnum(prev)&&isDigit(next))return [false,false];
+      } else if(isDigit(prev)&&isDigit(next))return [false,false];
+      else if(isAlnum(prev)&&isDigit(next)){
+        // An exponent such as x**2, unless the number is itself bold, as in v**4**.
+        let end=n+width;
+        while(isDigit(c[end]))end++;
+        if(c[end]!=='*'||c[end+1]!=='*'){canOpen=false;if(!pending['*'])canClose=false;}
+      }
     } else {
       // The _ after a wildcard, as in test_*_spec.
       if(prev==='*'&&!open['*']&&(isAlnum(c[n-2])||c[n-2]==='_'))canOpen=false;

@@ -4,6 +4,10 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Fixed
+
+- Globs that start with `*/` or `**/` and quoted wildcards such as `"s3:*"` keep their asterisks, and bold next to a number or before a colon renders again.
+
 ### Added
 
 - Item text and Markdown file previews in Decide render much more GitHub-style Markdown: italics and nested emphasis, single-tilde strikethrough, backslash escapes, entities, hard line breaks, reference links, autolinks, setext headings, indented code, several paragraphs and blocks inside a list item, footnotes and alert quotes such as `> [!WARNING]`.

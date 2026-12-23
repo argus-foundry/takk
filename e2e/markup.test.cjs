@@ -306,6 +306,26 @@ test("wildcards in code-like text are not emphasis", () => {
   }
 });
 
+test("leading-slash globs and quoted wildcards keep every character", () => {
+  for (const source of [
+    "**/test*/fixtures", "ignore **/node_modules*/, **/dist*/", "match */lib*/x", '"s3:*", "ec2:*"', '"users.*", "orders.*"', "“*” and “*”",
+    "x**2 + y**2 = z**2",
+  ]) {
+    assert.deepEqual(formatted(source), [], source);
+    assert.equal(render(source).textContent, source);
+  }
+});
+
+test("bold next to digits and before a colon still works", () => {
+  for (const [source, count, text] of [
+    ["v**4** is", 1, "v4 is"], ["**Total**5", 1, "Total5"], ["P**0**", 1, "P0"], ["H**2**O and C**6**H", 2, "H2O and C6H"],
+    ["**:warning: Careful** now", 1, ":warning: Careful now"], ['"*Done.*"', 1, '"Done."'],
+  ]) {
+    assert.equal(formatted(source).length, count, source);
+    assert.equal(render(source).textContent, text, source);
+  }
+});
+
 test("bold next to a slash still works", () => {
   for (const [source, count, text] of [
     ["**Preview: https://x.test/app/**", 1, "Preview: https://x.test/app/"],
