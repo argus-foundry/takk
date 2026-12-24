@@ -19,7 +19,7 @@ func TestDecideSubmitKeepsPlace(t *testing.T) {
 	// How many decisions each scenario's own board starts with.
 	scenarios := map[string]int{
 		"above": 8, "below": 8, "submitted": 8, "previous": 6, "last": 8, "empty": 2,
-		"live": 8, "typing": 8, "failure": 8, "refresh": 6, "toast": 8, "framed": 6,
+		"live": 8, "typing": 8, "review": 8, "inflight": 6, "hover": 4, "archived": 6, "tall": 4, "failure": 8, "refresh": 6, "toast": 8, "framed": 6,
 	}
 	for _, browser := range []string{"chromium", "webkit"} {
 		for _, width := range []string{"desktop", "phone"} {

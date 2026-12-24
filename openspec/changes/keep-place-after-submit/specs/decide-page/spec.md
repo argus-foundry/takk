@@ -11,6 +11,10 @@ Submit SHALL NOT scroll to the top. The active card SHALL stay active, focused a
 - **WHEN** the active card closes with the submit
 - **THEN** the next unanswered card, or else the nearest one before it, is active, focused and in view, and the board is not scrolled to the top
 
+#### Scenario: Submit from Review queued
+- **WHEN** the reader submits from the Queued responses page
+- **THEN** the board shows the card they were on, at the place they left it
+
 #### Scenario: A note being typed
 - **WHEN** the reader submits with the keyboard while typing a note that is not queued
 - **THEN** the note keeps its text, focus and caret, and its card keeps its position
@@ -22,7 +26,7 @@ Submit SHALL NOT scroll to the top. The active card SHALL stay active, focused a
 ### Requirement: Submit result toast
 The result of a Submit SHALL appear in a floating toast that takes no space in the page, so that showing or removing it moves nothing. The toast SHALL NOT cover the queue controls bar, its safe area or the active card's controls, SHALL NOT take focus, SHALL be announced politely to screen readers, SHALL be dismissible and SHALL NOT animate under reduced motion. A later Submit SHALL replace it. It SHALL also show when the submit empties the tab, beside the normal empty state.
 
-A toast reporting success SHALL go away by itself after a few seconds, SHALL pause while hovered or focused, and SHALL disappear on navigation or further edits. A toast reporting a failed response or a failed board refresh SHALL NOT time out. When an item needs another look it SHALL offer a control that goes to the first one, on whichever board and tab holds it, and it SHALL remain until dismissed, replaced, or nothing it reports still needs another look. The per-card status SHALL remain.
+A toast reporting success SHALL go away by itself after a few seconds, SHALL pause while hovered or focused, and SHALL disappear on navigation or further edits. A toast reporting a failed response or a failed board refresh SHALL NOT time out. While an item on a visible board, or a kept note, still needs another look it SHALL offer a control that goes to the first one, on whichever board and tab holds it, and it SHALL remain until dismissed, replaced, or nothing it reports still needs another look. The per-card status SHALL remain.
 
 #### Scenario: Success
 - **WHEN** every response is confirmed

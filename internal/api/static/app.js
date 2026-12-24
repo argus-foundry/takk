@@ -642,7 +642,8 @@
     queueMore.disabled=answering;
     if(queueMore.hidden)closeQueueSheet();
     // A failure toast goes once nothing it points to needs another look.
-    if(toast?.found&&!toast.error&&!busy&&!toast.targets.some(needsLook))dismissToast();
+    if(expired)toast?.node.querySelector('.toast-show')?.remove();
+    else if(toast?.found&&!toast.error&&!busy&&!toast.targets.some(needsLook))dismissToast();
     replaceToast();
   }
   const total=row=>Object.entries(row.open).reduce((sum,[kind,count])=>sum+(kind==='task'?0:count),0);
@@ -1655,22 +1656,25 @@
     const main=el('main','wrap');main.tabIndex=-1;const section=el('section','confirmation');section.append(el('h1','','Actions sent — you can close this tab'),el('p','intro',`${acceptedCounts.answers} answers · ${acceptedCounts.comments} comments · ${acceptedCounts.dismissals} dismissals · ${acceptedCounts.completions} completions`+(acceptedCounts.starts?` · ${acceptedCounts.starts} started`:'')+(acceptedCounts.returns?` · ${acceptedCounts.returns} sent back`:'')));const link=returnLink();if(link)section.append(link);main.append(section);document.body.replaceChildren(main);main.focus();
   }
   const unanswered=c=>{const r=records[c.dataset.key];return !!r&&!r.closed&&!foldable(r)&&!r.item.sent_back;};
+  // Where the reader is on a board: the cards' places on screen and the active one.
+  const takePlace=()=>({role:selected,tab,active:kbKey,offset:boardScroller().scrollTop,cards:cards().map(c=>({key:c.dataset.key,top:c.getBoundingClientRect().top}))});
+  // Review queued shows no cards, so the board's place is kept for a Submit from there.
+  let boardPlace=null;
   // Render without moving the reader: the active card keeps its place on screen.
   // When it leaves the list, the next unanswered card (or the nearest before it)
   // takes over, moved no further than it takes to be seen.
-  function holdPlace(update){
-    const before=cards().map(c=>({key:c.dataset.key,top:c.getBoundingClientRect().top}));
-    const at=before.findIndex(c=>c.key===kbKey),offset=boardScroller().scrollTop;
+  function holdPlace(update,place=takePlace()){
+    const {cards:before,offset,active}=place,at=before.findIndex(c=>c.key===active);
     update();
     const scroller=boardScroller();
     scroller.scrollTo({top:offset,behavior:'instant'});
     if(at<0)return;
     const now=new Map(cards().map(c=>[c.dataset.key,c]));
     const near=[...before.slice(at+1),...before.slice(0,at).reverse()].filter(c=>now.has(c.key));
-    const stayed=now.has(before[at].key);
+    const stayed=now.has(active);
     const anchor=stayed?before[at]:near.find(c=>unanswered(now.get(c.key)))||near[0];
     if(!anchor)return;
-    if(!stayed){kbKey=anchor.key;applyKb(false);}
+    if(kbKey!==anchor.key){kbKey=anchor.key;applyKb(false);}
     const card=now.get(anchor.key);
     scroller.scrollBy({top:card.getBoundingClientRect().top-anchor.top,behavior:'instant'});
     if(stayed)return;
@@ -1683,26 +1687,34 @@
     const bar=$('main').querySelector('.toolbar');
     return bar&&getComputedStyle(bar).position==='sticky'?bar.offsetHeight:0;
   }
-  // Where focus and the caret were in a card, to put them back after the cards are rebuilt.
+  // Where focus and the caret were, to put them back after the cards are rebuilt.
   function cardFocus(){
-    const node=document.activeElement,card=node?.closest?.('#main .decision[data-key]');
+    const node=document.activeElement,card=node?.closest?.('#main .decision[data-key], #main .task-card');
     if(!card)return null;
     const caret=typeof node.selectionStart==='number'?[node.selectionStart,node.selectionEnd,node.selectionDirection]:null;
-    return {key:card.dataset.key,id:node===card?'':node.id,caret};
+    return {key:card.dataset.key,card:card.id,id:node===card?'':node.id,caret};
   }
   function restoreCardFocus(spot){
     const now=document.activeElement;
     // Focus that has moved somewhere else since is left alone.
     if(now&&now!==document.body&&!now.closest('.queue, #queue-sheet'))return;
-    const card=activeCard();
+    const card=spot&&!spot.key?$(spot.card)?.querySelector('summary'):activeCard();
     if(!card)return;
-    const field=spot?.key===card.dataset.key&&spot.id?$(spot.id):null,target=field||card;
+    const field=spot?.id&&spot.key===kbKey?$(spot.id):null,target=field||card;
     restoringFocus=true;
     target.focus({preventScroll:true});
     restoringFocus=false;
     if(field&&spot.caret)field.setSelectionRange(...spot.caret);
   }
-  const needsLook=k=>{const r=records[k];return !!r&&(!!r.recovery||(!r.closed||!!r.elsewhere)&&!!(r.attention||r.changed||isQueued(r)&&!ready(r)));};
+  // The busy render locks every field. The one being typed in keeps focus, and
+  // stays editable unless its response is on the way.
+  function keepTyping(spot,sending){
+    const field=spot?.id&&$(spot.id);
+    if(field?.tagName!=='TEXTAREA')return;
+    field.disabled=false;field.readOnly=sending.includes(records[spot.key]);
+    restoreCardFocus(spot);
+  }
+  const needsLook=k=>{const r=records[k];return !!r&&(!!r.recovery||!r.archived&&!!rowFor(r.role)&&(!r.closed||!!r.elsewhere)&&!!(r.attention||r.changed||isQueued(r)&&!ready(r)));};
   const toastTime=6000;
   function dismissToast(){
     if(!toast)return;
@@ -1733,26 +1745,31 @@
     toast=current;document.body.append(node);
     // The live region must already exist and change, so a repeat result is read again.
     $('toast-live').textContent='';
-    setTimeout(()=>{if(toast===current)$('toast-live').textContent=[title,detail,error].filter(Boolean).join('. ').replace(/\.\./g,'.');},50);
+    setTimeout(()=>{if(toast===current)$('toast-live').textContent=[title,detail,error,current.found&&'Show item goes to it'].filter(Boolean).join('. ').replace(/\.\./g,'.');},50);
     placeToast();run();
   }
   // Sit just above the queue bar, or over the header when that would cover one of
-  // the active card's controls.
-  function placeToast(){
-    if(!toast||toast.hovered||toast.node.contains(document.activeElement))return;
+  // the active card's controls. A card with controls in both places gets the
+  // lowest gap between them, or else whichever spot covers least.
+  function placeToast(moved=false){
+    if(!toast||!moved&&(toast.hovered||toast.node.contains(document.activeElement)))return;
     const node=toast.node,column=$('board-scroll').querySelector('.board-column').getBoundingClientRect();
     const width=Math.min(440,column.width-24),left=column.left+(column.width-width)/2;
     node.style.width=width+'px';node.style.left=left+'px';
-    const low=$('queue').getBoundingClientRect().top-node.offsetHeight-10;
-    const covers=[...activeCard()?.querySelectorAll('button,textarea,input,a,summary,.opt')||[]].some(n=>{
-      const r=n.getBoundingClientRect();
-      return r.height&&r.right>left&&r.left<left+width&&r.bottom>low&&r.top<low+node.offsetHeight;
-    });
-    node.classList.toggle('top',covers);node.style.top=covers?'':low+'px';
+    node.classList.add('top');node.style.top='';
+    const height=node.offsetHeight,high=node.getBoundingClientRect().top;
+    const low=$('queue').getBoundingClientRect().top-height-10;
+    const controls=[...activeCard()?.querySelectorAll('button,textarea,input,a,summary,.opt')||[]]
+      .map(n=>n.getBoundingClientRect()).filter(r=>r.height&&r.right>left&&r.left<left+width);
+    const covered=y=>controls.reduce((sum,r)=>sum+Math.max(0,Math.min(r.bottom,y+height)-Math.max(r.top,y)),0);
+    const gaps=controls.flatMap(r=>[r.top-height-8,r.bottom+8]).filter(y=>y>high&&y<low).sort((a,b)=>b-a);
+    const spot=[low,high,...gaps].reduce((best,y)=>covered(y)<covered(best)?y:best);
+    if(spot!==high){node.classList.remove('top');node.style.top=spot+'px';}
   }
   let placing=0;
   const replaceToast=()=>{if(toast&&!placing)placing=requestAnimationFrame(()=>{placing=0;placeToast();});};
-  addEventListener('scroll',replaceToast,{passive:true,capture:true});addEventListener('resize',replaceToast);
+  // A resize can leave a hovered or focused toast off screen, so it moves too.
+  addEventListener('scroll',replaceToast,{passive:true,capture:true});addEventListener('resize',()=>placeToast(true));
   document.addEventListener('focusin',replaceToast);
   function showNeedsLook(){
     if(busy||answering||!toast)return;
@@ -1775,8 +1792,10 @@
     if(busy||answering||expired||finished||!session?.can_respond)return;
     const q=queued();if(!q.length||q.some(r=>!ready(r)))return;
     dismissToast();clearArrival();
-    const spot=cardFocus();
+    let spot=cardFocus();
+    const fromReview=screen==='review'&&boardPlace?.role===selected&&boardPlace.tab===tab?boardPlace:null;
     busy=true;generation++;expandedKey='';holdPlace(()=>render());
+    keepTyping(spot,q);
     const targets=q.map(r=>key(r.role,r.item.id));
     let failed=false;const roundRole=selected,roundTab=tab;let failureCount=0,roundConfirmed=0;
     for(const group of L.batches(q)){
@@ -1848,10 +1867,11 @@
     const refreshFailed=e=>{refreshError='Board refresh failed: '+e.message;};
     try{next=await snapshot();}catch(e){refreshFailed(e);}
     // The fresh snapshot paints once, with the reader's place held.
+    spot=cardFocus()||spot;
     holdPlace(()=>{
       try{if(next)reconcile(next,{paint:false});}catch(e){refreshFailed(e);}
       busy=false;message('');render();
-    });
+    },fromReview||takePlace());
     restoreCardFocus(spot);
     showToast({sent:roundConfirmed,failed:failureCount,error:refreshError,targets});
     applyPendingLaunch();scheduleRefresh();
@@ -1896,7 +1916,7 @@
   queueSheet.addEventListener('cancel',e=>{e.preventDefault();closeQueueSheet();});
   compactQueue.addEventListener('change',layoutQueue);
   if(compactQueue.matches)layoutQueue();
-  $('review').onclick=()=>{closeQueueSheet();screen='review';render();};
+  $('review').onclick=()=>{closeQueueSheet();if(screen==='browse')boardPlace=takePlace();screen='review';render();};
   $('submit').onclick=()=>submit(false);
   $('submit-close').onclick=()=>{closeQueueSheet();submit(true);};
   $('refresh').onclick=()=>location.reload();

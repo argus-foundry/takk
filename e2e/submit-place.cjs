@@ -168,6 +168,80 @@ const scenarios = {
     await held(page, items[4], before, "typing a note");
     assert.deepEqual(await note.evaluate(n => [n.value, n.selectionStart, n === document.activeElement]), ["half a thought", 4, true]);
   },
+  async review(page, items) {
+    for (const item of items.slice(0, 3)) await answer(page, item);
+    await hold(page, items[5], 260);
+    const before = await top(card(page, items[5]));
+    if (phone) {
+      await press(page.locator("#queue-more"));
+      await press(page.locator("#review"));
+    } else await page.keyboard.press("v");
+    await page.getByRole("heading", { name: "Queued responses" }).waitFor();
+    await send(page);
+    await card(page, items[0]).waitFor({ state: "detached" });
+    await held(page, items[5], before, "submit from Review queued");
+  },
+  async inflight(page, items) {
+    await answer(page, items[0]);
+    await hold(page, items[3], 200);
+    const note = page.locator("#note-" + items[3].id);
+    await note.fill("half");
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route("**/responses", async route => { const response = await route.fetch(); await gate; await route.fulfill({ response }); });
+    await note.press("Control+Enter");
+    await page.locator("#submit .label").getByText("Sending…").waitFor();
+    await page.keyboard.type(" a thought");
+    assert.deepEqual(await note.evaluate(n => [n.value, n === document.activeElement]), ["half a thought", true], "typing while sending");
+    release();
+    await toast(page).waitFor();
+    assert.deepEqual(await note.evaluate(n => [n.value, n.selectionStart, n === document.activeElement]), ["half a thought", 14, true]);
+  },
+  async hover(page, items) {
+    if (phone) return;
+    await answer(page, items[0]);
+    await hold(page, items[1], 300);
+    await send(page);
+    await toast(page).hover();
+    await page.waitForTimeout(7000);
+    assert.equal(await toast(page).count(), 1, "the toast left while hovered");
+    await page.mouse.move(5, 5);
+    await toast(page).waitFor({ state: "detached", timeout: 7500 });
+  },
+  async archived(page, items, name) {
+    await answer(page, items[1]);
+    await hold(page, items[3], 260);
+    await page.route("**/responses", async route => {
+      const body = route.request().postDataJSON();
+      body.actions[0].expected_revision += 7;
+      await route.continue({ postData: JSON.stringify(body) });
+    });
+    await send(page);
+    await toast(page).getByRole("button", { name: "Show item" }).waitFor();
+    const archived = await page.request.post(`${fixture.origin}/api/v1/boards/${fixture.boards[name]}/archive`, { headers: auth });
+    assert(archived.ok(), "archive: " + await archived.text());
+    // Nothing is left to show on a board that is gone.
+    await toast(page).getByRole("button", { name: "Show item" }).waitFor({ state: "detached" });
+  },
+  async tall(page, items) {
+    await answer(page, items[0]);
+    await hold(page, items[1], 260);
+    await send(page);
+    // Put one of the card's controls in each place the toast would normally go.
+    const where = await card(page, items[1]).evaluate(node => {
+      const spots = [document.querySelector("#queue").getBoundingClientRect().top - 40, 30];
+      return spots.map((y, index) => {
+        const control = document.createElement("button");
+        control.textContent = "probe " + index;
+        control.style.cssText = `position:fixed;left:0;right:0;width:100%;height:30px;top:${y - 15}px`;
+        node.append(control);
+        return y;
+      });
+    });
+    assert.equal(where.length, 2);
+    await page.evaluate(() => dispatchEvent(new Event("resize")));
+    await clear(page, "controls top and bottom");
+  },
   async failure(page, items) {
     for (const item of [items[1], items[2], items[3]]) await answer(page, item);
     await hold(page, items[5], 260);
