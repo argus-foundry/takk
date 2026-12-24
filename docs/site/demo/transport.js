@@ -55,13 +55,18 @@ globalThis.DecideAPI = (() => {
         const query = new URLSearchParams({
           include_deferred: 'true', include_definitions: 'true', limit: '100', after_id: after,
         });
+        if (!history) query.set('include_comments', 'true');
         if (history) query.set('include_closed', 'true');
         if (kind) query.set('kind', kind);
         const page = await api('/boards/' + board.id + '/items?' + query);
         if (cursor && cursor !== page.cursor) { changed = true; break; }
         cursor = page.cursor;
         counts = page.counts;
-        raw.push(...(page.items || []));
+        const comments = page.comments || [];
+        raw.push(...(page.items || []).map(i => {
+          const sent = comments.filter(c => c.item_id === i.id);
+          return sent.length ? { ...i, sent_comments: sent } : i;
+        }));
         for (const kind of page.definitions || []) definitions.set(kind.key + '/' + kind.version, kind);
         after = page.next_id;
       } while (after);

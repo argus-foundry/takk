@@ -34,6 +34,12 @@ The row under a board's counts holds its item type tabs and, at the right end, t
 - **Show history** is in the **⋯** menu, and changes to **Hide history** while history is open. It is offered once the board has finished items.
 - Use the arrow keys, Home and End to move through the menu. Escape, Tab or a click elsewhere closes it.
 
+## What you are about to send
+
+Pressing a response button chooses it, and pressing it again keeps it chosen. To take it back, use **Clear queued response** (or **Undo** on a folded card, or the `X` key). The card says what Submit will send, such as **Done, with your note** or **Comment only · stays open**, and so does **Review queued**.
+
+A note you type without choosing a response is a comment, and the item stays open. After you submit it, the card shows it under **You commented** for as long as the item is open.
+
 ## Send an action back
 
 An action card has two buttons: **Done** (key `1`) and **Send back** (key `2`). Use **Send back** when you cannot or will not do the step, and say why with a note, an annotation or a reply image. A reason is required.

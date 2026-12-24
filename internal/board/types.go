@@ -270,6 +270,8 @@ type ListFilter struct {
 	AfterID            int64
 	Limit              int
 	IncludeDefinitions bool
+	// IncludeComments returns the caller's sent comments with the default order.
+	IncludeComments bool
 	// OrderRecentTerminal selects only terminal items. It ignores IncludeClosed
 	// and IncludeDeferred and uses PageCursor for paging.
 	Order string
@@ -306,6 +308,20 @@ type Snapshot struct {
 	Definitions []Kind `json:"definitions,omitempty"`
 	// NextPageCursor continues a recent terminal page. Use Cursor for Events.
 	NextPageCursor string `json:"next_page_cursor,omitempty"`
+	// Comments are the caller's own comments on the listed items still open.
+	Comments []SentComment `json:"comments,omitempty"`
+}
+
+// SentComment is a comment response its sender can read back while the item is
+// open. The receipt is its only copy, so redaction applies to it.
+type SentComment struct {
+	ItemID        int64        `json:"item_id"`
+	ActionID      string       `json:"action_id"`
+	PrincipalID   string       `json:"principal_id"`
+	Note          string       `json:"note,omitempty"`
+	Annotations   []Annotation `json:"annotations,omitempty"`
+	AttachmentIDs []string     `json:"attachment_ids,omitempty"`
+	At            time.Time    `json:"at"`
 }
 
 type Response struct {

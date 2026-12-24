@@ -71,6 +71,9 @@ func TestReplyImagesFollowReceiptAndRedaction(t *testing.T) {
 	if retry := must(s.Resolve(ctx, human, item.BoardID, reply)); !reflect.DeepEqual(retry, accepted) {
 		t.Fatalf("exact response retry differs: %+v vs %+v", retry, accepted)
 	}
+	if sent := must(s.List(ctx, human, item.BoardID, board.ListFilter{IncludeComments: true})).Comments; len(sent) != 1 || !reflect.DeepEqual(sent[0].AttachmentIDs, []string{"old-image"}) {
+		t.Fatalf("sent comment with image: %+v", sent)
+	}
 	notices := must(s.Inbox(ctx, agent, item.BoardID, 10))
 	if len(notices) != 1 || notices[0].Feedback[0].AttachmentCount != 1 {
 		t.Fatalf("one notice with the image count expected: %+v", notices)
@@ -82,6 +85,10 @@ func TestReplyImagesFollowReceiptAndRedaction(t *testing.T) {
 	retry := must(s.Resolve(ctx, human, item.BoardID, reply))
 	if retry.Receipt == nil || len(retry.Receipt.Attachments) != 0 || !retry.Receipt.ItemRedacted {
 		t.Fatalf("retry recovered deleted metadata: %+v", retry)
+	}
+	sent := must(s.List(ctx, human, item.BoardID, board.ListFilter{IncludeComments: true})).Comments
+	if len(sent) != 1 || sent[0].ActionID != reply.ActionID || len(sent[0].AttachmentIDs) != 0 {
+		t.Fatalf("sent comment after redaction: %+v", sent)
 	}
 	after := must(s.Inbox(ctx, agent, item.BoardID, 10))
 	if len(after) != 1 || after[0].ID != notices[0].ID || after[0].Feedback[0].AttachmentCount != 0 {

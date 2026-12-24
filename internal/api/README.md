@@ -29,7 +29,7 @@ use `Cache-Control: no-store`. Errors are objects with `code` and `message`.
 
 | Method and path | Input and result |
 | --- | --- |
-| `GET /boards/{board}/items` | Optional `kind`, `state`, `include_closed`, `include_deferred`, `include_definitions`, `after_id`, and `limit`. Returns `{items, counts, cursor, next_id?, definitions?}`. |
+| `GET /boards/{board}/items` | Optional `kind`, `state`, `include_closed`, `include_deferred`, `include_definitions`, `include_comments`, `after_id`, and `limit`. Returns `{items, counts, cursor, next_id?, definitions?, comments?}`. With `include_comments=true`, `comments` holds the caller's own comments on the listed items that are still open, oldest first and at most the latest 10 per item: `{item_id, action_id, principal_id, note?, annotations?, attachment_ids?, at}`. |
 | `GET /boards/{board}/items?order=recent_terminal` | Optional `kind`, `exclude_kind`, `state`, `include_definitions`, `page_cursor`, and `limit`. Returns `{items, cursor, next_page_cursor?, definitions?}`. |
 | `POST /boards/{board}/items` | `{kind, subject, body, fields?, assignee?, actor?}`. Returns the created item with status 201. |
 | `GET /items/{item}` | Returns the complete item, including its current `revision` and pinned `kind_version`. |

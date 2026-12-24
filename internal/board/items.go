@@ -701,6 +701,11 @@ func (s *Service) List(ctx context.Context, cred Credential, boardID int64, filt
 		if err != nil {
 			return Snapshot{}, err
 		}
+		if filter.IncludeComments && filter.Order == "" {
+			if out.Comments, err = sentComments(ctx, tx, b.ID, a.ID, out.Items); err != nil {
+				return Snapshot{}, err
+			}
+		}
 		if filter.IncludeDefinitions {
 			type kindVersion struct {
 				key     string
