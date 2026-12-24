@@ -10,4 +10,4 @@
 
 ## 3. Delivery
 
-- [ ] 3.1 Full local gate, independent review, archive, pull request
+- [x] 3.1 Full local gate, independent review, archive, pull request
