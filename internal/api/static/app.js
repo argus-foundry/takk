@@ -665,6 +665,25 @@
   const tabsFor=row=>TABS.filter(kind=>kind!=='other'||row?.open.other||Object.values(records).some(r=>r.role===row?.board_id&&!r.closed&&T.category(r.item.kind)==='other'));
   const countOf=(row,kind)=>Math.max(0,baseCount(row,kind)-Object.values(records).filter(r=>r.role===row.board_id&&!r.item.sent_back&&T.category(r.item.kind)===kind&&(showDeferred||!r.item.deferred_at)&&settles(r)).length);
   const itemsLeft=row=>waiting(row).filter(r=>!settles(r)).length;
+  // Blockers are part of "items left": an agent is stuck until the person acts.
+  const blockersOf=row=>waiting(row).filter(r=>r.item.blocking&&!settles(r));
+  const urgent=r=>!!r.item.blocking&&!r.item.deferred_at;
+  // A warning-colour pill with an icon, so it never relies on colour alone.
+  function blockingMark(tag,cls,text){
+    const mark=el(tag,`blocking-mark ${cls}`),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),shape=document.createElementNS(svg.namespaceURI,'path');
+    svg.setAttribute('viewBox','0 0 12 12');svg.setAttribute('aria-hidden','true');
+    shape.setAttribute('d','M3.8.5h4.4l3.3 3.3v4.4l-3.3 3.3H3.8L.5 8.2V3.8zM5.2 2.8v4h1.6v-4zm0 5v1.6h1.6V7.8z');
+    shape.setAttribute('fill-rule','evenodd');svg.append(shape);mark.append(svg,el('span','',text));
+    return mark;
+  }
+  // Opens the tab holding the first blocker and puts the focus on its card.
+  function goToBlocker(){
+    const blockers=blockersOf(rowFor(selected)),kind=TABS.find(k=>blockers.some(r=>T.category(r.item.kind)===k));
+    if(!kind||busy||answering)return;
+    browse(selected,kind);
+    const first=cards().find(c=>blockers.some(r=>key(r.role,r.item.id)===c.dataset.key));
+    if(first)goToCard(first.dataset.key);
+  }
   // Sent-back cards are not counted, but the tab keys still reach them.
   const hasOpen=kind=>{const row=rowFor(selected);return !!row&&(countOf(row,kind)>0||Object.values(records).some(r=>r.role===selected&&!r.closed&&r.item.sent_back&&T.category(r.item.kind)===kind));};
   const TAB_LABEL={decision:'Decisions',fyi:'FYIs',action:'Actions',todo:'Todos',task:'Tasks',other:'Other'},KIND_LABEL={decision:'Decision',fyi:'FYI',action:'Action',todo:'Todo',task:'Task',other:'Item'};
@@ -678,6 +697,16 @@
     roll(remaining,String(left));roll(queuedCount,String(count));
     label.textContent=left===1?'item left':'items left';
     hero.setAttribute('aria-label',`${left} ${left===1?'item':'items'} left, ${count} queued`);
+    const blockers=blockersOf(row),stat=hero.parentElement;
+    let jump=stat.querySelector('.blocking-jump');
+    if(!blockers.length)jump?.remove();
+    else{
+      if(!jump){
+        jump=blockingMark('button','blocking-jump','');jump.type='button';jump.onclick=goToBlocker;
+        jump.dataset.tip='Go to the first blocking item';jump.dataset.act='blocking';stat.append(jump);
+      }
+      jump.querySelector('span').textContent=`${blockers.length} blocking`;
+    }
     for(const kind of TABS){
       const b=document.querySelector(`[data-tab="${kind}"]`),n=countOf(row,kind);
       if(!b)continue;
@@ -685,7 +714,9 @@
       const needsAttention=Object.values(records).some(r=>r.role===selected&&T.category(r.item.kind)===kind&&attention(r));
       if(needsAttention)b.dataset.attention='true';else delete b.dataset.attention;
       b.querySelector('.tab-attention').hidden=!needsAttention;
-      b.setAttribute('aria-label',`${TAB_LABEL[kind]}, ${n} open${needsAttention?', needs another look':''}`);
+      const blocking=blockers.filter(r=>T.category(r.item.kind)===kind).length;
+      b.querySelector('.tab-blocking').hidden=!blocking;
+      b.setAttribute('aria-label',`${TAB_LABEL[kind]}, ${n} open${blocking?`, ${blocking} blocking`:''}${needsAttention?', needs another look':''}`);
     }
   }
   function drawNav(){
@@ -719,17 +750,17 @@
           header.style.paddingLeft=`${10+depth*16}px`;header.dataset.role=row.board_id;list.append(header);
           continue;
         }
-        const n=counts.some(([,count])=>count>0);
+        const n=counts.some(([,count])=>count>0),blocking=blockersOf(row).length;
         const b=button('',()=>{visit(row.board_id);if($('drawer').open)closeDrawer();},`rail-row${!n?' empty':''}`);
         const summary=counts.map(([kind,count])=>`${count} ${kind==='fyi'?'FYIs':TAB_LABEL[kind].toLowerCase()}`).join(', ');
         // Only open items count: a send left uncertain on an item that has since closed is not news.
         const flagged=Object.values(records).some(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&(isQueued(r)||attention(r)));
         const flagLabel='Queued response or needs another look';
-        b.dataset.role=row.board_id;b.setAttribute('aria-current',String(selected===row.board_id));b.setAttribute('aria-label',`${labelFor(row.board_id)}, ${summary}${flagged?', '+flagLabel:''}`);
+        b.dataset.role=row.board_id;b.setAttribute('aria-current',String(selected===row.board_id));b.setAttribute('aria-label',`${labelFor(row.board_id)}, ${blocking?`${blocking} blocking, `:''}${summary}${flagged?', '+flagLabel:''}`);
         b.style.paddingLeft=`${10+depth*16}px`;
         if(depth)b.append(el('span','row-branch','↳'));
         b.append(el('span','row-name',boardName(row)));
-        b.dataset.tip=`${row.name} · ${summary}`;
+        b.dataset.tip=`${row.name} · ${blocking?`${blocking} blocking · `:''}${summary}`;
         const dot=el('span',`queued-dot${flagged?'':' off'}`);
         dot.setAttribute('aria-hidden','true');
         if(flagged)dot.dataset.tip=flagLabel;
@@ -740,13 +771,21 @@
           segment.dataset.tip=`${count} ${count===1?KIND_LABEL[kind]:TAB_LABEL[kind]}`;
           group.append(segment);
         }
+        if(blocking)b.append(blockingMark('span','row-blocking',String(blocking)));
         b.append(dot,group);
         list.append(b);
       }
       railFooter(nav);
       list.scrollTop=scrolled;
     }
-    $('drawer-trigger').textContent=`${boardName(rowFor(selected))||'Boards'} ▾`;
+    // The board list is behind this picker on a phone, so it speaks for the other boards.
+    const trigger=$('drawer-trigger'),name=`${boardName(rowFor(selected))||'Boards'} ▾`;
+    const elsewhere=rows.filter(row=>row.board_id!==selected).reduce((sum,row)=>sum+blockersOf(row).length,0);
+    trigger.replaceChildren(el('span','trigger-name',name));
+    if(elsewhere){
+      trigger.append(blockingMark('span','trigger-blocking',`${elsewhere} blocking elsewhere`));
+      trigger.setAttribute('aria-label',`${name}, ${elsewhere} blocking on other boards`);
+    }else trigger.removeAttribute('aria-label');
   }
   function railFooter(nav){
     const hidden=emptyRows().length;
@@ -1323,7 +1362,7 @@
     requestAnimationFrame(markStuck);
     if(finished)return;
     if(!changed)toolbar.hidden=true;
-    const previousHero=$('main').querySelector('.hero-stat');
+    const previousStat=$('main').querySelector('.stat-row');
     const openDetails=new Set(detailsKeys().filter(([node])=>node.open).map(([,id])=>id));
     const main=changed?document.createDocumentFragment():$('main');
     main.replaceChildren();drawNav();
@@ -1337,16 +1376,18 @@
       }
       else {
         boardHeading(lede,row);lede.append(el('p','subtle','Pick responses to queue. Anything you leave alone stays open.'));
-        const stat=previousHero?.dataset.board===String(selected)?previousHero:el('div','hero-stat');
-        stat.dataset.board=String(selected);stat.setAttribute('role','status');lede.append(stat);
+        const stat=previousStat?.dataset.board===String(selected)?previousStat:el('div','stat-row');
+        if(!stat.firstChild){const hero=el('div','hero-stat');hero.setAttribute('role','status');stat.append(hero);}
+        stat.dataset.board=stat.firstChild.dataset.board=String(selected);lede.append(stat);
         const visible=Object.values(records).filter(r=>r.role===selected&&(!r.closed||r.elsewhere)&&!r.unavailable&&(showDeferred||!r.item.deferred_at)&&T.category(r.item.kind)===tab);
-        visible.sort((a,b)=>cardOrder.get(key(a.role,a.item.id))-cardOrder.get(key(b.role,b.item.id)));
+        visible.sort((a,b)=>urgent(b)-urgent(a)||cardOrder.get(key(a.role,a.item.id))-cardOrder.get(key(b.role,b.item.id)));
         const bar=el('div','toolbar'),tabs=el('div','tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Board items');
         for(const kind of tabsFor(row)){
           const b=button('',()=>selectTab(kind));
           b.setAttribute('role','tab');b.setAttribute('aria-selected',String(tab===kind));
           b.dataset.tab=kind;b.dataset.tip=TAB_TIPS[kind];b.dataset.keys='[ ]';
-          b.append(el('span','',TAB_LABEL[kind]),badge(kind,0),el('span','tab-attention','•'));tabs.append(b);
+          const mark=blockingMark('span','tab-blocking','');mark.setAttribute('aria-hidden','true');mark.hidden=true;
+          b.append(el('span','',TAB_LABEL[kind]),badge(kind,0),mark,el('span','tab-attention','•'));tabs.append(b);
         }
         bar.append(tabs,el('span','spacer'));
         if(tab==='task')renderTasks(main,bar);
@@ -1419,6 +1460,8 @@
     const caret=typeof focused?.selectionStart==='number'?[focused.selectionStart,focused.selectionEnd,focused.selectionDirection]:null;
     const offsets=[$('desktop-list'),$('phone-list'),$('annotation-panel'),$('sheet-content'),boardScroller()]
       .map(node=>[node,node.scrollLeft,node.scrollTop]);
+    const anchor=focused?.closest('#main .decision[data-key]')||(boardScroller().scrollTop>0?activeCard():null);
+    const anchorTop=anchor?.getBoundingClientRect().top,held=new Set(cards().map(card=>card.dataset.key));
     renderUpdate();
     if(focused&&!focused.isConnected){
       const updatedRoot=rootID?$(rootID):role?$(navID).querySelector(`button[data-role="${role}"]`):record?$('main').querySelector(`.receipt[data-key="${record}"]`):null;
@@ -1437,6 +1480,9 @@
       if(caret&&typeof replacement?.selectionStart==='number')replacement.setSelectionRange(...caret);
     }
     for(const [node,left,top] of offsets)if(node.scrollLeft!==left||node.scrollTop!==top)node.scrollTo({left,top,behavior:'instant'});
+    // A new blocker goes to the top; the card being read stays where it was on screen.
+    const now=anchor?cards():[],at=now.findIndex(card=>card.dataset.key===anchor?.dataset.key);
+    if(at>0&&now.slice(0,at).some(card=>!held.has(card.dataset.key)))boardScroller().scrollBy({top:now[at].getBoundingClientRect().top-anchorTop,behavior:'instant'});
   }
   function flagLiveEdit(r,revision){
     const d=r.draft;

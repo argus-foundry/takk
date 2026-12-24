@@ -4,6 +4,14 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Decide calls attention to blocking items. Boards that have one are marked with a count in the board list, the selected board shows **N blocking** beside "items left" and jumps to the first one, its tab is marked, and on a phone the board picker says when another board is blocked.
+
+### Changed
+
+- Blocking items that arrive while Decide is open are listed first in their tab, like those already there when it loads.
+
 ## [1.15.0] - 2026-12-23
 
 Before you upgrade: **this release upgrades the board database**, and v1.14.0 or earlier cannot open it afterwards, so [back up the data directory](https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-v1150) first.

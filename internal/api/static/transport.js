@@ -30,7 +30,7 @@ globalThis.DecideAPI = (() => {
       setup,
       definition: kind,
       structured: raw.kind === 'decision' ? fields.options : undefined,
-      blocking: fields.blocking && !raw.sent_back,
+      blocking: fields.blocking === true && !raw.sent_back,
       trigger: fields.trigger,
       trigger_pending: fields.trigger_pending,
       command: fields.command,
