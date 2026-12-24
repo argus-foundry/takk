@@ -15,4 +15,6 @@ Each kind definition already has a `quiet` flag, meaning its items do not ask fo
 ## Risks
 
 - The band looks up a custom kind in the board's current kinds, so an item of a quiet kind since removed from the board is counted there but not in Decide.
+- The band uses each kind's current definition and Decide the version an item is pinned to, so the two can differ after a custom kind's `quiet` flag is republished while its items are open.
+- The plugin does not know a host's task kind. A host that configures one and also runs the plugin needs that kind to be quiet, as Argus's is, or the band counts it.
 - A plugin newer than its server keeps working: per-kind counts and the kinds endpoint already exist.

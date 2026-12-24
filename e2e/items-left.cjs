@@ -41,6 +41,15 @@ async function visit(page, id) {
     .catch(async error => { await shot(page, "visit-failed"); throw error; });
 }
 
+async function submit(page) {
+  await page.locator("body:not([data-answering])").waitFor();
+  const response = page.waitForResponse(r => r.url().endsWith("/responses"));
+  await page.keyboard.press("Control+Enter");
+  assert.equal((await response).status(), 200);
+  await page.locator("#tally").getByText(/^0 queued/).waitFor({ state: "attached" });
+  await page.locator("body:not([data-answering])").waitFor();
+}
+
 async function post(page, board, kind, subject) {
   const response = await page.request.post(new URL(`/api/v1/boards/${board}/items`, fixture.launch).href, {
     headers: { Authorization: "Bearer " + fixture.admin }, data: { kind, subject },
@@ -78,11 +87,23 @@ async function main() {
     await page.locator('.btn[data-act="deferred"][aria-pressed="true"]').waitFor({ state: "attached" });
     await expectLeft(page, 27);
     assert.equal((await tabCounts(page)).action, "15");
+    await page.locator('[data-act="defer"]', { hasText: "Restore" }).click();
+    await expectLeft(page, 28);
     await page.keyboard.press("d");
 
     // A queued closing response leaves the number at once.
     await page.locator('[data-response="done"]').first().click();
+    await expectLeft(page, 27, 1);
+
+    // Once sent, a done action stays out, and so does one sent back.
+    await submit(page);
+    await expectLeft(page, 27);
+    const card = page.locator("section.decision:has([data-response=send_back])").first();
+    await card.locator('[data-response="send_back"]').click();
+    await card.locator("textarea").fill("The quote expired.");
     await expectLeft(page, 26, 1);
+    await submit(page);
+    await expectLeft(page, 26);
 
     // Only todos and tasks: nothing is waiting, and both tabs stay reachable.
     await visit(page, fixture.parked);
