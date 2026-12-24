@@ -10,6 +10,6 @@
 
 ## 3. Finish
 
-- [ ] 3.1 Integrate the blocking-attention change from main and check the two together
-- [ ] 3.2 Full local gate and independent review
-- [ ] 3.3 Archive the change
+- [x] 3.1 Integrate the blocking-attention change from main and check the two together
+- [x] 3.2 Full local gate and independent review
+- [x] 3.3 Archive the change

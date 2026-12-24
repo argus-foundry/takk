@@ -43,7 +43,8 @@ async function expectRows(page, calm, stuck, custom) {
 
 const jump = page => page.locator(".blocking-jump");
 async function expectHeader(page, n) {
-  await until(page, async () => await jump(page).count() ? (await jump(page).innerText()).trim() : "", n ? `${n} blocking` : "", "header");
+  // Read in one step: a live update can remove a marker at any moment, and innerText would wait for it.
+  await until(page, async () => (await jump(page).allInnerTexts()).join().trim(), n ? `${n} blocking` : "", "header");
   if (!n) return;
   assert.equal(await page.getByRole("button", { name: `${n} blocking`, exact: true }).count(), 1, "header accessible name");
 }
@@ -55,8 +56,7 @@ const tabMarks = page => page.locator("[data-tab]").evaluateAll(tabs => Object.f
 async function expectPicker(page, n) {
   const trigger = page.locator("#drawer-trigger");
   if (!phone) return assert.equal(await trigger.isVisible(), false);
-  await until(page, async () => await trigger.locator(".trigger-blocking").count()
-    ? (await trigger.locator(".trigger-blocking").innerText()).trim() : "", n ? `${n} blocking elsewhere` : "", "board picker");
+  await until(page, async () => (await trigger.locator(".trigger-blocking").allInnerTexts()).join().trim(), n ? `${n} blocking elsewhere` : "", "board picker");
   const name = await trigger.getAttribute("aria-label");
   if (n) assert.match(name, new RegExp(`, ${n} blocking on other boards$`));
   else assert.equal(name, null);
