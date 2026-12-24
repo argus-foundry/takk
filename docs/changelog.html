@@ -37,6 +37,8 @@
 <h1>Changelog</h1>
 <p>What changed in each Takk release, newest first. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and Takk uses <a href="https://semver.org/">semantic versioning</a> from 1.0. Upgrade steps for hosts and checkout users are in the <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md">release guide</a>.</p>
 <h2 id="unreleased">Unreleased</h2>
+<h2 id="v1.15.0"><a href="https://github.com/argus-foundry/takk/compare/v1.14.0...v1.15.0">1.15.0</a> <time datetime="2026-12-23">2026-12-23</time></h2>
+<p>Before you upgrade: <strong>this release upgrades the board database</strong>, and v1.14.0 or earlier cannot open it afterwards, so <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-v1150">back up the data directory</a> first.</p>
 <h3>Added</h3>
 <ul>
 <li>Actions have a <strong>Send back</strong> button next to <strong>Done</strong>, for a step you cannot or will not do. It needs a reason (a note, annotation or image). The agent is told the action was not done and why. The card stays on the board as <strong>Sent back</strong>, stops counting as waiting on you, and returns to open and unread when the agent updates it.</li>
@@ -47,7 +49,7 @@
 <li>&#34;Items left&#34; in Decide, and the &#34;open&#34; count in the Claude Code band, now count only what needs you: todos, tasks, quiet item types and deferred items are left out. Tab and rail counts are unchanged.</li>
 <li>Decide opens on a board with something waiting before one that holds only todos.</li>
 <li>Open actions move to version 2 of the action kind on upgrade, so they get the button too. Their content and revision do not change.</li>
-<li>The database format is newer: an earlier release cannot open it after the upgrade. Back up the data directory first if you may need to roll back.</li>
+<li>The database format is newer: v1.14.0 and earlier cannot open it after the upgrade.</li>
 <li>Hosts that map action states, results or counts themselves need to handle <code>sent_back</code> and <code>returned</code> before they upgrade.</li>
 </ul>
 <h2 id="v1.14.0"><a href="https://github.com/argus-foundry/takk/compare/v1.13.1...v1.14.0">1.14.0</a> <time datetime="2026-12-23">2026-12-23</time></h2>

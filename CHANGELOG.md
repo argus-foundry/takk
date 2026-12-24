@@ -4,6 +4,10 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-23
+
+Before you upgrade: **this release upgrades the board database**, and v1.14.0 or earlier cannot open it afterwards, so [back up the data directory](https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-v1150) first.
+
 ### Added
 
 - Actions have a **Send back** button next to **Done**, for a step you cannot or will not do. It needs a reason (a note, annotation or image). The agent is told the action was not done and why. The card stays on the board as **Sent back**, stops counting as waiting on you, and returns to open and unread when the agent updates it.
@@ -14,7 +18,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 - "Items left" in Decide, and the "open" count in the Claude Code band, now count only what needs you: todos, tasks, quiet item types and deferred items are left out. Tab and rail counts are unchanged.
 - Decide opens on a board with something waiting before one that holds only todos.
 - Open actions move to version 2 of the action kind on upgrade, so they get the button too. Their content and revision do not change.
-- The database format is newer: an earlier release cannot open it after the upgrade. Back up the data directory first if you may need to roll back.
+- The database format is newer: v1.14.0 and earlier cannot open it after the upgrade.
 - Hosts that map action states, results or counts themselves need to handle `sent_back` and `returned` before they upgrade.
 
 ## [1.14.0] - 2026-12-23
@@ -505,7 +509,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.14.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/argus-foundry/takk/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/argus-foundry/takk/compare/v1.13.1...v1.14.0
 [1.13.1]: https://github.com/argus-foundry/takk/compare/v1.13.0...v1.13.1
 [1.13.0]: https://github.com/argus-foundry/takk/compare/v1.12.0...v1.13.0
