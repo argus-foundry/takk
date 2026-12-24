@@ -1774,9 +1774,10 @@
   // The busy render locks every field. The one being typed in keeps focus, and
   // stays editable unless its response is on the way.
   function keepTyping(spot,sending){
-    const field=spot?.id&&$(spot.id);
-    if(field?.tagName!=='TEXTAREA')return;
-    field.disabled=false;field.readOnly=sending.includes(records[spot.key]);
+    const field=spot?.id&&$(spot.id),r=records[spot?.key];
+    // A resolved card's kept note is read-only for good.
+    if(field?.tagName!=='TEXTAREA'||!r||r.closed||r.elsewhere)return;
+    field.disabled=false;field.readOnly=sending.includes(r);
     restoreCardFocus(spot);
   }
   const needsLook=k=>{const r=records[k];return !!r&&(!!r.recovery||!r.archived&&!!rowFor(r.role)&&(!r.closed||!!r.elsewhere)&&!!(r.attention||r.changed||isQueued(r)&&!ready(r)));};
@@ -1859,7 +1860,7 @@
     dismissToast();clearArrival();
     let spot=cardFocus();
     const fromReview=screen==='review'&&boardPlace?.role===selected&&boardPlace.tab===tab?boardPlace:null;
-    busy=true;generation++;expandedKey='';holdPlace(()=>render());
+    busy=true;generation++;expandedKey=spot?.id?spot.key:'';holdPlace(()=>render());
     keepTyping(spot,q);
     const targets=q.map(r=>key(r.role,r.item.id));
     let failed=false;const roundRole=selected,roundTab=tab;let failureCount=0,roundConfirmed=0;
@@ -2295,7 +2296,8 @@
       if(e.type==='click'&&card.classList.contains('waiting')&&!getSelection()?.toString()&&!e.target.closest('button,input,textarea,a,mark,.opt'))goToCard(card.dataset.key);
       else activateCard(card.dataset.key,!pointerFocus);
     }
-    else if(!pointerFocus&&expandedKey&&e.target.closest('button, [role="tab"]')){refold();applyKb(false);}
+    // Submit's own click arrives after it has started; the card being typed in stays open.
+    else if(!busy&&!pointerFocus&&expandedKey&&e.target.closest('button, [role="tab"]')){refold();applyKb(false);}
   }
   document.addEventListener('click',trackCard);
   document.addEventListener('focusin',trackCard);

@@ -203,6 +203,23 @@ const scenarios = {
     await toast(page).waitFor();
     assert.deepEqual(await note.evaluate(n => [n.value, n.selectionStart, n === document.activeElement]), ["half a thought", 14, true]);
   },
+  async requeued(page, items) {
+    await answer(page, items[0]);
+    // Reopen the queued card and keep writing in it while it is sent.
+    await press(card(page, items[0]).locator(".fold-subject"));
+    const note = page.locator("#note-" + items[0].id);
+    await note.fill("with a note");
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.route("**/responses", async route => { const response = await route.fetch(); await gate; await route.fulfill({ response }); });
+    await note.press("Control+Enter");
+    await page.locator("#submit .label").getByText("Sending…").waitFor();
+    await page.keyboard.type("/x");
+    assert.deepEqual(await note.evaluate(n => [n.value, n.readOnly, n === document.activeElement]), ["with a note", true, true], "a note on its way");
+    assert.equal(await page.locator("#search").evaluate(n => n.open), false, "typing reached the page shortcuts");
+    release();
+    await card(page, items[0]).waitFor({ state: "detached" });
+  },
   async hover(page, items) {
     if (phone) return;
     await answer(page, items[0]);
