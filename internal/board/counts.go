@@ -7,12 +7,13 @@ import (
 )
 
 const countItemStates = `
-	COUNT(*) FILTER (WHERE i.terminal=0 AND i.deferred=0),
-	COUNT(*) FILTER (WHERE i.terminal=0 AND i.deferred=1),
+	COUNT(*) FILTER (WHERE i.terminal=0 AND i.deferred=0 AND json_type(i.payload, '$.sent_back') IS NULL),
+	COUNT(*) FILTER (WHERE i.terminal=0 AND i.deferred=1 AND json_type(i.payload, '$.sent_back') IS NULL),
 	COUNT(*) FILTER (WHERE i.terminal=1),
 	COUNT(*) FILTER (WHERE i.unread=1),
-	COUNT(*) FILTER (WHERE i.terminal=0 AND i.deferred=0
-		AND json_type(i.payload, '$.fields.trigger_pending') IS NOT 'true')`
+	COUNT(*) FILTER (WHERE i.terminal=0 AND i.deferred=0 AND json_type(i.payload, '$.sent_back') IS NULL
+		AND json_type(i.payload, '$.fields.trigger_pending') IS NOT 'true'),
+	COUNT(*) FILTER (WHERE i.terminal=0 AND json_type(i.payload, '$.sent_back') IS NOT NULL)`
 
 // BoardCounts includes empty boards and produces one consistent snapshot.
 func (s *Service) BoardCounts(ctx context.Context, cred Credential, ids []int64) ([]BoardCount, error) {
@@ -42,7 +43,7 @@ func (s *Service) BoardCounts(ctx context.Context, cred Credential, ids []int64)
 			var id int64
 			var kind sql.NullString
 			var counts ItemCounts
-			if err := rows.Scan(&id, &kind, &counts.Open, &counts.Deferred, &counts.Closed, &counts.Unread, &counts.Ready); err != nil {
+			if err := rows.Scan(&id, &kind, &counts.Open, &counts.Deferred, &counts.Closed, &counts.Unread, &counts.Ready, &counts.Returned); err != nil {
 				return nil, err
 			}
 			if len(out) == 0 || out[len(out)-1].BoardID != id {
@@ -69,4 +70,5 @@ func (c *Counts) addKind(kind string, counts ItemCounts) {
 	c.Closed += counts.Closed
 	c.Unread += counts.Unread
 	c.Ready += counts.Ready
+	c.Returned += counts.Returned
 }

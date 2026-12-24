@@ -14,10 +14,13 @@ import (
 )
 
 type acceptedFeedback struct {
-	recipient string
-	ref       ReceiptRef
-	subject   string
-	note      string
+	recipient   string
+	ref         ReceiptRef
+	subject     string
+	note        string
+	annotations int
+	// sentBack reports that the item was left sent back.
+	sentBack bool
 }
 
 // Respond submits one board batch. Input and revision failures are reported per
@@ -192,7 +195,7 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 	}
 	if i.AuthorPrincipal == onboardingPrincipal && a.ID != onboardingPrincipal {
 		switch response.Action {
-		case "start", "done", "dropped":
+		case "start", "done", "dropped", "send_back":
 			// The theme card is optional, so the human can mark it done.
 			if response.Action != "done" || i.Subject != ThemeQuestion {
 				return reject(out, ErrForbidden)
@@ -246,6 +249,15 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 			i.StartedAt = &now
 			result = "started"
 		}
+		i.SentBack = nil
+		if state.AwaitsAgent {
+			result = "sent_back"
+			i.SentBack = &SentBack{ActionID: response.ActionID, PrincipalID: a.ID, Revision: response.ExpectedRevision, By: actorName,
+				Note: response.Note, Annotations: annotations, AttachmentIDs: response.AttachmentIDs, At: now}
+			// The person has seen it and it has left their queue, so it is read and
+			// no longer parked. Hosts that judge attention by Read agree.
+			i.Read, i.DeferredAt = true, nil
+		}
 		if i.Terminal {
 			result = "resolved"
 			i.Outcome, i.Choice, i.Note = response.Action, response.Choice, response.Note
@@ -284,7 +296,8 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 		return out, nil, nil
 	}
 	ref := ReceiptRef{ActionID: response.ActionID, Action: response.Action, PrincipalID: a.ID, Actor: actorName, ItemID: i.ID, Result: result, AttachmentCount: len(attachments)}
-	return out, &acceptedFeedback{recipient: i.Assignee, ref: ref, subject: i.Subject, note: response.Note}, nil
+	return out, &acceptedFeedback{recipient: i.Assignee, ref: ref, subject: i.Subject, note: response.Note,
+		annotations: len(annotations), sentBack: i.SentBack != nil}, nil
 }
 
 func validateFeedback(r Response, tr Transition, i Item) error {

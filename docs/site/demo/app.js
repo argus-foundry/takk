@@ -42,7 +42,7 @@
   let session=null,rows=[],records={},selected=0,tab='decision',screen='browse',busy=false,expired=false,finished=false,generation=0,acceptedSnapshot='';
   const cardOrder=new Map();
   let liveConnection=null,streamUp=false,refreshPending=false,refreshing=false,refreshTimer=0,restoringFocus=false;
-  const acceptedCounts={answers:0,comments:0,dismissals:0,completions:0,starts:0};
+  const acceptedCounts={answers:0,comments:0,dismissals:0,completions:0,starts:0,returns:0};
   let submitNotice=null;
   let pendingLaunch=null;
   let answering=false,answerPoint=null,arrival=null;
@@ -165,6 +165,26 @@
     }
     return wrap.children.length?wrap:null;
   }
+  // Why an action was sent back, in the person's own words and images.
+  function sentBackReason(i){
+    const sent=i.sent_back,box=el('section','sent-back');box.setAttribute('role','note');
+    box.append(el('strong','','Sent back — not done'),el('p','subtle',`Waiting for the agent · ${sent.by}`));
+    if(sent.note)box.append(pathText('p',sent.note));
+    for(const a of sent.annotations||[]){
+      if(a.quote)box.append(el('blockquote','',a.quote));
+      box.append(a.comment?pathText('p',a.comment):el('p','subtle',a.type==='DELETION'?'Suggested deleting this':'Comment'));
+    }
+    if(sent.attachment_ids?.length){
+      const list=el('div','sent-back-images');
+      for(const [n,id] of sent.attachment_ids.entries()){
+        const img=el('img');img.alt=`Attached image ${n+1}`;img.loading='lazy';
+        img.src=`/api/v1/boards/${i.board_id}/receipts/${encodeURIComponent(sent.principal_id)}/${encodeURIComponent(sent.action_id)}/attachments/${encodeURIComponent(id)}`;
+        list.append(img);
+      }
+      box.append(list);
+    }
+    return box;
+  }
   const changedBadge=i=>i.change_unread&&!i.terminal?el('span','pill changed','Changed'):null;
   // A queued draft only opens a comparison that records an edit made after the draft's revision.
   const pendingChange=r=>!!r.item.change_unread||!!r.changed&&r.item.change_revision>(r.changedFrom||0);
@@ -281,9 +301,10 @@
     const marks=[...document.querySelectorAll('mark[data-ann]')].filter(n=>n.dataset.ann===a.annotation_id);for(const m of marks)for(let fold=m.closest('.md details');fold;fold=fold.parentElement.closest('.md details'))fold.open=true;
     marks[0]?.scrollIntoView({block:'center',behavior:'smooth'});for(const m of marks)m.classList.add('range-flash');setTimeout(()=>marks.forEach(m=>m.classList.remove('range-flash')),2000);if(edit)openPanel(activeItem,true);
   }
+  const annotatable=r=>r.item.transitions.some(t=>t.allow_annotations);
   function renderPanel(){
     const r=records[activeItem]?.role===selected&&!records[activeItem].closed&&!records[activeItem].unavailable&&T.category(records[activeItem].item.kind)===tab?records[activeItem]:Object.values(records).find(r=>r.role===selected&&!r.closed&&!r.unavailable&&T.category(r.item.kind)===tab);
-    $('annotation-panel').hidden=screen!=='browse'||L.isCompletion(tab)||!r||!(panelPinned||anns(r).length||composer?.record===key(r.role,r.item.id));
+    $('annotation-panel').hidden=screen!=='browse'||!r||L.isCompletion(tab)&&!annotatable(r)||!(panelPinned||anns(r).length||composer?.record===key(r.role,r.item.id));
     document.body.classList.toggle('panel-open',!$('annotation-panel').hidden);
     for(const target of [$('annotation-panel'),$('sheet-content')]){
       target.replaceChildren();if(!r){target.append(el('p','subtle','Select an item to see its annotations.'));continue;}
@@ -296,7 +317,7 @@
         const controls=el('div','actions');if(a.type==='COMMENT'){const b=button('Edit',()=>chooseAnnotation(r,a,true),'clear');b.disabled=locked;controls.append(b);}
         const remove=button('Remove',()=>{
           clearNotice();r.draft.annotations=anns(r).filter(v=>v.annotation_id!==a.annotation_id);
-          if(!anns(r).length&&r.draft.implicit&&!(r.item.kind==='fyi'&&r.draft.note.trim())){
+          if(!anns(r).length&&r.draft.implicit&&!((r.item.kind==='fyi'||L.isCompletion(r.item.kind))&&r.draft.note.trim())){
             r.draft.action='';delete r.draft.implicit;
           }
           composer=null;persist();render();
@@ -618,8 +639,8 @@
     if(queueMore.hidden)closeQueueSheet();
   }
   const total=row=>Object.entries(row.open).reduce((sum,[kind,count])=>sum+(kind==='task'?0:count),0);
-  const firstBoard=()=>rows.find(row=>total(row)>0)||rows.find(row=>row.deferred>0)||rows.find(row=>row.tasks>0)||rows.find(row=>row.mode==='onboarding');
-  const hasWork=row=>total(row)>0||row.deferred>0||row.tasks>0;
+  const firstBoard=()=>rows.find(row=>total(row)>0)||rows.find(row=>row.returned>0)||rows.find(row=>row.deferred>0)||rows.find(row=>row.tasks>0)||rows.find(row=>row.mode==='onboarding');
+  const hasWork=row=>total(row)>0||row.deferred>0||row.tasks>0||row.returned>0;
   const selectableRows=()=>rows.filter(row=>row.board_id===selected||hasWork(row));
   // Ancestors of shown boards are already in the rail as headings, so they are not hidden.
   function shownAncestors(){
@@ -633,12 +654,14 @@
   const railRows=()=>showEmpty?rows:selectableRows();
   // Retry and attention states stay expanded even when they carry a draft.
   const foldable=r=>!r.recovery&&!r.closed&&!r.unavailable&&!r.draft.sent&&!r.changed&&!attention(r)&&ready(r);
-  const settles=r=>foldable(r)&&T.closes(r.item,r.item.kind==='decision'&&r.draft.choice?'answer':r.draft.action);
-  const baseCount=(row,kind)=>kind==='task'?row.tasks:showDeferred?Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&T.category(r.item.kind)===kind).length:row.open[kind]||0;
+  // Closing an item or sending it back takes it out of the person's queue.
+  const settles=r=>foldable(r)&&(r.draft.action==='send_back'||T.closes(r.item,r.item.kind==='decision'&&r.draft.choice?'answer':r.draft.action));
+  const baseCount=(row,kind)=>kind==='task'?row.tasks:showDeferred?Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&!r.item.sent_back&&T.category(r.item.kind)===kind).length:row.open[kind]||0;
   const tabsFor=row=>TABS.filter(kind=>kind!=='other'||row?.open.other||Object.values(records).some(r=>r.role===row?.board_id&&!r.closed&&T.category(r.item.kind)==='other'));
-  const countOf=(row,kind)=>Math.max(0,baseCount(row,kind)-Object.values(records).filter(r=>r.role===row.board_id&&T.category(r.item.kind)===kind&&(showDeferred||!r.item.deferred_at)&&settles(r)).length);
+  const countOf=(row,kind)=>Math.max(0,baseCount(row,kind)-Object.values(records).filter(r=>r.role===row.board_id&&!r.item.sent_back&&T.category(r.item.kind)===kind&&(showDeferred||!r.item.deferred_at)&&settles(r)).length);
   const liveTotal=row=>TABS.reduce((n,k)=>n+countOf(row,k),0);
-  const hasOpen=kind=>{const row=rowFor(selected);return !!row&&countOf(row,kind)>0;};
+  // Sent-back cards are not counted, but the tab keys still reach them.
+  const hasOpen=kind=>{const row=rowFor(selected);return !!row&&(countOf(row,kind)>0||Object.values(records).some(r=>r.role===selected&&!r.closed&&r.item.sent_back&&T.category(r.item.kind)===kind));};
   const TAB_LABEL={decision:'Decisions',fyi:'FYIs',action:'Actions',todo:'Todos',task:'Tasks',other:'Other'},KIND_LABEL={decision:'Decision',fyi:'FYI',action:'Action',todo:'Todo',task:'Task',other:'Item'};
   function badge(kind,n){const b=el('span',`count-badge ${kind}${!n?' zero':''}`,String(n));b.setAttribute('aria-hidden','true');return b;}
   function updateBoardCounts(){
@@ -735,7 +758,7 @@
       fold.append(el('span','fold-label','Show empty boards'),el('span','fold-count',String(hidden)),track);
       fold.setAttribute('role','switch');fold.setAttribute('aria-checked',String(showEmpty));
       fold.setAttribute('aria-label',`Show empty boards, ${hidden}`);
-      fold.dataset.tip=showEmpty?'Fold boards with nothing open':'Boards with nothing open or deferred';
+      fold.dataset.tip=showEmpty?'Fold boards with nothing open':'Boards with nothing open, deferred or sent back';
       foot.append(fold);
     }
     if(!foot.children.length)return;
@@ -1079,7 +1102,8 @@
   function renderCard(main,r){
     if(T.category(r.item.kind)==='other'){renderCustom(main,r);return;}
     const i=r.item,d=r.draft,done=L.isCompletion(i.kind),started=!!i.started_at&&d.sent?.action!=='start',card=el('section',`decision${i.blocking?' blocking':''}${i.trigger_pending&&!started?' later':''}`);card.id=`decision-${i.id}`;
-    const responses=(i.kind==='fyi'?['comment','dismiss','comment_and_dismiss']:done&&!started?(i.kind==='todo'?['done','dropped','start']:['done']):[]).filter(action=>i.transitions.some(t=>t.key===action));
+    const sentBack=i.sent_back;
+    const responses=(i.kind==='fyi'?['comment','dismiss','comment_and_dismiss']:done&&!started?(i.kind==='todo'?['done','dropped','start']:['done','send_back']):[]).filter(action=>i.transitions.some(t=>t.key===action));
     // An item with a complete queued response folds to one line until you open it again.
     const k=key(r.role,i.id);
     if(r.elsewhere){
@@ -1119,16 +1143,17 @@
       main.append(card);return;
     }
     card.dataset.key=k;card.dataset.queued=String(!!(d.choice||d.action));card.tabIndex=-1;
-    const count=el('p','count'),state=el('span','state',r.changed?changeLabel:started?'Started':attention(r)?'Needs another look':r.status||((d.choice||d.action)?'Queued':i.deferred_at&&!i.read?'Unread':i.prior_answer?reopenedLabel:'Open'));state.dataset.s=state.textContent;
+    const count=el('p','count'),state=el('span','state',r.changed?changeLabel:started?'Started':attention(r)?'Needs another look':r.status||((d.choice||d.action)?'Queued':sentBack?'Sent back':i.deferred_at&&!i.read?'Unread':i.prior_answer?reopenedLabel:'Open'));state.dataset.s=state.textContent;
     count.append(el('span','kind',`${KIND_LABEL[i.kind]||'Decision'} #${i.id}`),state);if(i.deferred_at)count.append(el('span','pill later','Deferred'));{const badge=changedBadge(i);if(badge)count.append(badge);}
-    const tools=el('span','card-tools'),defer=button(i.deferred_at?'Restore':'Defer',()=>deferItem(r),'btn ghost');defer.dataset.tip=i.deferred_at?'Bring this item back into the open list':'Park this item. It stays on the board, hidden until you show deferred.';defer.dataset.keys='E';defer.dataset.act='defer';defer.disabled=busy||expired||!session?.can_respond||!!d.sent;tools.append(defer);
-    if(!done&&!i.setup){const t=button('',()=>{panelPinned=true;openPanel(key(r.role,i.id));},'annotation-trigger');t.append('Annotations ',el('span',`count-badge${anns(r).length?'':' zero'}`,String(anns(r).length)));t.dataset.n=String(anns(r).length);t.dataset.tip='Select text in this item to comment on it or suggest a deletion';t.dataset.keys='A';t.dataset.act='annotate';tools.append(t);}
+    const tools=el('span','card-tools'),defer=button(i.deferred_at?'Restore':'Defer',()=>deferItem(r),'btn ghost');defer.dataset.tip=i.deferred_at?'Bring this item back into the open list':'Park this item. It stays on the board, hidden until you show deferred.';defer.dataset.keys='E';defer.dataset.act='defer';defer.disabled=busy||expired||!session?.can_respond||!!d.sent;if(!sentBack)tools.append(defer);
+    const canAnnotate=!i.setup&&(!done||annotatable(r));
+    if(canAnnotate){const t=button('',()=>{panelPinned=true;openPanel(key(r.role,i.id));},'annotation-trigger');t.append('Annotations ',el('span',`count-badge${anns(r).length?'':' zero'}`,String(anns(r).length)));t.dataset.n=String(anns(r).length);t.dataset.tip='Select text in this item to comment on it or suggest a deletion';t.dataset.keys='A';t.dataset.act='annotate';tools.append(t);}
     if((i.kind==='fyi'||i.change_unread)&&!i.read&&session?.can_respond){
       const read=button('Mark read',()=>setAttention(r,{read:true}),'btn ghost');
       read.disabled=busy||expired||!!d.sent;tools.append(read);
     }
     const domainReady=i.setup&&i.kind==='fyi'&&domainHost&&reviewCommand&&i.subject==='Your board now lives at https://'+domainHost;
-    count.append(tools);card.append(count,domainReady?el('h2','',i.subject):fmt('h2','',i.subject));const body=el('div','situation'),bodyMarkup=L.markup(i.body,document,true);body.append(done?bodyMarkup:selectable(r,'body',bodyMarkup));card.append(body);{const changes=changeBlock(i,k,{pending:pendingChange(r)});if(changes)card.append(changes);}if(attention(r)&&r.status)card.append(el('p','hint item-status',r.status));
+    count.append(tools);card.append(count,domainReady?el('h2','',i.subject):fmt('h2','',i.subject));const body=el('div','situation'),bodyMarkup=L.markup(i.body,document,true);body.append(canAnnotate?selectable(r,'body',bodyMarkup):bodyMarkup);card.append(body);{const changes=changeBlock(i,k,{pending:pendingChange(r)});if(changes)card.append(changes);}if(attention(r)&&r.status)card.append(el('p','hint item-status',r.status));
     if(domainReady&&!framed&&['127.0.0.1','localhost',localHost].includes(location.hostname)){
       const open=button('Open on the new address',()=>openReviewOnDomain(open));
       open.disabled=!session||expired;
@@ -1145,6 +1170,7 @@
         else card.append(copyableStep(i.command,i.kind==='action'?'Step':'Command',`Copy step for ${KIND_LABEL[i.kind]} #${i.id}`));
       }
     }
+    if(sentBack)card.append(sentBackReason(i));
     card.onpointerdown=e=>{if(!e.target.closest('button,input,textarea')){activeItem=key(r.role,i.id);renderPanel();}};
     const locked=busy||expired||!session?.can_respond||!!d.sent;
     let confirm=null;
@@ -1152,6 +1178,8 @@
     const responseHelp=el('p','subtle');
     const responseHint=()=>{
       if(d.action&&d.action!=='comment')return boardWorkTip(d.action);
+      if(sentBack)return 'This is waiting on the agent. Add a comment, or mark it Done if you changed your mind.';
+      if(responses.includes('send_back'))return 'A note on its own is sent as a comment, and the action stays open.';
       if(i.kind==='fyi')return 'Submit a note to send feedback and keep this FYI open.';
       if(i.setup)return 'Mark this done to skip it, or leave it open until the theme changes.';
       return 'Submit a note to send feedback to the agent and keep this open.';
@@ -1159,7 +1187,8 @@
     const changed=()=>{
       clearNotice();r.status='';r.attention=false;card.querySelector('.item-status')?.remove();persist();
       hint.textContent=L.noteError(i,d);hint.hidden=!hint.textContent;
-      state.textContent=r.changed?changeLabel:(d.action||d.choice)?'Queued':started?'Started':i.prior_answer?reopenedLabel:'Open';state.dataset.s=state.textContent;
+      state.textContent=r.changed?changeLabel:(d.action||d.choice)?'Queued':sentBack?'Sent back':started?'Started':i.prior_answer?reopenedLabel:'Open';
+      if(done)label.textContent=noteLabel();state.dataset.s=state.textContent;
       card.dataset.queued=String(!!(d.action||d.choice));clear.hidden=!(r.changed||d.action||d.choice);
       if(confirm)confirm.disabled=cannotConfirm();
       for(const b of card.querySelectorAll('.fyi-actions button'))b.setAttribute('aria-pressed',String(d.action===b.dataset.response));
@@ -1192,8 +1221,9 @@
       card.append(options);
     }
     if(i.resolution_note)card.append(fmt('p','',i.resolution_note,true));
-    const note=el('div','note'),label=el('label','',done?'Note (optional)':i.kind==='decision'&&!i.structured?'General comment / your answer (required)':'General comment'+(i.structured?' (required for Something else)':'')),text=el('textarea');text.id=`note-${i.id}`;label.htmlFor=text.id;text.value=d.note;text.disabled=locked;text.maxLength=4096;
-    const noteAction=()=>d.note.trim()||images(r).length?'comment':'';
+    const noteLabel=()=>sentBack?'Add a comment':d.action==='send_back'?'Why are you sending this back? (required)':'Note (optional)';
+    const note=el('div','note'),label=el('label','',done?noteLabel():i.kind==='decision'&&!i.structured?'General comment / your answer (required)':'General comment'+(i.structured?' (required for Something else)':'')),text=el('textarea');text.id=`note-${i.id}`;label.htmlFor=text.id;text.value=d.note;text.disabled=locked;text.maxLength=4096;
+    const noteAction=()=>d.note.trim()||images(r).length||anns(r).length?'comment':'';
     text.oninput=()=>{
       expandedKey=k;d.note=text.value;
       if(done&&(!d.action||d.action==='comment'))d.action=noteAction();
@@ -1225,6 +1255,8 @@
           }
           if(d.action==='dismiss'&&(d.note.trim()||anns(r).length||images(r).length))d.action='comment_and_dismiss';
           persist();
+          // Send back needs a reason, so put the person in the box that takes it.
+          if(d.action==='send_back'&&!L.valid(i,d)){expandedKey=k;render();document.getElementById('note-'+i.id)?.focus();return;}
           if(foldable(r)){
             if(settles(r))b.setAttribute('aria-pressed','true');
             settle(r,b,label);
@@ -1619,7 +1651,7 @@
     finished=true;generation++;stopWatching();
     try{window.close();}catch{}
     if(window.closed)return;
-    const main=el('main','wrap');main.tabIndex=-1;const section=el('section','confirmation');section.append(el('h1','','Actions sent — you can close this tab'),el('p','intro',`${acceptedCounts.answers} answers · ${acceptedCounts.comments} comments · ${acceptedCounts.dismissals} dismissals · ${acceptedCounts.completions} completions`+(acceptedCounts.starts?` · ${acceptedCounts.starts} started`:'')));const link=returnLink();if(link)section.append(link);main.append(section);document.body.replaceChildren(main);main.focus();
+    const main=el('main','wrap');main.tabIndex=-1;const section=el('section','confirmation');section.append(el('h1','','Actions sent — you can close this tab'),el('p','intro',`${acceptedCounts.answers} answers · ${acceptedCounts.comments} comments · ${acceptedCounts.dismissals} dismissals · ${acceptedCounts.completions} completions`+(acceptedCounts.starts?` · ${acceptedCounts.starts} started`:'')+(acceptedCounts.returns?` · ${acceptedCounts.returns} sent back`:'')));const link=returnLink();if(link)section.append(link);main.append(section);document.body.replaceChildren(main);main.focus();
   }
   async function submit(closeAfter=false){
     if(busy||answering||expired||finished||!session?.can_respond)return;
@@ -1656,15 +1688,17 @@
             if(p.action==='start')acceptedCounts.starts++;
             else if(p.action==='comment')acceptedCounts.comments++;
             else if(r.item.kind==='fyi')acceptedCounts.dismissals++;
+            else if(p.action==='send_back')acceptedCounts.returns++;
             else if(p.action==='answer')acceptedCounts.answers++;
             else if(!staysOpen)acceptedCounts.completions++;
-            if(!staysOpen){
+            const savedItem=result.item||result.receipt.item;
+            if((!staysOpen||savedItem.sent_back)&&!r.item.sent_back){
               const row=rowFor(r.role),kind=T.category(r.item.kind);
               if(row&&!r.item.deferred_at)row.open[kind]=Math.max(0,(row.open[kind]||0)-1);
+              if(row&&savedItem.sent_back)row.returned++;
             }
-            const savedItem=result.item||result.receipt.item;
             if(savedItem.revision>=r.item.revision)r.item=T.item(savedItem,r.item.definition);
-            discardImages(r);r.draft=draft();forgetEdit(r);r.recovery=false;delete r.elsewhere;r.status=p.action==='start'?'':p.action==='comment'?'Comment sent · still open':p.action==='dropped'?'Dropped':p.action==='done'?'Done':'Accepted';r.closed=!staysOpen;
+            discardImages(r);r.draft=draft();forgetEdit(r);r.recovery=false;delete r.elsewhere;r.status=p.action==='start'||p.action==='send_back'||savedItem.sent_back?'':p.action==='comment'?'Comment sent · still open':p.action==='dropped'?'Dropped':p.action==='done'?'Done':'Accepted';r.closed=!staysOpen;
           }else{
             failed=true;failureCount++;r.attention=true;r.status=result?.outcome==='invalid'?(r.item.setup&&result.error?result.error:'Could not save this response. Check it and try again.'):result?.outcome||'Result unconfirmed. Retry to confirm.';
             if(result?.outcome==='attachment_unavailable'){
@@ -1804,9 +1838,9 @@
     }
   }
   // Keyboard layer: one active card (J/K), single-key actions on it, page-wide submit.
-  const ACTION_LABEL={done:'Done',dropped:'Dropped',start:'Start it',comment:'Comment',dismiss:'Dismiss',comment_and_dismiss:'Comment and dismiss'};
-  const TIPS={done:'Mark done. The agent is notified.',dropped:'Drop this todo. The agent is notified.',start:'Tell the agent to start this todo. It stays open.',comment:'Send your note. The FYI stays open.',dismiss:'Close silently. No message is sent.',comment_and_dismiss:'Send your note and close the FYI'};
-  const TAB_TIPS={decision:'Choices the agent needs from you',fyi:'Updates to acknowledge, comment on or dismiss',action:'Steps for you to run, then mark done',todo:'Team work to start, finish or drop',task:'Tracked work and release evidence',other:'Items with custom types'};
+  const ACTION_LABEL={done:'Done',send_back:'Send back',dropped:'Dropped',start:'Start it',comment:'Comment',dismiss:'Dismiss',comment_and_dismiss:'Comment and dismiss'};
+  const TIPS={done:'Mark done. The agent is notified.',send_back:'Send this back with your reason. It is not marked done.',dropped:'Drop this todo. The agent is notified.',start:'Tell the agent to start this todo. It stays open.',comment:'Send your note. The FYI stays open.',dismiss:'Close silently. No message is sent.',comment_and_dismiss:'Send your note and close the FYI'};
+  const TAB_TIPS={decision:'Choices the agent needs from you',fyi:'Updates to acknowledge, comment on or dismiss',action:'Steps for you to run, then mark done or send back',todo:'Team work to start, finish or drop',task:'Tracked work and release evidence',other:'Items with custom types'};
   const positionLabel=()=>tab==='decision'?'Question':KIND_LABEL[tab];
   function roll(node,value){
     const previous=node.querySelector('.roll-value')?.textContent;
@@ -2097,7 +2131,7 @@
       const subject=el('span','hit-subject'),num=el('span','hit-num','#'+hit.id);
       subject.append(num,hit.subject);
       const meta=el('span','hit-meta');
-      meta.append(el('span','hit-state',hit.resolved?'Resolved':'Open'),` · ${hit.board_title}${hit.board_archived?' (archived)':''}`);
+      meta.append(el('span','hit-state',hit.resolved?'Resolved':hit.sent_back?'Sent back':'Open'),` · ${hit.board_title}${hit.board_archived?' (archived)':''}`);
       b.append(subject,meta);
       b.onclick=()=>openHit(hit);
       li.append(b);return li;

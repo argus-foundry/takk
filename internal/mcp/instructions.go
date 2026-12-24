@@ -20,6 +20,7 @@ Core rules:
 - Keep every string value plain: do not put a double quote inside a subject, body or option text (write 'real product' or use curly quotes), because one unescaped double quote makes the whole call unparseable. Escape a newline in a body as \n.
 - On an action, set fields.blocking to true or false. A trigger on a blocking action only describes the condition; on a non-blocking one the item waits until the trigger is met.
 - Never use board_resolve to answer your own decision. The human's answer resolves it.
+- A sent-back action (its notice says SENT BACK, the item carries sent_back) was NOT done: the human could not or would not do the step. Read the reason, then rewrite it with board_update, post a replacement and dismiss it, or resolve it as done only if you completed the work another way. Never treat it as done.
 - Read answers with board_answers and recover full feedback with board_receipt. Fetch relevant images with board_receipt_attachment before calling board_acknowledge with the notice ids you handled.`
 
 const staleNotice = "These instructions were fixed when this session started. The human can change kinds at any time in Settings, and a board can enable a different set, so call board_kinds if unsure: the list may have changed."

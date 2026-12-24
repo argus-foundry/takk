@@ -109,7 +109,7 @@ func (s *Service) importItem(ctx context.Context, tx *sql.Tx, a access, input Im
 		return Item{}, Kind{}, false, err
 	}
 	state, ok := kind.state(i.State)
-	if !ok || state.Terminal != i.Terminal {
+	if !ok || state.Terminal != i.Terminal || state.AwaitsAgent != (i.SentBack != nil) {
 		return Item{}, Kind{}, false, fmt.Errorf("%w: state does not match kind version", ErrInvalid)
 	}
 	if i.Revision == 0 {

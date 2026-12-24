@@ -288,17 +288,40 @@ func writeNotice(ctx context.Context, tx *sql.Tx, boardID int64, feedback []acce
 func feedbackSummary(entries []acceptedFeedback) string {
 	var summary strings.Builder
 	for _, f := range entries {
-		status := f.ref.Result
-		if status == "commented" {
+		status, noteLimit := f.ref.Result, 96
+		switch {
+		case status == "sent_back":
+			// The reason is what the agent acts on, so it gets more room.
+			status, noteLimit = "SENT BACK, NOT done", 512
+		case status == "commented" && f.sentBack:
+			status = "commented (still sent back, NOT done)"
+		case status == "commented":
 			status = "commented (still open)"
 		}
 		fmt.Fprintf(&summary, "Item %d %s (%s): %s\n", f.ref.ItemID, status, f.ref.Action, boardUTF8Prefix(f.subject, 128))
 		if f.ref.AttachmentCount > 0 {
 			fmt.Fprintf(&summary, "Attached images: %d\n", f.ref.AttachmentCount)
 		}
-		if f.note != "" {
-			fmt.Fprintln(&summary, boardUTF8Prefix(f.note, 96))
+		if f.ref.Result != "sent_back" {
+			if f.note != "" {
+				fmt.Fprintln(&summary, boardUTF8Prefix(f.note, noteLimit))
+			}
+			continue
 		}
+		if f.note != "" {
+			short := boardUTF8Prefix(f.note, noteLimit)
+			fmt.Fprintf(&summary, "Reason: %s\n", short)
+			if short != f.note {
+				fmt.Fprintln(&summary, "The reason is shortened; read all of it with board_receipt.")
+			}
+		}
+		if f.annotations > 0 {
+			fmt.Fprintf(&summary, "Annotations: %d; read them with board_receipt.\n", f.annotations)
+		}
+		if f.note == "" && f.annotations == 0 {
+			fmt.Fprintln(&summary, "The reason is in the images; read them with board_receipt.")
+		}
+		fmt.Fprintln(&summary, "The action waits for you: rewrite, replace or resolve it. Never treat it as done.")
 	}
 	return summary.String()
 }

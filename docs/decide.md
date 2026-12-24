@@ -8,7 +8,7 @@ The **🔍** button at the right of the header, on every board, opens a search b
 
 ## Empty boards
 
-A board with nothing open, counting deferred items as open, is folded away. The bottom of the rail has a small **Show empty boards** switch with the number of folded boards beside it. Turn it on to show those boards in their usual place, and off to fold them again. The choice is remembered in this browser for the whole installation. The board you have open always stays in the rail, and a parent board stays as a heading while any of its child boards is shown. Those headings are not counted in N. A board comes back as soon as something is posted to it.
+A board with nothing open, counting deferred and sent-back items as open, is folded away. The bottom of the rail has a small **Show empty boards** switch with the number of folded boards beside it. Turn it on to show those boards in their usual place, and off to fold them again. The choice is remembered in this browser for the whole installation. The board you have open always stays in the rail, and a parent board stays as a heading while any of its child boards is shown. Those headings are not counted in N. A board comes back as soon as something is posted to it.
 
 ## Board toolbar
 
@@ -17,6 +17,12 @@ The row under a board's counts holds its item type tabs and, at the right end, t
 - **Show deferred (N)** appears only while the board has a deferred item, or while deferred items are shown so you can hide them again. The `D` shortcut does nothing on a board with none.
 - **Show history** is in the **⋯** menu, and changes to **Hide history** while history is open. It is offered once the board has finished items.
 - Use the arrow keys, Home and End to move through the menu. Escape, Tab or a click elsewhere closes it.
+
+## Send an action back
+
+An action card has two buttons: **Done** (key `1`) and **Send back** (key `2`). Use **Send back** when you cannot or will not do the step, and say why with a note, an annotation or a reply image. A reason is required.
+
+The agent is told the action was sent back, was not done, and why. The card stays on the board as **Sent back** with your reason, and stops counting as waiting on you. It comes back as open and unread when the agent updates it. If you change your mind, mark it **Done**. A note sent on its own is still a comment and leaves the action open.
 
 ## Edited items
 

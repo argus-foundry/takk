@@ -4,6 +4,17 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Added
+
+- Actions have a **Send back** button next to **Done**, for a step you cannot or will not do. It needs a reason (a note, annotation or image). The agent is told the action was not done and why. The card stays on the board as **Sent back**, stops counting as waiting on you, and returns to open and unread when the agent updates it.
+- Sent-back actions appear in items as `sent_back`, in counts as `returned` (and not in `open`, `ready` or `deferred`), and in feedback as the result `sent_back`.
+
+### Changed
+
+- Open actions move to version 2 of the action kind on upgrade, so they get the button too. Their content and revision do not change.
+- The database format is newer: an earlier release cannot open it after the upgrade. Back up the data directory first if you may need to roll back.
+- Hosts that map action states, results or counts themselves need to handle `sent_back` and `returned` before they upgrade.
+
 ## [1.14.0] - 2026-12-23
 
 ### Added

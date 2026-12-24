@@ -21,6 +21,7 @@ type (
 	PostInput         = board.PostInput
 	UpdateInput       = board.UpdateInput
 	ItemCounts        = board.ItemCounts
+	SentBack          = board.SentBack
 	Counts            = board.Counts
 	Snapshot          = board.Snapshot
 	Role              = board.Role

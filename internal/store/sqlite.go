@@ -311,4 +311,9 @@ CREATE INDEX reply_attachments_expiry ON reply_attachments(expires_at) WHERE act
 `, `
 ALTER TABLE reply_attachments ADD COLUMN agent_media_type TEXT;
 ALTER TABLE reply_attachments ADD COLUMN agent_data BLOB;
+`, `
+-- Action version 2 only adds to version 1, so open actions move to it and can
+-- be sent back. Revision, content and read state are unchanged.
+UPDATE items SET kind_version=2, payload=json_set(payload,'$.kind_version',2)
+WHERE kind='action' AND kind_version=1 AND terminal=0;
 `}

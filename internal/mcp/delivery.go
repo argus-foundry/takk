@@ -49,7 +49,7 @@ type imageInput struct {
 func addDeliveryTools(server toolServer, service *board.Service) {
 	addTool(server, "board_answers", "Pull pending human answers and feedback, plus board event updates. Save the event cursor for the next poll. "+
 		"If more is true, continue from the returned cursor. If resnapshot is true, use board_list for a fresh snapshot and cursor. "+
-		"A comment can leave the item open. Read board_receipt for notes, annotations and image attachments. Fetch relevant images before acknowledging each handled notice with board_acknowledge.",
+		"A comment can leave the item open. SENT BACK means an action was not done and is waiting on you: never treat it as done. Read board_receipt for notes, annotations and image attachments. Fetch relevant images before acknowledging each handled notice with board_acknowledge.",
 		func(ctx context.Context, cred board.Credential, in answersInput) (answersOutput, error) {
 			return answers(ctx, service, cred, in)
 		})
@@ -59,6 +59,7 @@ func addDeliveryTools(server toolServer, service *board.Service) {
 			return acknowledgeOutput{Acknowledged: count}, err
 		})
 	addTool(server, "board_receipt", "Read full feedback using board_id and the principal_id and action_id from a notice. Review each annotation. "+
+		"A result of sent_back means the action was not done: the note, annotations and images are the reason. "+
 		"Deletion suggestions leave the item text intact. Fetch attached images with board_receipt_attachment.",
 		func(ctx context.Context, cred board.Credential, in receiptInput) (board.Receipt, error) {
 			return service.GetReceipt(ctx, cred, in.BoardID, in.PrincipalID, in.ActionID)
