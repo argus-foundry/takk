@@ -50,11 +50,12 @@ func TestDecideBlocking(t *testing.T) {
 				stuck := create("Stuck release")
 				post(stuck, "decision", "Pick a region", false)
 				// Blockers are posted last, so their place at the top is not their age.
-				plain := []int64{post(stuck, "action", "Tidy the logs", false), post(stuck, "action", "Rename the job", false)}
+				plain := []int64{post(stuck, "action", "Tidy the logs", false), post(stuck, "action", "Rename the job", false),
+					post(stuck, "action", "Archive the reports", false), post(stuck, "action", "Label the servers", false)}
 				blockers := []int64{post(stuck, "action", "Grant deploy access", true), post(stuck, "action", "Approve the purchase", true)}
 				custom := create("Custom checks")
+				note := post(custom, "local/note", "Quiet note", true)
 				check := post(custom, "local/check", "Sign the form", true)
-				post(custom, "local/note", "Quiet note", true)
 
 				body := f.rest(t, f.client, "POST", "/api/v1/human-tickets", f.human, "", 201, args{"board_ids": ids})
 				fragment := url.Values{"ticket": {decode[struct{ Ticket string }](t, body).Ticket}}
@@ -62,7 +63,7 @@ func TestDecideBlocking(t *testing.T) {
 					"launch": f.origin + "/decide#" + fragment.Encode(), "browser": browser, "width": width,
 					"admin": f.admin, "human": f.human,
 					"calm": calm.ID, "stuck": stuck.ID, "custom": custom.ID,
-					"plain": plain, "blockers": blockers, "check": check,
+					"plain": plain, "blockers": blockers, "check": check, "note": note,
 				})
 			})
 		}

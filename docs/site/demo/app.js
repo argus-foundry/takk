@@ -642,8 +642,8 @@
   }
   const total=row=>Object.entries(row.open).reduce((sum,[kind,count])=>sum+(kind==='task'?0:count),0);
   // What waits on the person. Quiet kinds (todos), the host's tasks, deferred and sent-back items do not.
-  const waiting=row=>Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&!r.item.deferred_at&&!r.item.sent_back&&
-    !r.item.definition?.quiet&&r.item.kind!=='todo'&&r.item.kind!==T.taskKind);
+  const asks=r=>!r.item.deferred_at&&!r.item.sent_back&&!r.item.definition?.quiet&&r.item.kind!=='todo'&&r.item.kind!==T.taskKind;
+  const waiting=row=>Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&asks(r));
   const firstBoard=()=>rows.find(row=>waiting(row).length)||rows.find(row=>total(row)>0)||rows.find(row=>row.returned>0)||rows.find(row=>row.deferred>0)||rows.find(row=>row.tasks>0)||rows.find(row=>row.mode==='onboarding');
   const hasWork=row=>total(row)>0||row.deferred>0||row.tasks>0||row.returned>0;
   const selectableRows=()=>rows.filter(row=>row.board_id===selected||hasWork(row));
@@ -667,7 +667,7 @@
   const itemsLeft=row=>waiting(row).filter(r=>!settles(r)).length;
   // Blockers are part of "items left": an agent is stuck until the person acts.
   const blockersOf=row=>waiting(row).filter(r=>r.item.blocking&&!settles(r));
-  const urgent=r=>!!r.item.blocking&&!r.item.deferred_at;
+  const urgent=r=>!!r.item.blocking&&asks(r);
   // A warning-colour pill with an icon, so it never relies on colour alone.
   function blockingMark(tag,cls,text){
     const mark=el(tag,`blocking-mark ${cls}`),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),shape=document.createElementNS(svg.namespaceURI,'path');
@@ -1449,7 +1449,18 @@
     }
     return retained;
   }
-  function preserveView(renderUpdate){
+  // The card being read: the focused one if it is on screen, else the first one there that did not just change.
+  function readingCard(focused,changed){
+    const scroller=boardScroller(),bar=$('main').querySelector('.toolbar');
+    const top=scroller.getBoundingClientRect().top+(bar?.offsetHeight||0),bottom=Math.min(innerHeight,scroller.getBoundingClientRect().bottom);
+    const visible=card=>{const box=card.getBoundingClientRect();return box.bottom>top&&box.top<bottom;};
+    const own=focused?.closest('#main .decision[data-key]');
+    if(own&&visible(own))return own;
+    if(scroller.scrollTop<=0)return null;
+    const shown=cards().filter(visible);
+    return shown.find(card=>!changed?.has(card.dataset.key))||shown[0]||null;
+  }
+  function preserveView(renderUpdate,changed){
     const focused=document.activeElement;
     const root=focused?.closest('[data-role], .decision[data-key], .receipt[data-key], .task-card, #main, #annotation-panel, #sheet-content');
     const rootID=root?.id;
@@ -1460,10 +1471,13 @@
     const caret=typeof focused?.selectionStart==='number'?[focused.selectionStart,focused.selectionEnd,focused.selectionDirection]:null;
     const offsets=[$('desktop-list'),$('phone-list'),$('annotation-panel'),$('sheet-content'),boardScroller()]
       .map(node=>[node,node.scrollLeft,node.scrollTop]);
-    const anchor=focused?.closest('#main .decision[data-key]')||(boardScroller().scrollTop>0?activeCard():null);
-    const anchorTop=anchor?.getBoundingClientRect().top,held=new Set(cards().map(card=>card.dataset.key));
+    // Hold the focused control itself: its card can grow above it when it is edited.
+    const anchor=readingCard(focused,changed),typing=!!anchor?.contains(focused);
+    const anchorTop=(typing?focused:anchor)?.getBoundingClientRect().top;
+    const order=cards().map(card=>card.dataset.key);
     renderUpdate();
-    if(focused&&!focused.isConnected){
+    // A node moved to a new place stays connected but loses the focus.
+    if(focused&&(!focused.isConnected||document.activeElement===document.body)){
       const updatedRoot=rootID?$(rootID):role?$(navID).querySelector(`button[data-role="${role}"]`):record?$('main').querySelector(`.receipt[data-key="${record}"]`):null;
       const tab=focused.dataset.tab,action=focused.dataset.act,field=focused.dataset.field;
       const attr=(name,value)=>`[data-${name}="${CSS.escape(value)}"]`;
@@ -1480,9 +1494,12 @@
       if(caret&&typeof replacement?.selectionStart==='number')replacement.setSelectionRange(...caret);
     }
     for(const [node,left,top] of offsets)if(node.scrollLeft!==left||node.scrollTop!==top)node.scrollTo({left,top,behavior:'instant'});
-    // A new blocker goes to the top; the card being read stays where it was on screen.
-    const now=anchor?cards():[],at=now.findIndex(card=>card.dataset.key===anchor?.dataset.key);
-    if(at>0&&now.slice(0,at).some(card=>!held.has(card.dataset.key)))boardScroller().scrollBy({top:now[at].getBoundingClientRect().top-anchorTop,behavior:'instant'});
+    // Blockers go to the top; when cards change places, the one being read stays where it was on screen.
+    const now=anchor?cards():[],card=now.find(c=>c.dataset.key===anchor?.dataset.key);
+    if(card&&now.map(c=>c.dataset.key).join()!==order.join()){
+      const held=typing&&card.contains(document.activeElement)?document.activeElement:card;
+      boardScroller().scrollBy({top:held.getBoundingClientRect().top-anchorTop,behavior:'instant'});
+    }
   }
   function flagLiveEdit(r,revision){
     const d=r.draft;
@@ -1667,7 +1684,7 @@
     }
     persist();
     if(paint){
-      if(live)preserveView(()=>render(changed));else render();
+      if(live)preserveView(()=>render(changed),changed);else render();
     }
     return changed;
   }
@@ -2360,7 +2377,7 @@
         if(archivedTarget)message(`${archivedTarget.name} is archived. Restore it from Archived boards to review it.`);
         if(focusItem&&revealFocus(focus))focusHistory=0;
       }else if(wasExpired)render();
-      else if(changed)preserveView(()=>render(changed));
+      else if(changed)preserveView(()=>render(changed),changed);
     }catch(e){
       busy=false;
       if(!session||expired)expire();

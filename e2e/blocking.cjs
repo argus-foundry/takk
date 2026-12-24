@@ -85,6 +85,16 @@ async function post(page, board, subject, blocking = true) {
   assert.equal(response.status(), 201, await response.text());
   return response.json();
 }
+// An agent changes whether an existing action is blocking.
+async function setBlocking(page, item, blocking) {
+  const current = await (await api(page, "GET", `/items/${item}`, fixture.admin)).json();
+  const response = await api(page, "PATCH", `/items/${item}`, fixture.admin, { expected_revision: current.revision, fields: { blocking } });
+  assert.equal(response.status(), 200, await response.text());
+}
+const scroller = phone ? "#board-scroll" : "#board-scroll .board-column";
+const top = async locator => (await locator.boundingBox()).y;
+const held = async (locator, before, what) => assert.ok(Math.abs(await top(locator) - before) <= 2, `${what} moved from ${before} to ${await top(locator)}`);
+
 // Closes an item from outside the page.
 async function resolve(page, board, item) {
   const current = await (await api(page, "GET", `/items/${item}`, fixture.human)).json();
@@ -183,8 +193,53 @@ async function main() {
     await resolve(page, fixture.stuck, arrived.id);
     await expectHeader(page, 2);
     await expectRows(page, 0, 2, 1);
+    // So does an existing action that becomes blocking.
+    const last = fixture.plain[fixture.plain.length - 1];
+    let at = await top(writing);
+    await setBlocking(page, last, true);
+    await expectHeader(page, 3);
+    await held(writing, at, "the card being written on");
+    await setBlocking(page, last, false);
+    await expectHeader(page, 2);
     await writing.fill("");
-    await writing.blur();
+
+    // And the card being written on, when it is the one that becomes blocking.
+    const own = card(page, last).locator("textarea");
+    await own.scrollIntoViewIfNeeded();
+    await own.fill("mid sentence");
+    await setBlocking(page, last, true);
+    await expectHeader(page, 3);
+    // The edit opens its comparison above the textarea, so it may shift, but it stays on screen.
+    const box = await own.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, `its own textarea left the screen: ${box.y}`);
+    assert.equal(await own.evaluate(n => n === document.activeElement && n.value), "mid sentence");
+    await setBlocking(page, last, false);
+    await expectHeader(page, 2);
+    await own.fill("");
+    await own.blur();
+
+    // A reader who only scrolled keeps the card in view, not the keyboard-selected one.
+    const reading = card(page, fixture.plain[1]);
+    // The keyboard-selected card is a blocker, above where the new one will land.
+    await card(page, fixture.blockers[0]).locator("h2").click();
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.locator(scroller).evaluate((node, id) => {
+      const target = document.getElementById("decision-" + id);
+      node.scrollTop += target.getBoundingClientRect().top - node.getBoundingClientRect().top - 90;
+    }, fixture.plain[1]);
+    at = await top(reading);
+    const second = await post(page, fixture.stuck, "Renew the licence");
+    await expectHeader(page, 3);
+    await held(reading, at, "the card being read");
+    await resolve(page, fixture.stuck, second.id);
+    await expectHeader(page, 2);
+
+    // The header button keeps the keyboard focus through a live update elsewhere.
+    await jump(page).focus();
+    await post(page, fixture.calm, "Water the plants", false);
+    await until(page, () => page.locator(`#desktop-nav .rail-row[data-role="${fixture.calm}"]`).getAttribute("aria-label").then(label => /2 actions/.test(label)), true, "arrival elsewhere");
+    assert.equal(await jump(page).evaluate(n => n === document.activeElement), true, "header button focus");
+    await jump(page).blur();
 
     // Deferred blockers do not count, even while shown.
     await card(page, fixture.blockers[1]).locator("h2").click();
@@ -221,6 +276,8 @@ async function main() {
     assert.deepEqual(await tabMarks(page), { other: "1 blocking" });
     await jump(page).click();
     await page.locator('[data-tab="other"][aria-selected="true"]').waitFor();
+    // The quiet note is older but is no blocker, so it does not lead.
+    assert.deepEqual(await cardIDs(page), [fixture.check, fixture.note]);
     await until(page, () => page.evaluate(() => document.activeElement?.id), `decision-${fixture.check}`, "focus");
     await resolve(page, fixture.custom, fixture.check);
 
