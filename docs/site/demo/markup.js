@@ -7,7 +7,7 @@ globalThis.BoardDecisions = (() => {
     const options=item.fields?.[transition?.options_field]||item.structured;
     const needsNote=draft.choice==='other'||!!(draft.choice&&options?.require_alternate_note&&draft.choice!==options.recommended);
     if(!draft.note.trim()&&(needsNote||(transition?.require_feedback||transition?.feedback==='comment')&&!(draft.annotations||[]).length&&!draft.images?.length)){
-      return 'Add a note to send this response (up to 4 KiB).';
+      return draft.action==='send_back'?'Add a reason to send this back: a note, annotation or image.':'Add a note to send this response (up to 4 KiB).';
     }
     return '';
   }
@@ -27,7 +27,11 @@ globalThis.BoardDecisions = (() => {
       return !transition.require_feedback&&transition.feedback!=='comment'||!!draft.note.trim()||!!a.length||images;
     }
     if(item.kind==='decision'&&!draft.choice&&draft.action==='comment')return !!draft.note.trim()||!!a.length||images;
-    if(isCompletion(item.kind))return !a.length&&(draft.action==='comment'?!!draft.note.trim()||images:!item.started_at&&(item.kind==='todo'?['done','dropped','start']:['done']).includes(draft.action));
+    if(isCompletion(item.kind)){
+      if(draft.action==='comment')return !!draft.note.trim()||!!a.length||images;
+      if(a.length&&!transition.allow_annotations)return false;
+      return !item.started_at&&(item.kind==='todo'?['done','dropped','start']:['done','send_back']).includes(draft.action);
+    }
     if(item.kind==='fyi')return ['comment','dismiss','comment_and_dismiss'].includes(draft.action)&&(draft.action==='dismiss'?!a.length:(!!draft.note.trim()||!!a.length||images));
     if (draft.choice === 'other') return !!draft.note.trim();
     return !!item.structured?.options.some(option => option.id === draft.choice);
@@ -758,7 +762,7 @@ globalThis.BoardDecisions = (() => {
   const TABS=['decision','fyi','action','todo','task','other'];
   const isCompletion=kind=>kind==='action'||kind==='todo';
   // Bands: 0 blocking actions, 1 decisions/FYIs/ready non-blocking actions, 2 pending items and todos. Ascending id inside a band.
-  function band(item){if(item.kind==='todo'||item.trigger_pending)return 2;return item.kind==='action'&&item.blocking?0:1;}
+  function band(item){if(item.kind==='todo'||item.trigger_pending||item.sent_back)return 2;return item.kind==='action'&&item.blocking?0:1;}
   function order(items){return [...items].sort((a,b)=>band(a)-band(b)||a.id-b.id);}
   function cycleTab(tab,direction,hasOpen){
     const at=TABS.indexOf(tab),size=TABS.length;

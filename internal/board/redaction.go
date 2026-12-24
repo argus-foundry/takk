@@ -31,6 +31,7 @@ func (s *Service) redactChange(ctx context.Context, tx *sql.Tx, a access, i Item
 	// Imported item annotations have no source revision. Their text can
 	// survive edits to the live item and be copied into newer receipts.
 	redactAnnotationSources(i.Annotations, &i.AnnotationSourcesRedacted)
+	redactSentBack(i.SentBack, i.RedactedThroughRevision)
 	if err := s.saveItem(ctx, tx, a, i, expected, "change_redacted", now); err != nil {
 		return Item{}, err
 	}
@@ -57,6 +58,17 @@ func redactPriorAnswer(prior *PriorAnswer, through int64) bool {
 	}
 	prior.ChoiceLabel = ""
 	return true
+}
+
+// redactSentBack removes text and image references copied from covered revisions.
+// The person's own note stays, as it does in receipts.
+func redactSentBack(sent *SentBack, through int64) bool {
+	if sent == nil || sent.Revision > through {
+		return false
+	}
+	changed := len(sent.AttachmentIDs) != 0
+	sent.AttachmentIDs = nil
+	return redactAnnotationSources(sent.Annotations, &sent.AnnotationSourcesRedacted) || changed
 }
 
 func redactAnnotationSources(annotations []Annotation, marked *bool) bool {
@@ -99,6 +111,7 @@ func redactReceipts(ctx context.Context, tx *sql.Tx, i Item) error {
 			through := i.RedactedThroughRevision
 			changed := redactPriorAnswer(receipt.Item.PriorAnswer, through)
 			changed = redactAnnotationSources(receipt.Item.Annotations, &receipt.Item.AnnotationSourcesRedacted) || changed
+			changed = redactSentBack(receipt.Item.SentBack, through) || changed
 			covered := receipt.OriginalRevision <= through || receipt.Item.Revision > 0 && receipt.Item.Revision <= through
 			if covered {
 				changed = redactAnnotationSources(receipt.Annotations, &receipt.AnnotationSourcesRedacted) || changed
@@ -180,7 +193,8 @@ func redactNotices(ctx context.Context, tx *sql.Tx, i Item) error {
 			if receipt.ItemRedacted {
 				subject = "Previous version redacted"
 			}
-			entries = append(entries, acceptedFeedback{ref: ref, subject: subject, note: receipt.Note})
+			entries = append(entries, acceptedFeedback{ref: ref, subject: subject, note: receipt.Note,
+				annotations: len(receipt.Annotations), sentBack: receipt.Item.SentBack != nil})
 		}
 		if affected {
 			notice.Summary = feedbackSummary(entries)

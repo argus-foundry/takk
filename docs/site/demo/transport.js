@@ -30,12 +30,12 @@ globalThis.DecideAPI = (() => {
       setup,
       definition: kind,
       structured: raw.kind === 'decision' ? fields.options : undefined,
-      blocking: fields.blocking,
+      blocking: fields.blocking && !raw.sent_back,
       trigger: fields.trigger,
       trigger_pending: fields.trigger_pending,
       command: fields.command,
       resolution_note: raw.note,
-      transitions: (kind?.transitions || []).filter(t => t.from === raw.state && t.roles.includes('human') && (!setup || t.key === 'done' && raw.subject === THEME_CARD || !['start', 'done', 'dropped'].includes(t.key))),
+      transitions: (kind?.transitions || []).filter(t => t.from === raw.state && t.roles.includes('human') && (!setup || t.key === 'done' && raw.subject === THEME_CARD || !['start', 'done', 'dropped', 'send_back'].includes(t.key))),
     };
   }
 
@@ -132,7 +132,7 @@ globalThis.DecideAPI = (() => {
       const task_owner = taskOwner(external_key);
       rows.push({ board_id: role, name: title || name, parent_board_id: task_owner ? 0 : parent_board_id, sort_order, mode, task_owner, open, external_key,
         tasks: (tasks?.open || 0) + (tasks?.deferred || 0), deferred: counts.deferred - (tasks?.deferred || 0),
-        closed: counts.closed - (tasks?.closed || 0) });
+        closed: counts.closed - (tasks?.closed || 0), returned: counts.returned || 0 });
       cursors.set(role, cursor);
     }
     return {

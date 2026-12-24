@@ -64,7 +64,7 @@ func (s *Service) GetItem(ctx context.Context, cred Credential, itemID int64) (I
 }
 
 func setAttention(i *Item, k Kind) {
-	i.AttentionUnread = !i.Terminal && !i.Read && i.DeferredAt == nil && !k.Quiet &&
+	i.AttentionUnread = !i.Terminal && i.SentBack == nil && !i.Read && i.DeferredAt == nil && !k.Quiet &&
 		!((i.Kind == "action" || i.Kind == "todo") && fieldBool(i.Fields, "trigger_pending"))
 }
 
@@ -392,7 +392,7 @@ func (s *Service) update(ctx context.Context, cred Credential, id, expected int6
 		k := current
 		existing := i.Fields
 		if rekind {
-			if i.StartedAt != nil || i.State != current.Initial {
+			if i.StartedAt != nil || i.State != current.Initial && i.SentBack == nil {
 				return Item{}, ErrInvalid
 			}
 			k, err = s.enabledKind(ctx, tx, b, input.Kind)
@@ -447,6 +447,11 @@ func (s *Service) update(ctx context.Context, cred Credential, id, expected int6
 			if err := reopen(ctx, tx, &i, before, k); err != nil {
 				return Item{}, err
 			}
+		}
+		// The agent has answered a send back, so the item waits on the person again.
+		if i.SentBack != nil {
+			i.State, i.SentBack, i.Read, i.DeferredAt = k.Initial, nil, false, nil
+			material = true
 		}
 		now := time.Now().UTC()
 		if material {
@@ -629,6 +634,10 @@ func (s *Service) changeAttention(ctx context.Context, cred Credential, id, expe
 		if i.Terminal {
 			return Item{}, ErrClosed
 		}
+		// Deferring would hide it from the agent it is waiting on.
+		if op == "deferred" && i.SentBack != nil {
+			return Item{}, fmt.Errorf("%w: a sent-back item is waiting on its agent and cannot be deferred", ErrInvalid)
+		}
 		now := time.Now().UTC()
 		if !apply(&i, now) {
 			return i, nil
@@ -765,7 +774,7 @@ func countItems(ctx context.Context, tx *sql.Tx, boardID int64) (Counts, error) 
 	for rows.Next() {
 		var key string
 		var c ItemCounts
-		if err := rows.Scan(&key, &c.Open, &c.Deferred, &c.Closed, &c.Unread, &c.Ready); err != nil {
+		if err := rows.Scan(&key, &c.Open, &c.Deferred, &c.Closed, &c.Unread, &c.Ready, &c.Returned); err != nil {
 			return counts, err
 		}
 		counts.addKind(key, c)

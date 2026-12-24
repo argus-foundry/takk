@@ -41,6 +41,9 @@ type Field struct {
 type State struct {
 	Key      string `json:"key"`
 	Terminal bool   `json:"terminal,omitempty"`
+	// AwaitsAgent marks an unresolved state where a person has handed the item
+	// back. Entering it records Item.SentBack. Only built-in kinds use it.
+	AwaitsAgent bool `json:"awaits_agent,omitempty"`
 }
 
 type Feedback string
@@ -190,7 +193,7 @@ func (k Kind) validate() error {
 	}
 	states := map[string]State{}
 	for _, state := range k.States {
-		if !kindPart.MatchString(state.Key) || states[state.Key].Key != "" {
+		if !kindPart.MatchString(state.Key) || states[state.Key].Key != "" || state.AwaitsAgent {
 			return invalid("state")
 		}
 		states[state.Key] = state
@@ -249,7 +252,7 @@ func presetVersion(key string) int {
 	case "todo":
 		return 3
 	case "action":
-		return 1
+		return 2
 	default:
 		return 0
 	}
@@ -297,6 +300,19 @@ func presets(key string, version int) (Kind, bool) {
 		if key == "action" {
 			k.Label, k.Purpose = "Action", builtinGuidance["action"]
 			k.Fields = append(k.Fields, Field{Key: "blocking", Label: "Blocking", Type: FieldBoolean, Required: true}, Field{Key: "command", Label: "Command", Type: FieldText, MaxBytes: 16384})
+			// Version 2 only adds to version 1; a schema migration repins open actions.
+			if version >= 2 {
+				k.Transitions[len(k.Transitions)-1].AllowAnnotations = true
+				k.States = append(k.States, State{Key: "returned", AwaitsAgent: true})
+				returnedDone := k.Transitions[len(k.Transitions)-1]
+				returnedDone.From = "returned"
+				k.Transitions = append(k.Transitions,
+					Transition{Key: "send_back", From: "open", To: "returned", Roles: human, Feedback: FeedbackTransition, AllowAnnotations: true, RequireFeedback: true},
+					comment("returned"), returnedDone,
+					// Lets the agent replace a sent-back action without recording it as done.
+					Transition{Key: "dismiss", From: "returned", To: "resolved", Roles: assignedWorker, Feedback: FeedbackTransition,
+						SilentRoles: nonHuman, AgentAuthorOrAssigneeOnly: true})
+			}
 		} else {
 			k.Label, k.Purpose = "Todo", builtinGuidance["todo"]
 			if version >= 2 {

@@ -80,7 +80,7 @@ var demoItems = []PostInput{
 			"recommended":"gradual","reason":"A gradual rollout limits the impact of problems."
 		}`)}},
 	{Kind: "fyi", Subject: "The trial is ready", Body: "An FYI shares information. Mark it read when you have seen it."},
-	{Kind: "action", Subject: "Check the sample build", Body: "An action asks you to complete a specific step and report the outcome.",
+	{Kind: "action", Subject: "Check the sample build", Body: "An action asks you to complete a specific step. Mark it Done, or Send it back with the reason you cannot.",
 		Fields: map[string]json.RawMessage{"blocking": json.RawMessage("false")}},
 	{Kind: "todo", Subject: "Write up what you learned", Body: "A todo tracks work you can start now or defer until later."},
 }

@@ -164,6 +164,25 @@ type Item struct {
 	RedactedThroughRevision int64 `json:"redacted_through_revision,omitempty"`
 	// PriorAnswer is the answer a reopened decision had before its author revised it.
 	PriorAnswer *PriorAnswer `json:"prior_answer,omitempty"`
+	// SentBack is set while a person has handed the item back to its agent. The
+	// work was not done, and the item does not wait on a person.
+	SentBack *SentBack `json:"sent_back,omitempty"`
+}
+
+// SentBack records why a person handed an item back. An authored edit or a
+// resolution removes it; the receipt keeps the history.
+type SentBack struct {
+	ActionID    string `json:"action_id"`
+	PrincipalID string `json:"principal_id"`
+	// Revision is the item revision the person sent back.
+	Revision    int64        `json:"revision"`
+	By          string       `json:"by"`
+	Note        string       `json:"note,omitempty"`
+	Annotations []Annotation `json:"annotations,omitempty"`
+	// AttachmentIDs name the reply images kept with the receipt.
+	AttachmentIDs             []string  `json:"attachment_ids,omitempty"`
+	At                        time.Time `json:"at"`
+	AnnotationSourcesRedacted bool      `json:"annotation_sources_redacted,omitempty"`
 }
 
 // PriorAnswer summarizes a human answer to an earlier version of a decision.
@@ -265,6 +284,8 @@ type ItemCounts struct {
 	Closed   int `json:"closed"`
 	Unread   int `json:"unread"`
 	Ready    int `json:"ready"`
+	// Returned counts sent-back items. They are unresolved but in no other count.
+	Returned int `json:"returned"`
 }
 
 type Counts struct {

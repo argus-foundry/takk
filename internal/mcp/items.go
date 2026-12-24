@@ -49,7 +49,8 @@ func addItemTools(server toolServer, service *board.Service) {
 			return service.Post(ctx, cred, in.BoardID, in.PostInput)
 		})
 	addTool(server, "board_list", "List current items, counts, and the event cursor for the selected or specified board. "+
-		"Use kind or state to filter, include_closed for resolved history and include_deferred for deferred items. Continue with next_id as after_id.",
+		"Use kind or state to filter, include_closed for resolved history and include_deferred for deferred items. Continue with next_id as after_id. "+
+		"An item with sent_back is an action the human returned without doing it: it is waiting on you, and sent_back holds their reason. Counts report these as returned, not open.",
 		func(ctx context.Context, cred board.Credential, in listInput) (board.Snapshot, error) {
 			return service.List(ctx, cred, in.BoardID, board.ListFilter{Kind: in.Kind, State: in.State,
 				IncludeClosed: in.IncludeClosed, IncludeDeferred: in.IncludeDeferred, AfterID: in.AfterID, Limit: in.Limit})
@@ -57,6 +58,7 @@ func addItemTools(server toolServer, service *board.Service) {
 	addTool(server, "board_update", "Update a current item using the revision returned by board_list. Rewrite the subject or body when new information supersedes it. "+
 		"Field keys omitted from the patch are preserved. To clear structured options, send fields.options as null. "+
 		"Material edits can mark an item unread, and the human sees what changed beside the previous version. "+
+		"Any change you author to a sent-back action returns it to the human as open and unread, so rewrite it to deal with their reason. "+
 		"When you materially edit an item the human is reviewing, especially a decision, set change_note to what changed and why in one or two plain sentences (at most 480 bytes). "+
 		"Set redact_previous to remove the stored comparison and covered historical copies. Use it with the edit that removes sensitive text or by itself at the current revision. "+
 		"A decision the human already answered is closed. To revise it, make a material edit and set reopen_answered to true: the same item returns to the human's queue unread, "+
@@ -67,7 +69,8 @@ func addItemTools(server toolServer, service *board.Service) {
 			return service.UpdateAuthored(ctx, cred, in.ItemID, in.Revision, in.UpdateInput)
 		})
 	addTool(server, "board_resolve", "Apply an allowed transition to an item using its current revision. Use done for a completed action or todo, "+
-		"or dropped for a todo that should be closed. Use the kind definition to find supported transitions and act on human feedback before settling follow-up. "+
+		"or dropped for a todo that should be closed. Never use done to clear a sent-back action unless the step was completed another way; "+
+		"after posting a replacement, close the original with dismiss. Use the kind definition to find supported transitions and act on human feedback before settling follow-up. "+
 		"Generate a stable action_id and reuse it when retrying the same action after an uncertain result.",
 		func(ctx context.Context, cred board.Credential, in resolveInput) (board.ResponseResult, error) {
 			result, err := service.Resolve(ctx, cred, in.BoardID, in.Response)

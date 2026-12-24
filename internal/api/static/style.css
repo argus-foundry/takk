@@ -69,6 +69,7 @@ h2 { font-size: var(--h2-size); line-height: 1.3; font-weight: 620; }
 .progress-dot { width: 24px; height: 28px; border: 0; border-radius: 50%; background: none; }
 .progress-dot::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
 .progress-dot[data-state="done"]::before { background: var(--grad); box-shadow: var(--progress-shadow); }
+.progress-dot[data-state="sent back"]::before { background: var(--warn); }
 .progress-dot[aria-current="step"]::before { outline: var(--focus-size) solid var(--focus-color); outline-offset: 2px; box-shadow: var(--current-dot-shadow); }
 .roll { display: inline-grid; grid-template-areas: "value"; overflow: hidden; vertical-align: bottom; }
 .roll > * { grid-area: value; }
@@ -210,6 +211,12 @@ section.decision[data-queued="true"]::after { content: ""; position: absolute; t
 .state[data-s="Needs another look"] { background: var(--warn-bg); color: var(--warn); }
 .state[data-s="Accepted"], .state[data-s="Done"], .state[data-s="Dropped"] { background: var(--ok-bg); color: var(--ok); }
 .state[data-s="Started"] { background: var(--accent-soft); color: var(--accent-ink); }
+.state[data-s="Sent back"] { background: var(--warn-bg); color: var(--warn); }
+.sent-back { margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--warn); background: var(--warn-bg); border-radius: 6px; overflow-wrap: anywhere; }
+.sent-back p { margin: 4px 0 0; white-space: pre-wrap; }
+.sent-back blockquote { margin: 8px 0 0; }
+.sent-back-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.sent-back-images img { max-width: min(100%, 240px); max-height: 180px; border-radius: 6px; }
 section.decision[data-done="true"] .state { color: var(--ok); }
 .card-tools { margin-left: auto; display: inline-flex; gap: 2px; align-items: center; }
 .card-tools .btn { min-height: 28px; padding: 0 9px; font-size: 12.5px; }

@@ -98,6 +98,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 0,
      "ready": 0,
+     "returned": 0,
      "unread": 0
     }
    },
@@ -105,6 +106,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 0,
    "ready": 0,
+   "returned": 0,
    "unread": 0
   },
   "cursor": "AAAAAAAAAAEAAAAAAAAAAw",
@@ -118,6 +120,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 0,
      "ready": 0,
+     "returned": 0,
      "unread": 0
     }
    },
@@ -125,6 +128,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 0,
    "ready": 0,
+   "returned": 0,
    "unread": 0
   },
   "cursor": "AAAAAAAAAAEAAAAAAAAAAw",
@@ -166,6 +170,10 @@ globalThis.DemoFixtures = {
      {
       "key": "resolved",
       "terminal": true
+     },
+     {
+      "awaits_agent": true,
+      "key": "returned"
      }
     ],
     "transitions": [
@@ -179,6 +187,7 @@ globalThis.DemoFixtures = {
       "to": "open"
      },
      {
+      "allow_annotations": true,
       "assignee_only": true,
       "feedback": "transition",
       "from": "open",
@@ -189,10 +198,59 @@ globalThis.DemoFixtures = {
        "human"
       ],
       "to": "resolved"
+     },
+     {
+      "allow_annotations": true,
+      "feedback": "transition",
+      "from": "open",
+      "key": "send_back",
+      "require_feedback": true,
+      "roles": [
+       "human"
+      ],
+      "to": "returned"
+     },
+     {
+      "feedback": "comment",
+      "from": "returned",
+      "key": "comment",
+      "roles": [
+       "human"
+      ],
+      "to": "returned"
+     },
+     {
+      "allow_annotations": true,
+      "assignee_only": true,
+      "feedback": "transition",
+      "from": "returned",
+      "key": "done",
+      "roles": [
+       "agent",
+       "integration",
+       "human"
+      ],
+      "to": "resolved"
+     },
+     {
+      "agent_author_or_assignee_only": true,
+      "feedback": "transition",
+      "from": "returned",
+      "key": "dismiss",
+      "roles": [
+       "agent",
+       "integration"
+      ],
+      "silent_roles": [
+       "agent",
+       "integration",
+       "administrator"
+      ],
+      "to": "resolved"
      }
     ],
     "unread_on_edit": true,
-    "version": 1
+    "version": 2
    }
   ],
   "items": [
@@ -209,7 +267,7 @@ globalThis.DemoFixtures = {
     },
     "id": 1,
     "kind": "action",
-    "kind_version": 1,
+    "kind_version": 2,
     "outcome": "done",
     "read": false,
     "resolved_by": "you",
@@ -232,6 +290,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 1,
      "ready": 1,
+     "returned": 0,
      "unread": 1
     }
    },
@@ -239,6 +298,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 1,
    "ready": 1,
+   "returned": 0,
    "unread": 1
   },
   "cursor": "AAAAAAAAAAEAAAAAAAAAAQ",
@@ -280,6 +340,10 @@ globalThis.DemoFixtures = {
      {
       "key": "resolved",
       "terminal": true
+     },
+     {
+      "awaits_agent": true,
+      "key": "returned"
      }
     ],
     "transitions": [
@@ -293,6 +357,7 @@ globalThis.DemoFixtures = {
       "to": "open"
      },
      {
+      "allow_annotations": true,
       "assignee_only": true,
       "feedback": "transition",
       "from": "open",
@@ -303,10 +368,59 @@ globalThis.DemoFixtures = {
        "human"
       ],
       "to": "resolved"
+     },
+     {
+      "allow_annotations": true,
+      "feedback": "transition",
+      "from": "open",
+      "key": "send_back",
+      "require_feedback": true,
+      "roles": [
+       "human"
+      ],
+      "to": "returned"
+     },
+     {
+      "feedback": "comment",
+      "from": "returned",
+      "key": "comment",
+      "roles": [
+       "human"
+      ],
+      "to": "returned"
+     },
+     {
+      "allow_annotations": true,
+      "assignee_only": true,
+      "feedback": "transition",
+      "from": "returned",
+      "key": "done",
+      "roles": [
+       "agent",
+       "integration",
+       "human"
+      ],
+      "to": "resolved"
+     },
+     {
+      "agent_author_or_assignee_only": true,
+      "feedback": "transition",
+      "from": "returned",
+      "key": "dismiss",
+      "roles": [
+       "agent",
+       "integration"
+      ],
+      "silent_roles": [
+       "agent",
+       "integration",
+       "administrator"
+      ],
+      "to": "resolved"
      }
     ],
     "unread_on_edit": true,
-    "version": 1
+    "version": 2
    }
   ],
   "items": [
@@ -323,7 +437,7 @@ globalThis.DemoFixtures = {
     },
     "id": 1,
     "kind": "action",
-    "kind_version": 1,
+    "kind_version": 2,
     "read": false,
     "revision": 1,
     "state": "open",
@@ -343,6 +457,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 1,
      "ready": 1,
+     "returned": 0,
      "unread": 1
     }
    },
@@ -350,6 +465,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 1,
    "ready": 1,
+   "returned": 0,
    "unread": 1
   },
   "cursor": "AAAAAAAAAAEAAAAAAAAAAQ",
@@ -391,6 +507,10 @@ globalThis.DemoFixtures = {
      {
       "key": "resolved",
       "terminal": true
+     },
+     {
+      "awaits_agent": true,
+      "key": "returned"
      }
     ],
     "transitions": [
@@ -404,6 +524,7 @@ globalThis.DemoFixtures = {
       "to": "open"
      },
      {
+      "allow_annotations": true,
       "assignee_only": true,
       "feedback": "transition",
       "from": "open",
@@ -414,10 +535,59 @@ globalThis.DemoFixtures = {
        "human"
       ],
       "to": "resolved"
+     },
+     {
+      "allow_annotations": true,
+      "feedback": "transition",
+      "from": "open",
+      "key": "send_back",
+      "require_feedback": true,
+      "roles": [
+       "human"
+      ],
+      "to": "returned"
+     },
+     {
+      "feedback": "comment",
+      "from": "returned",
+      "key": "comment",
+      "roles": [
+       "human"
+      ],
+      "to": "returned"
+     },
+     {
+      "allow_annotations": true,
+      "assignee_only": true,
+      "feedback": "transition",
+      "from": "returned",
+      "key": "done",
+      "roles": [
+       "agent",
+       "integration",
+       "human"
+      ],
+      "to": "resolved"
+     },
+     {
+      "agent_author_or_assignee_only": true,
+      "feedback": "transition",
+      "from": "returned",
+      "key": "dismiss",
+      "roles": [
+       "agent",
+       "integration"
+      ],
+      "silent_roles": [
+       "agent",
+       "integration",
+       "administrator"
+      ],
+      "to": "resolved"
      }
     ],
     "unread_on_edit": true,
-    "version": 1
+    "version": 2
    }
   ],
   "items": [
@@ -434,7 +604,7 @@ globalThis.DemoFixtures = {
     },
     "id": 1,
     "kind": "action",
-    "kind_version": 1,
+    "kind_version": 2,
     "read": false,
     "revision": 1,
     "state": "open",
@@ -454,6 +624,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 0,
      "ready": 0,
+     "returned": 0,
      "unread": 0
     }
    },
@@ -461,6 +632,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 0,
    "ready": 0,
+   "returned": 0,
    "unread": 0
   },
   "cursor": "AAAAAAAAAAIAAAAAAAAABA",
@@ -474,6 +646,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 0,
      "ready": 0,
+     "returned": 0,
      "unread": 0
     }
    },
@@ -481,6 +654,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 0,
    "ready": 0,
+   "returned": 0,
    "unread": 0
   },
   "cursor": "AAAAAAAAAAIAAAAAAAAABA",
@@ -606,6 +780,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 0,
      "ready": 0,
+     "returned": 0,
      "unread": 0
     }
    },
@@ -613,6 +788,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 0,
    "ready": 0,
+   "returned": 0,
    "unread": 0
   },
   "cursor": "AAAAAAAAAAIAAAAAAAAABA",
@@ -626,6 +802,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 0,
      "ready": 0,
+     "returned": 0,
      "unread": 0
     }
    },
@@ -633,6 +810,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 0,
    "ready": 0,
+   "returned": 0,
    "unread": 0
   },
   "cursor": "AAAAAAAAAAIAAAAAAAAABA",
@@ -758,6 +936,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 1,
      "ready": 1,
+     "returned": 0,
      "unread": 1
     }
    },
@@ -765,6 +944,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 1,
    "ready": 1,
+   "returned": 0,
    "unread": 1
   },
   "cursor": "AAAAAAAAAAIAAAAAAAAAAg",
@@ -886,6 +1066,7 @@ globalThis.DemoFixtures = {
      "deferred": 0,
      "open": 1,
      "ready": 1,
+     "returned": 0,
      "unread": 1
     }
    },
@@ -893,6 +1074,7 @@ globalThis.DemoFixtures = {
    "deferred": 0,
    "open": 1,
    "ready": 1,
+   "returned": 0,
    "unread": 1
   },
   "cursor": "AAAAAAAAAAIAAAAAAAAAAg",
@@ -1144,7 +1326,7 @@ globalThis.DemoFixtures = {
       },
       "id": 1,
       "kind": "action",
-      "kind_version": 1,
+      "kind_version": 2,
       "outcome": "done",
       "read": false,
       "resolved_by": "you",

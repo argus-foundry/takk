@@ -262,3 +262,12 @@ For accepted feedback with images the notice and structured receipt reference SH
 - **WHEN** a pending notice includes image replies on two items and only one is covered by redaction
 - **THEN** a later poll has the same notice ID and receipt references, with an image count only for the unaffected reply
 
+### Requirement: Say that an action was sent back
+
+The notice for a send back SHALL use the result `sent_back` and SHALL state that the action was sent back and was not done, give the reason within the notice bounds, and say that the action waits for the agent. A later comment on a sent-back action SHALL say it is still sent back.
+
+#### Scenario: The agent reads the notice
+
+- **WHEN** a human sends an action back with a note
+- **THEN** the pending notice has result `sent_back`, says the action was not done and includes the note
+
