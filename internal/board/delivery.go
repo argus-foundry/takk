@@ -319,7 +319,11 @@ func feedbackSummary(entries []acceptedFeedback) string {
 			fmt.Fprintf(&summary, "Annotations: %d; read them with board_receipt.\n", f.annotations)
 		}
 		if f.note == "" && f.annotations == 0 {
-			fmt.Fprintln(&summary, "The reason is in the images; read them with board_receipt.")
+			if f.ref.AttachmentCount > 0 {
+				fmt.Fprintln(&summary, "The reason is in the images; read them with board_receipt.")
+			} else {
+				fmt.Fprintln(&summary, "The images that gave the reason have been removed.")
+			}
 		}
 		fmt.Fprintln(&summary, "The action waits for you: rewrite, replace or resolve it. Never treat it as done.")
 	}

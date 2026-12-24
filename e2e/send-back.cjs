@@ -33,6 +33,20 @@ async function expand(page, item) {
   if (await node.evaluate(n => n.classList.contains("collapsed"))) await node.click({ position: { x: 12, y: 12 } });
 }
 
+async function suggestDeletion(page, item) {
+  await expand(page, item);
+  await card(page, item).locator('[data-field="body"]').evaluate(field => {
+    const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+    const text = walker.nextNode(), range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 7);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+    field.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  });
+  await page.locator("#selection-toolbar").getByRole("button", { name: /delet/i }).click();
+}
+
 async function main() {
   const browser = fixture.browser === "webkit"
     ? await webkit.launch()
@@ -43,7 +57,8 @@ async function main() {
       : { viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
     page.setDefaultTimeout(8000);
     const errors = [];
-    page.on("pageerror", error => errors.push(error.message));
+    // WebKit reports a request that a reload cancelled as a page error.
+    page.on("pageerror", error => error.message.includes("due to access control checks") || errors.push(error.message));
     await page.goto(fixture.launch);
     await page.locator('[data-tab="action"]').click();
     const { quote, annotated, pictured } = fixture;
@@ -89,17 +104,18 @@ async function main() {
     await submit(page, [quote.id]);
     await sent.waitFor();
 
+    // Removing the last thing a comment was made of leaves nothing queued.
+    if (!phone) {
+      await note(page, annotated).fill("Draft.");
+      await suggestDeletion(page, annotated);
+      await expand(page, annotated);
+      await note(page, annotated).fill("");
+      await page.locator("#annotation-panel").getByRole("button", { name: "Remove" }).click();
+      await page.locator("#tally").getByText(/^0 queued/).waitFor({ state: "attached" });
+    }
+
     // An annotation is a reason on its own.
-    await card(page, annotated).locator('[data-field="body"]').evaluate(field => {
-      const walker = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
-      const text = walker.nextNode(), range = document.createRange();
-      range.setStart(text, 0);
-      range.setEnd(text, 7);
-      getSelection().removeAllRanges();
-      getSelection().addRange(range);
-      field.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    });
-    await page.locator("#selection-toolbar").getByRole("button", { name: /delet/i }).click();
+    await suggestDeletion(page, annotated);
     await expand(page, annotated);
     await card(page, annotated).locator('[data-response="send_back"]').click();
     await submit(page, [annotated.id]);
@@ -119,6 +135,11 @@ async function main() {
     assert.equal((await uploaded).status(), 204);
     await expand(page, pictured);
     await card(page, pictured).locator('[data-response="send_back"]').click();
+    await settled(page);
+    // Cards already waiting on the agent are not offered as the next one.
+    for (const item of [quote, annotated]) {
+      assert.doesNotMatch(await card(page, item).getAttribute("class"), /kb-active|waiting/);
+    }
     await submit(page, [pictured.id]);
     const image = card(page, pictured).locator(".sent-back img");
     await image.scrollIntoViewIfNeeded();
@@ -148,7 +169,7 @@ async function main() {
     await card(page, quote).waitFor({ state: "detached" });
     assert.equal(await openCount(page), "1");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "the page scrolls sideways");
-    assert.deepEqual(errors, []);
+    assert.deepEqual(errors, [], JSON.stringify(errors));
   } finally {
     await browser.close();
   }

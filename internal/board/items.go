@@ -634,6 +634,10 @@ func (s *Service) changeAttention(ctx context.Context, cred Credential, id, expe
 		if i.Terminal {
 			return Item{}, ErrClosed
 		}
+		// Deferring would hide it from the agent it is waiting on.
+		if op == "deferred" && i.SentBack != nil {
+			return Item{}, fmt.Errorf("%w: a sent-back item is waiting on its agent and cannot be deferred", ErrInvalid)
+		}
 		now := time.Now().UTC()
 		if !apply(&i, now) {
 			return i, nil

@@ -45,8 +45,15 @@ use `Cache-Control: no-store`. Errors are objects with `code` and `message`.
 List pages default to 50 items with a maximum of 100. Pass the returned
 `next_id` as `after_id` to advance. When a board page is exactly full, the
 next page can be empty. Item counts cover the whole board, including
-`open`, `deferred`, `closed`, `unread`, and `ready`, with `by_kind` breakdowns.
-Ready items are open, non-deferred and have no pending trigger. With
+`open`, `deferred`, `closed`, `unread`, `ready`, and `returned`, with `by_kind` breakdowns.
+Ready items are open, non-deferred and have no pending trigger.
+
+A human sends an action back with the `send_back` action and a note,
+annotation or reply image. The receipt result is `sent_back`. The item stays
+unresolved in `returned` and carries `sent_back` (`action_id`, `principal_id`,
+`revision`, `by`, `note`, `annotations`, `attachment_ids`, `at`). It was not
+done. It counts only as `returned`, cannot be deferred, and reopens on the next
+authored edit that changes it. Search results mark it `sent_back`. With
 `include_definitions=true`, match each item's `kind` and `kind_version` to
 a definition's `key` and `version` in that page.
 

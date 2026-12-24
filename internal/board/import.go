@@ -104,6 +104,13 @@ func (s *Service) importItem(ctx context.Context, tx *sql.Tx, a access, input Im
 		!validItemContent(i.Subject, i.Body) {
 		return Item{}, Kind{}, false, ErrInvalid
 	}
+	// The database upgrade runs once, so an open action imported later moves here.
+	if i.Kind == "action" && i.KindVersion == 1 && !i.Terminal {
+		i.KindVersion = 2
+	}
+	if i.SentBack != nil {
+		i.DeferredAt = nil
+	}
 	kind, err := s.loadKind(ctx, tx, i.Kind, i.KindVersion)
 	if err != nil {
 		return Item{}, Kind{}, false, err

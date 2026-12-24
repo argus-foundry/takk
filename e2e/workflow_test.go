@@ -303,7 +303,7 @@ func TestStandaloneWorkflow(t *testing.T) {
 		item := call[board.Item](t, proxy, "board_post", input)
 		wantVersion := 1
 		switch item.Kind {
-		case "fyi":
+		case "fyi", "action":
 			wantVersion = 2
 		case "todo":
 			wantVersion = 3

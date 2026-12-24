@@ -140,6 +140,22 @@ func receiptImages(ctx context.Context, tx *sql.Tx, boardID int64, author, actio
 	return images, rows.Err()
 }
 
+// sentBackImage reports whether an image is part of the reason an item on a
+// board this person can read currently shows as sent back.
+func (s *Service) sentBackImage(ctx context.Context, tx *sql.Tx, a access, boardID int64, sender, actionID, id string) (bool, error) {
+	if a.Role != Human || !a.has(GrantRead) {
+		return false, nil
+	}
+	if _, err := s.boardFor(ctx, tx, a, boardID); err != nil {
+		return false, err
+	}
+	var shown bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM items i, json_each(i.payload,'$.sent_back.attachment_ids') f
+		WHERE i.board_id=? AND json_extract(i.payload,'$.sent_back.principal_id')=?
+		AND json_extract(i.payload,'$.sent_back.action_id')=? AND f.value=?)`, boardID, sender, actionID, id).Scan(&shown)
+	return shown, err
+}
+
 func (s *Service) GetReplyImage(ctx context.Context, cred Credential, boardID int64, author, actionID, id string) (ReplyImage, error) {
 	return s.getReplyImage(ctx, cred, boardID, author, actionID, id, false)
 }
@@ -151,9 +167,21 @@ func (s *Service) GetAgentReplyImage(ctx context.Context, cred Credential, board
 func (s *Service) getReplyImage(ctx context.Context, cred Credential, boardID int64, author, actionID, id string, forAgent bool) (ReplyImage, error) {
 	return authorized(ctx, s, cred, 0, func(tx *sql.Tx, a access) (ReplyImage, error) {
 		var image ReplyImage
+		sender := author
 		author, err := s.receiptAccess(ctx, tx, a, boardID, author, actionID)
 		if err != nil {
-			return image, err
+			// Everyone who can read a sent-back item sees why it was sent back.
+			if forAgent || (!errors.Is(err, ErrForbidden) && !errors.Is(err, ErrNotFound)) {
+				return image, err
+			}
+			shown, showErr := s.sentBackImage(ctx, tx, a, boardID, sender, actionID, id)
+			if showErr != nil {
+				return image, showErr
+			}
+			if !shown {
+				return image, err
+			}
+			author = sender
 		}
 		if !identifier.MatchString(id) {
 			return image, ErrInvalid

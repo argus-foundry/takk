@@ -1,11 +1,14 @@
 package board_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -230,5 +233,138 @@ func TestOpenActionsGainSendBack(t *testing.T) {
 	}
 	if r := respond(s, admin, upgraded, "send_back", "send", "Blocked."); r.Outcome != "sent_back" {
 		t.Fatalf("send back after upgrade: %+v", r)
+	}
+}
+
+func TestSecondSendBackLeavesNoUnreadChange(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	posted := postAction(t, s, agent, "Round two")
+	person := humanReviewer(t, s, admin, posted.BoardID)
+	first := respond(s, person, posted, "send_back", "first", "No.").Receipt.Item
+	body := "Try the other console."
+	rewritten := must(s.UpdateAuthored(ctx, agent, first.ID, first.Revision, board.UpdateInput{Body: &body}))
+	second := respond(s, person, rewritten, "send_back", "second", "Still no.").Receipt.Item
+	if !second.Read || second.ChangeUnread || second.AttentionUnread {
+		t.Fatalf("sent back again with an unread change: %+v", second)
+	}
+}
+
+func TestSentBackCannotBeDeferred(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	posted := postAction(t, s, agent, "Stays visible")
+	person := humanReviewer(t, s, admin, posted.BoardID)
+	item := respond(s, person, posted, "send_back", "send", "No.").Receipt.Item
+	if _, err := s.Defer(ctx, person, item.ID, item.Revision, true); !errors.Is(err, board.ErrInvalid) {
+		t.Fatalf("deferred a sent-back action: %v", err)
+	}
+	if got := must(s.List(ctx, agent, item.BoardID, board.ListFilter{})); len(got.Items) != 1 {
+		t.Fatalf("list: %+v", got)
+	}
+}
+
+func TestImportedActionsGainSendBack(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	posted := postAction(t, s, agent, "Template")
+	old := posted
+	old.ID, old.KindVersion, old.Subject = 900, 1, "From the old host"
+	done := old
+	done.ID, done.State, done.Terminal, done.Outcome = 901, "resolved", true, "done"
+	for range 2 {
+		imported := must(s.ImportItems(ctx, admin, []board.ImportItem{{Item: old}, {Item: done}}))
+		if imported[0].KindVersion != 2 || imported[1].KindVersion != 1 {
+			t.Fatalf("imported versions: %d %d", imported[0].KindVersion, imported[1].KindVersion)
+		}
+	}
+
+	person := humanReviewer(t, s, admin, posted.BoardID)
+	sent := respond(s, person, posted, "send_back", "send", "No.").Receipt.Item
+	copied := sent
+	copied.ID, copied.DeferredAt = 902, &copied.UpdatedAt
+	got := must(s.ImportItems(ctx, admin, []board.ImportItem{{Item: copied}}))[0]
+	if got.SentBack == nil || got.State != "returned" || got.DeferredAt != nil {
+		t.Fatalf("imported sent-back item: %+v", got)
+	}
+	bad := sent
+	bad.ID, bad.SentBack = 903, nil
+	if _, err := s.ImportItems(ctx, admin, []board.ImportItem{{Item: bad}}); !errors.Is(err, board.ErrInvalid) {
+		t.Fatalf("returned without a record: %v", err)
+	}
+}
+
+func TestSendBackImagesAndRedaction(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	posted := postAction(t, s, agent, "Screenshot only")
+	person := humanReviewer(t, s, admin, posted.BoardID)
+	other := board.Bearer(must(s.CreateToken(ctx, board.Principal{ID: "second", Role: board.Human, Grants: board.GrantRead | board.GrantRespond}, time.Time{}, 0)).Secret)
+	if err := s.SetMembership(ctx, admin, posted.BoardID, "second", true); err != nil {
+		t.Fatal(err)
+	}
+	ticket := must(s.MintHumanTicket(ctx, person, "", []int64{posted.BoardID}))
+	session, _, err := s.ExchangeHumanTicket(ctx, ticket, "http://localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser := board.BrowserSession(session)
+	var pngBytes bytes.Buffer
+	if err := png.Encode(&pngBytes, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.StageReplyImage(ctx, browser, posted.BoardID, posted.ID, posted.Revision, "shot", pngBytes.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	sent := must(s.Resolve(ctx, browser, posted.BoardID, board.Response{ActionID: "pictured", ItemID: posted.ID,
+		ExpectedRevision: posted.Revision, Action: "send_back", AttachmentIDs: []string{"shot"}}))
+	if sent.Outcome != "sent_back" {
+		t.Fatalf("image send back: %+v", sent)
+	}
+	item := sent.Receipt.Item
+	by := item.SentBack.PrincipalID
+	if _, err := s.GetReplyImage(ctx, other, item.BoardID, by, "pictured", "shot"); err != nil {
+		t.Fatalf("another reader cannot see the reason: %v", err)
+	}
+	outsider := board.Bearer(must(s.CreateToken(ctx, board.Principal{ID: "outsider", Role: board.Human, Grants: board.GrantRead}, time.Time{}, 0)).Secret)
+	if _, err := s.GetReplyImage(ctx, outsider, item.BoardID, by, "pictured", "shot"); err == nil {
+		t.Fatal("a person outside the board read the image")
+	}
+
+	// Redacting the comparison of a later edit removes the copied images and quotes.
+	body := "Try again."
+	rewritten := must(s.UpdateAuthored(ctx, agent, item.ID, item.Revision, board.UpdateInput{Body: &body}))
+	if _, err := s.GetReplyImage(ctx, other, item.BoardID, by, "pictured", "shot"); err == nil {
+		t.Fatal("another reader kept access after the item moved on")
+	}
+	must(s.UpdateAuthored(ctx, agent, rewritten.ID, rewritten.Revision, board.UpdateInput{RedactPrevious: true}))
+	receipt := must(s.GetReceipt(ctx, agent, item.BoardID, by, "pictured"))
+	if receipt.Item.SentBack == nil || len(receipt.Item.SentBack.AttachmentIDs) != 0 {
+		t.Fatalf("receipt kept the image: %+v", receipt.Item.SentBack)
+	}
+	summary := must(s.Inbox(ctx, agent, item.BoardID, 10))[0].Summary
+	if strings.Contains(summary, "in the images") || !strings.Contains(summary, "SENT BACK") {
+		t.Fatalf("summary after redaction: %s", summary)
+	}
+}
+
+func TestSentBackSurvivesRedactionAndOthersCannotDismiss(t *testing.T) {
+	ctx := context.Background()
+	s, _, agent, admin := fixture(t, board.ProjectMode)
+	posted := postAction(t, s, agent, "Edited before")
+	body := "Second wording."
+	edited := must(s.UpdateAuthored(ctx, agent, posted.ID, posted.Revision, board.UpdateInput{Body: &body}))
+	person := humanReviewer(t, s, admin, posted.BoardID)
+	item := respond(s, person, edited, "send_back", "send", "No.").Receipt.Item
+	stranger := board.Bearer(must(s.CreateToken(ctx, board.Principal{ID: "stranger", Role: board.Agent, Project: "project", Session: "other", Grants: board.GrantRead | board.GrantRespond}, time.Time{}, 0)).Secret)
+	if err := s.SetMembership(ctx, admin, posted.BoardID, "stranger", true); err != nil {
+		t.Fatal(err)
+	}
+	if r := respond(s, stranger, item, "dismiss", "stranger-dismiss", ""); r.Outcome != "forbidden" {
+		t.Fatalf("an unrelated agent dismissed: %+v", r)
+	}
+	redacted := must(s.UpdateAuthored(ctx, agent, item.ID, item.Revision, board.UpdateInput{RedactPrevious: true}))
+	if redacted.State != "returned" || redacted.SentBack == nil || redacted.SentBack.Note != "No." {
+		t.Fatalf("redaction alone reopened: %+v", redacted)
 	}
 }

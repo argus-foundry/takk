@@ -317,7 +317,9 @@
         const controls=el('div','actions');if(a.type==='COMMENT'){const b=button('Edit',()=>chooseAnnotation(r,a,true),'clear');b.disabled=locked;controls.append(b);}
         const remove=button('Remove',()=>{
           clearNotice();r.draft.annotations=anns(r).filter(v=>v.annotation_id!==a.annotation_id);
-          if(!anns(r).length&&r.draft.implicit&&!((r.item.kind==='fyi'||L.isCompletion(r.item.kind))&&r.draft.note.trim())){
+          // A comment with nothing left in it would only block Submit.
+          const emptied=L.isCompletion(r.item.kind)?r.draft.action==='comment'&&!images(r).length:r.draft.implicit;
+          if(!anns(r).length&&emptied&&!((r.item.kind==='fyi'||L.isCompletion(r.item.kind))&&r.draft.note.trim())){
             r.draft.action='';delete r.draft.implicit;
           }
           composer=null;persist();render();
@@ -1866,7 +1868,7 @@
       }));
     }
     for(const [n,dot] of [...dots.children].entries()){
-      const r=records[dot.dataset.key],state=settles(r)||r.closed?'done':n===at?'current':'open';
+      const r=records[dot.dataset.key],state=settles(r)||r.closed||r.item.sent_back&&!r.draft.action?'done':n===at?'current':'open';
       dot.dataset.state=state;dot.setAttribute('aria-current',n===at?'step':'false');
       dot.setAttribute('aria-label',`${positionLabel()} ${n+1} of ${list.length}, ${state}`);
     }
@@ -1943,7 +1945,7 @@
   function nextUnanswered(k){
     const list=cards(),at=list.findIndex(c=>c.dataset.key===k);
     return [...list.slice(at+1),...list.slice(0,at)].find(c=>{
-      const record=records[c.dataset.key];return !record.closed&&!foldable(record);
+      const record=records[c.dataset.key];return !record.closed&&!foldable(record)&&!record.item.sent_back;
     });
   }
   // The draft is already persisted. Keep measured card nodes stable until
@@ -1998,13 +2000,13 @@
   function applyKb(scroll=true){
     const list=cards();
     if(!list.some(c=>c.dataset.key===kbKey)){
-      const first=list.find(c=>!records[c.dataset.key].closed&&!foldable(records[c.dataset.key]))||list[0];
+      const first=list.find(c=>!records[c.dataset.key].closed&&!foldable(records[c.dataset.key])&&!records[c.dataset.key].item.sent_back)||list[0];
       kbKey=first?.dataset.key||'';
     }
     for(const c of list){
       const active=c.dataset.key===kbKey;
       c.classList.toggle('kb-active',active);
-      c.classList.toggle('waiting',!active&&!records[c.dataset.key].closed&&!foldable(records[c.dataset.key]));
+      c.classList.toggle('waiting',!active&&!records[c.dataset.key].closed&&!foldable(records[c.dataset.key])&&!records[c.dataset.key].item.sent_back);
     }
     updateProgress(list);
     if(scroll)activeCard()?.scrollIntoView({block:'nearest'});

@@ -6,6 +6,8 @@ The latest action preset SHALL let a human send an open action back with a reaso
 
 While sent back, the item SHALL NOT be attention-unread and SHALL be counted as `returned`, not as open, deferred or ready. A human comment SHALL leave it sent back. A human SHALL be able to mark it done. An assigned agent, integration or administrator SHALL be able to resolve it as done. An agent that authored or is assigned it, an integration or an administrator SHALL be able to dismiss it silently.
 
+A sent-back action SHALL NOT be deferrable, so it stays in the agent's list. Sending back again SHALL NOT leave an earlier edit unread. Every human who can read the item SHALL be able to see the images in its current reason.
+
 An authored edit that changes a sent-back action SHALL return it to open, unread and no longer deferred, remove the sent-back record and advance its revision. An identical update SHALL change nothing. An integration-only field update or a comparison redaction alone SHALL leave it sent back.
 
 #### Scenario: A person sends an action back
@@ -35,7 +37,7 @@ An authored edit that changes a sent-back action SHALL return it to open, unread
 
 ### Requirement: Open actions gain send back
 
-Opening an existing database SHALL move every unresolved built-in action pinned to version 1 to version 2 without changing its revision, content, state or read state. Resolved actions SHALL keep their version.
+Opening an existing database SHALL move every unresolved built-in action pinned to version 1 to version 2 without changing its revision, content, state or read state. Resolved actions SHALL keep their version. An unresolved version 1 action imported later SHALL be stored as version 2.
 
 #### Scenario: An action posted before the upgrade
 

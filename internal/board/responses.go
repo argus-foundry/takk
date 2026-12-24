@@ -256,7 +256,7 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 				Note: response.Note, Annotations: annotations, AttachmentIDs: response.AttachmentIDs, At: now}
 			// The person has seen it and it has left their queue, so it is read and
 			// no longer parked. Hosts that judge attention by Read agree.
-			i.Read, i.DeferredAt = true, nil
+			i.Read, i.ChangeUnread, i.DeferredAt = true, false, nil
 		}
 		if i.Terminal {
 			result = "resolved"
