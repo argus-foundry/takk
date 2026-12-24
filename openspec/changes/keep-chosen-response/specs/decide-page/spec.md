@@ -11,12 +11,16 @@ Pressing a response button by click, double click, repeated click, tap or key SH
 - **WHEN** a person chooses Done and then writes a note or attaches an image
 - **THEN** Submit sends done with that content, the action closes and its card leaves
 
+#### Scenario: The item changed before the response arrived
+- **WHEN** Submit is refused because the item changed
+- **THEN** the chosen response stays, and is sent only after the person reconfirms it
+
 #### Scenario: Undo
 - **WHEN** a person presses Clear queued response on a card with Done chosen
 - **THEN** nothing is queued for that item
 
 ### Requirement: Say what will be sent
-An open card with a queued response, its folded line and the Queued responses page SHALL describe in words what Submit will send: the response, the note, the number of images and annotations, and that the item stays open when it does. A note without a chosen response SHALL read "Comment only · stays open". Text that will not be sent with the response SHALL be named as not sent.
+An open card with a queued response, its folded line and the Queued responses page SHALL describe in words what Submit will send: the response, the note, the number of images and annotations, and that the item stays open when it does. A note without a chosen response SHALL read "Comment only · stays open". Text that will not be sent with the response SHALL be named as not sent. A folded line for a response that leaves the item open SHALL carry a neutral comment mark instead of the check mark.
 
 #### Scenario: Done with a note
 - **WHEN** a person has a note and Done chosen

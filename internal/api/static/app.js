@@ -199,17 +199,20 @@
       const one=el('div','sent-comment');one.append(el('strong','','You commented'));
       paintSent(one,i,sent);
       // A long comment scrolls in place, so it needs to take the keyboard.
-      if((sent.note||'').length>400||(sent.note||'').split('\n').length>8||sent.annotations?.length>2)one.tabIndex=0;
+      if((sent.note||'').length>400||(sent.note||'').split('\n').length>8||sent.annotations?.length>2||sent.attachment_ids?.length)one.tabIndex=0;
       box.append(one);
     }
     return box;
   }
+  const queuedAction=r=>r.item.kind==='decision'&&r.draft.choice?'answer':r.draft.action;
+  // Send back leaves the person's queue, so only the agent still has it open.
+  const staysOpen=r=>queuedAction(r)!=='send_back'&&!T.closes(r.item,queuedAction(r));
   // What Submit will send for this draft, in words.
   function outcome(r){
-    const i=r.item,d=r.draft,action=i.kind==='decision'&&d.choice?'answer':d.action;
+    const i=r.item,d=r.draft,action=queuedAction(r);
     if(!action)return '';
     const transition=i.transitions.find(t=>t.key===action);
-    let head=action==='comment'?'Comment only':action==='comment_and_dismiss'?'Dismiss':ACTION_LABEL[action]||action;
+    let head=action==='comment'?'Comment only':ACTION_LABEL[action]||action;
     if(transition?.feedback==='answer'){
       const options=i.structured?.options||i.fields?.[transition.options_field]?.options;
       const chosen=options?.find(o=>o.id===d.choice)?.label;
@@ -218,10 +221,10 @@
     const count=(n,word)=>n?[`${n} ${word}${n===1?'':'s'}`]:[];
     const silent=transition?.feedback==='silent',note=!!d.note.trim();
     const parts=[...note&&!silent&&action!=='comment'?['your note']:[],...count(images(r).length,'image'),...count(anns(r).length,'annotation')];
+    if(action==='comment_and_dismiss'&&parts.length)head='Dismiss';
     if(parts.length)head+=', with '+(parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts.at(-1):parts[0]);
     if(silent&&note)head+=' · your note is not sent';
-    // Send back leaves the person's queue, so only the agent still has it open.
-    if(action!=='send_back'&&!T.closes(i,action))head+=' · stays open';
+    if(staysOpen(r))head+=' · stays open';
     return head;
   }
   // The queued response in words, beside the control that removes it.
@@ -1235,9 +1238,10 @@
       subject.textContent=subject.textContent;
       const kind=el('span','kind');
       kind.append(el('span','fold-kind',KIND_LABEL[i.kind]||'Decision'),` #${i.id}`);
-      const check=el('span','fold-check');
+      // A receipt that leaves the item open is not marked as finished.
+      const unfinished=staysOpen(r),check=el('span',`fold-check${unfinished?' stays-open':''}`);
       check.setAttribute('aria-hidden','true');
-      check.append($('receipt-check').content.cloneNode(true));
+      check.append($(unfinished?'receipt-comment':'receipt-check').content.cloneNode(true));
       card.append(check,kind,subject,el('span','fold-answer',outcome(r)),undo);
       main.append(card);return;
     }
@@ -1962,7 +1966,13 @@
             }
             if(result&&['conflict','invalid','not_found','closed','forbidden'].includes(result.outcome)){
               const note=r.draft.note,stale=anns(r).length?{revision:r.item.revision,note,annotations:anns(r)}:undefined;r.draft={...r.draft,sent:undefined,action_id:undefined};
-              if(result.outcome==='conflict'&&result.item){r.item=T.item(result.item,r.item.definition);r.draft={...draft(),note,images:images(r),...(stale?{stale}:{})};imageFeedback(r);r.attention=true;r.changed=true;r.status='Item changed. Your draft is kept; review your response again.';}
+              if(result.outcome==='conflict'&&result.item){
+                // The chosen response stays, waiting to be reconfirmed, as it does for an edit seen live.
+                const {action,choice,implicit}=r.draft;
+                r.previousChoice=r.item.structured?.options.find(option=>option.id===choice)?.label;
+                r.item=T.item(result.item,r.item.definition);r.draft={...draft(),note,images:images(r),...(stale?{stale}:{})};
+                if(r.item.transitions.some(t=>t.key===(action||(choice?'answer':''))))Object.assign(r.draft,{action,choice,implicit});
+                imageFeedback(r);r.attention=true;r.changed=true;r.status='Item changed. Your draft is kept; review your response again.';}
               else if(result.outcome==='not_found'||result.outcome==='closed'||result.item?.terminal){
                 if(result.item)r.item=T.item(result.item,r.item.definition);
                 r.closed=true;recover(r);

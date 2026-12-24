@@ -36,7 +36,7 @@ The row under a board's counts holds its item type tabs and, at the right end, t
 
 ## What you are about to send
 
-Pressing a response button chooses it, and pressing it again keeps it chosen. To take it back, use **Clear queued response** (or **Undo** on a folded card, or the `X` key). The card says what Submit will send, such as **Done, with your note** or **Comment only · stays open**, and so does **Review queued**.
+Pressing a response button chooses it, and pressing it again keeps it chosen. To take it back, use **Clear queued response** (or **Undo** on a folded card, or the `X` key). The card says what Submit will send, such as **Done, with your note** or **Comment only · stays open**, and so does **Review queued**. A folded card whose item will stay open shows a comment mark instead of a check mark.
 
 A note you type without choosing a response is a comment, and the item stays open. After you submit it, the card shows it under **You commented** for as long as the item is open.
 

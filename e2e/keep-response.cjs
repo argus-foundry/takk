@@ -42,6 +42,15 @@ async function main() {
       await page.waitForTimeout(600);
       await page.screenshot({ path: `${fixture.screenshots}/keep-${fixture.browser}-${fixture.width}-${name}.png` });
     };
+    const paste = item => note(item).evaluate(async textarea => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 40;
+      canvas.getContext("2d").fillRect(5, 5, 30, 30);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      const clipboardData = new DataTransfer();
+      clipboardData.items.add(new File([blob], "shot.png", { type: "image/png" }));
+      textarea.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+    });
     // Submit, then check each request and the receipt the server stored for it.
     const submit = async expected => {
       await settled();
@@ -108,15 +117,7 @@ async function main() {
     assert.equal(await outcome(after), "Done");
     await open(after);
     const staged = page.waitForResponse(r => r.request().method() === "PUT" && r.url().includes("/reply-attachments/"));
-    await note(after).evaluate(async textarea => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 40;
-      canvas.getContext("2d").fillRect(5, 5, 30, 30);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-      const clipboardData = new DataTransfer();
-      clipboardData.items.add(new File([blob], "shot.png", { type: "image/png" }));
-      textarea.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-    });
+    await paste(after);
     assert.equal((await staged).status(), 204);
     await note(after).fill("context added after");
     await card(after).locator('[data-field="body"]').evaluate(field => {
@@ -141,20 +142,27 @@ async function main() {
     await note(comment).fill("A question before I do this.\n" + "More context. ".repeat(60));
     assert.equal(await outcome(comment), "Comment only · stays open");
     await shot(comment, "comment-only");
+    const pictured = page.waitForResponse(r => r.request().method() === "PUT" && r.url().includes("/reply-attachments/"));
+    await paste(comment);
+    assert.equal((await pictured).status(), 204);
+    assert.equal(await outcome(comment), "Comment only, with 1 image · stays open");
 
     // The Queued responses page uses the same words.
     if (phone) await page.locator("#queue-more").click();
     await page.locator("#review").click();
     const rows = await page.locator(".receipt").evaluateAll(list => list.map(n => n.querySelector("[data-outcome]").textContent));
     assert.deepEqual(rows.filter(text => text.startsWith("Done, with your note")).length, 5, rows.join("|"));
-    assert(rows.includes("Comment only · stays open"), rows.join("|"));
+    assert(rows.includes("Comment only, with 1 image · stays open"), rows.join("|"));
     await page.getByRole("button", { name: /Keep reviewing/ }).click();
 
     // The card being read closes: the next one takes over in view, beside the toast.
     await open(after);
     // A typed note whose Done was never pressed, folded once another card is opened.
     assert.equal(await collapsed(comment), true);
-    assert.equal(await outcome(comment), "Comment only · stays open");
+    assert.equal(await outcome(comment), "Comment only, with 1 image · stays open");
+    const mark = item => card(item).locator(".fold-check").evaluate(n => n.classList.contains("stays-open"));
+    assert.equal(await mark(comment), true, "a comment receipt should not look finished");
+    assert.equal(await mark(reopen), false);
     await shot(comment, "comment-only-folded");
     const long = "A question before I do this.\n" + "More context. ".repeat(60);
     const requests = await submit([[reopen, "done", "context for reopen"], [key, "done", "context for key"], [double, "done", "context for double"],
@@ -178,6 +186,9 @@ async function main() {
     await page.reload();
     await tab("action");
     await you.getByText("A question before I do this.").waitFor();
+    const image = you.getByRole("img", { name: "Attached image 1" });
+    await image.scrollIntoViewIfNeeded();
+    await image.evaluate(img => img.complete && img.naturalWidth ? null : new Promise((resolve, reject) => { img.onload = resolve; img.onerror = () => reject(Error("sent image did not load")); }));
     assert(await you.locator(".sent-comment").evaluate(n => n.getBoundingClientRect().height < 400), "a long comment should not fill the page");
     assert.equal(await note(comment).inputValue(), "");
     await shot(comment, "comment-sent");
@@ -189,6 +200,27 @@ async function main() {
     await press(response(comment, "done"));
     await open(comment);
     await card(comment).locator(".will-send").getByRole("button", { name: "Clear queued response" }).click();
+    await page.locator("#tally").getByText(/^0 queued/).waitFor({ state: "attached" });
+
+    const { conflict } = fixture;
+    await note(conflict).fill("context for conflict");
+    await paste(conflict);
+    await card(conflict).getByRole("button", { name: "Remove image" }).waitFor();
+    await press(response(conflict, "done"));
+    await page.route("**/responses", async route => {
+      const changed = await fetch(`${new URL(fixture.launch).origin}/api/v1/items/${conflict.id}`, { method: "PATCH",
+        headers: { Authorization: `Bearer ${fixture.admin}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ expected_revision: conflict.revision, body: "The quote changed." }) });
+      assert.equal(changed.status, 200);
+      await route.continue();
+    }, { times: 1 });
+    const refused = page.waitForResponse(r => r.url().endsWith("/responses"));
+    await page.keyboard.press("Control+Enter");
+    assert.equal((await (await refused).json()).results[0].outcome, "conflict");
+    await card(conflict).getByRole("button", { name: "Reconfirm response" }).waitFor();
+    assert.match(await outcome(conflict), /^Done, with your note/);
+    assert.equal(await response(conflict, "done").getAttribute("aria-pressed"), "true");
+    await card(conflict).getByRole("button", { name: "Clear queued response" }).click();
     await page.locator("#tally").getByText(/^0 queued/).waitFor({ state: "attached" });
 
     await tab("fyi");

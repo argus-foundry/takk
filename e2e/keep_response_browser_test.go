@@ -25,7 +25,7 @@ func TestDecideKeepsChosenResponse(t *testing.T) {
 				}
 				items := args{}
 				// Posting order is card order: the plain comment card comes last.
-				for _, name := range []string{"reopen", "key", "double", "repeat", "after", "sendBack", "comment"} {
+				for _, name := range []string{"reopen", "key", "double", "repeat", "after", "sendBack", "comment", "conflict"} {
 					items[name] = post("action", "Action "+name)
 				}
 				items["fyiDismiss"] = post("fyi", "Status dismiss")
@@ -35,6 +35,7 @@ func TestDecideKeepsChosenResponse(t *testing.T) {
 				items["launch"] = f.reviewURL(t).String()
 				items["browser"] = browser
 				items["width"] = width
+				items["admin"] = f.admin
 				runBrowser(t, f, "keep-response.cjs", items)
 
 				inbox := call[answers](t, agent, "board_answers", args{"board_id": f.boardID})
