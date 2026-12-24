@@ -69,6 +69,7 @@ h2 { font-size: var(--h2-size); line-height: 1.3; font-weight: 620; }
 .progress-dot { width: 24px; height: 28px; border: 0; border-radius: 50%; background: none; }
 .progress-dot::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
 .progress-dot[data-state="done"]::before { background: var(--grad); box-shadow: var(--progress-shadow); }
+.progress-dot[data-state="sent back"]::before { background: var(--warn); }
 .progress-dot[aria-current="step"]::before { outline: var(--focus-size) solid var(--focus-color); outline-offset: 2px; box-shadow: var(--current-dot-shadow); }
 .roll { display: inline-grid; grid-template-areas: "value"; overflow: hidden; vertical-align: bottom; }
 .roll > * { grid-area: value; }

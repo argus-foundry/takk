@@ -47,6 +47,18 @@ async function suggestDeletion(page, item) {
   await page.locator("#selection-toolbar").getByRole("button", { name: /delet/i }).click();
 }
 
+async function pasteImage(page, item) {
+  await note(page, item).evaluate(async textarea => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 40;
+    canvas.getContext("2d").fillRect(5, 5, 30, 30);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    const clipboardData = new DataTransfer();
+    clipboardData.items.add(new File([blob], "shot.png", { type: "image/png" }));
+    textarea.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  });
+}
+
 async function main() {
   const browser = fixture.browser === "webkit"
     ? await webkit.launch()
@@ -90,6 +102,7 @@ async function main() {
     const sent = target.locator(".sent-back");
     await sent.getByText("Sent back — not done").waitFor();
     await sent.getByText("The quote expired.").waitFor();
+    assert.match(await page.locator("#decide-dots button").first().getAttribute("aria-label"), /sent back$/);
     assert.equal(await target.locator(".state").innerText().then(s => s.toLowerCase()), "sent back");
     assert.equal(await target.locator(".pill.blocking").count(), 0);
     assert.equal(await target.evaluate(n => n.classList.contains("blocking")), false);
@@ -114,6 +127,16 @@ async function main() {
       await page.locator("#tally").getByText(/^0 queued/).waitFor({ state: "attached" });
     }
 
+    // The same for a comment made of a note and then an image.
+    await note(page, annotated).fill("Draft.");
+    const staged = page.waitForResponse(r => r.request().method() === "PUT" && r.url().includes("/reply-attachments/"));
+    await pasteImage(page, annotated);
+    assert.equal((await staged).status(), 204);
+    await expand(page, annotated);
+    await note(page, annotated).fill("");
+    await card(page, annotated).getByRole("button", { name: "Remove image" }).click();
+    await page.locator("#tally").getByText(/^0 queued/).waitFor({ state: "attached" });
+
     // An annotation is a reason on its own.
     await suggestDeletion(page, annotated);
     await expand(page, annotated);
@@ -123,15 +146,7 @@ async function main() {
 
     // So is an image.
     const uploaded = page.waitForResponse(r => r.request().method() === "PUT" && r.url().includes("/reply-attachments/"));
-    await note(page, pictured).evaluate(async textarea => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 40;
-      canvas.getContext("2d").fillRect(5, 5, 30, 30);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-      const clipboardData = new DataTransfer();
-      clipboardData.items.add(new File([blob], "shot.png", { type: "image/png" }));
-      textarea.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
-    });
+    await pasteImage(page, pictured);
     assert.equal((await uploaded).status(), 204);
     await expand(page, pictured);
     await card(page, pictured).locator('[data-response="send_back"]').click();

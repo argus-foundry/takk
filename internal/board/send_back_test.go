@@ -317,7 +317,9 @@ func TestSendBackImagesAndRedaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := must(s.Resolve(ctx, browser, posted.BoardID, board.Response{ActionID: "pictured", ItemID: posted.ID,
-		ExpectedRevision: posted.Revision, Action: "send_back", AttachmentIDs: []string{"shot"}}))
+		ExpectedRevision: posted.Revision, Action: "send_back", AttachmentIDs: []string{"shot"},
+		Annotations: []board.Annotation{{AnnotationID: "quoted", Type: "DELETION", StartPath: "body", EndPath: "body", StartOffset: 8, EndOffset: 13,
+			SelectedTextHash: fmt.Sprintf("%x", sha256.Sum256([]byte("check"))), Prefix: "Run the ", Suffix: " today."}}}))
 	if sent.Outcome != "sent_back" {
 		t.Fatalf("image send back: %+v", sent)
 	}
@@ -341,6 +343,9 @@ func TestSendBackImagesAndRedaction(t *testing.T) {
 	receipt := must(s.GetReceipt(ctx, agent, item.BoardID, by, "pictured"))
 	if receipt.Item.SentBack == nil || len(receipt.Item.SentBack.AttachmentIDs) != 0 {
 		t.Fatalf("receipt kept the image: %+v", receipt.Item.SentBack)
+	}
+	if a := receipt.Item.SentBack.Annotations; len(a) != 1 || a[0].Quote != "" || a[0].Prefix != "" {
+		t.Fatalf("receipt kept the quote: %+v", a)
 	}
 	summary := must(s.Inbox(ctx, agent, item.BoardID, 10))[0].Summary
 	if strings.Contains(summary, "in the images") || !strings.Contains(summary, "SENT BACK") {
