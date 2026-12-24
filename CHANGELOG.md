@@ -4,6 +4,11 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- Submitting in Decide keeps your place: the card you are on stays put instead of the board jumping to the top. If you submitted that card, the next unanswered one takes over.
+- "Answers sent" is now a floating message that moves nothing. A failed send stays up until you act, with **Show item** to go to the first item that needs another look.
+
 ## [1.15.0] - 2026-12-23
 
 Before you upgrade: **this release upgrades the board database**, and v1.14.0 or earlier cannot open it afterwards, so [back up the data directory](https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-v1150) first.

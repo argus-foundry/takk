@@ -43,13 +43,15 @@
   const cardOrder=new Map();
   let liveConnection=null,streamUp=false,refreshPending=false,refreshing=false,refreshTimer=0,restoringFocus=false;
   const acceptedCounts={answers:0,comments:0,dismissals:0,completions:0,starts:0,returns:0};
-  let submitNotice=null;
+  // The result of the last Submit, floating over the page.
+  let toast=null;
   let pendingLaunch=null;
   let answering=false,answerPoint=null,arrival=null;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const motionEase='cubic-bezier(.2,.8,.2,1)',springEase='cubic-bezier(.34,1.56,.64,1)';
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-  function clearNotice(){submitNotice=null;document.querySelector('.submit-note')?.remove();}
+  // Navigation and edits retire a success; a failure waits to be acted on.
+  function clearNotice(){if(toast&&!toast.sticky)dismissToast();}
   const key=(role,id)=>`${role}:${id}`,base=role=>`/boards/${role}`;
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const button=(text,fn,cls='btn')=>{const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;};
@@ -214,7 +216,7 @@
   }
   function renderRecovery(main){
     for(const r of Object.values(records).filter(r=>r.recovery&&!r.elsewhere)){
-      const detail=el('details','unsent-recovery');
+      const detail=el('details','unsent-recovery');detail.dataset.key=key(r.role,r.item.id);
       const summary=el('summary','',r.unavailable?'Feedback was not sent. The item is unavailable.':'Feedback was not sent. The item is already closed.');
       const body=el('div','recovery-body');body.append(pathText('pre',recoveryText(r)));
       paintReplyImages(body,r,true);
@@ -639,6 +641,9 @@
     queueMore.hidden=!compact||(empty&&queueDeferred.hidden);
     queueMore.disabled=answering;
     if(queueMore.hidden)closeQueueSheet();
+    // A failure toast goes once nothing it points to needs another look.
+    if(toast?.found&&!toast.error&&!busy&&!toast.targets.some(needsLook))dismissToast();
+    replaceToast();
   }
   const total=row=>Object.entries(row.open).reduce((sum,[kind,count])=>sum+(kind==='task'?0:count),0);
   // What waits on the person. Quiet kinds (todos), the host's tasks, deferred and sent-back items do not.
@@ -1004,7 +1009,6 @@
     placeBoardMenu(main,bar,boardMenuControl(rowFor(selected)));
     main.append(bar);
     const items=taskBoards.get(selected)||[],list=el('div','task-list');
-    renderSubmitNotice(main,items.length>0);
     for(const [state,label] of Object.entries(TASK_STATE)){
       const group=items.filter(item=>taskState(item)===state);
       if(group.length)list.append(taskGroup(label,group));
@@ -1371,21 +1375,13 @@
       showBoardHistory(main,false);
       return;
     }
-    renderSubmitNotice(main,visible.length>0);
-    if(!visible.length&&!submitNotice){
+    if(!visible.length){
       const empty=el('section','decision empty-state'),hint=el('p','subtle'),hasOpenItems=total(row)>0,needsYou=waiting(row).length>0;
       const noItems='This board has nothing waiting on you.';
       hint.append(el('span','desktop-empty-hint',needsYou?'Try another tab, or show deferred items.':noItems),el('span','phone-empty-hint',parked&&!showDeferred?'Use the ⋯ menu to show deferred items.':needsYou||parked?'Try another tab.':noItems));
       empty.append(el('h2','',hasOpenItems?`No open ${TAB_LABEL[tab].toLowerCase()}`:`Nothing open for ${boardName(row)}`),hint);main.append(empty);
     }
     for(const r of visible)renderCard(main,r);
-  }
-  function renderSubmitNotice(main,compact){
-    if(!submitNotice||submitNotice.role!==selected||submitNotice.tab!==tab)return;
-    const note=el('section',`submit-note${compact?' compact':''}`),{failed,sent}=submitNotice;
-    note.setAttribute('role','status');
-    note.append(el(compact?'strong':'h2','',failed?(sent?'Responses sent':'Responses need another look'):'Answers sent'),el('p','subtle',failed?`${sent} sent · ${failed} needs another look`:'Your responses have been sent.'));
-    main.append(note);
   }
   // Retained cards stay connected so native selection, cursor and composition
   // survive an arrival elsewhere. Only revised cards need new controls.
@@ -1658,10 +1654,130 @@
     if(window.closed)return;
     const main=el('main','wrap');main.tabIndex=-1;const section=el('section','confirmation');section.append(el('h1','','Actions sent — you can close this tab'),el('p','intro',`${acceptedCounts.answers} answers · ${acceptedCounts.comments} comments · ${acceptedCounts.dismissals} dismissals · ${acceptedCounts.completions} completions`+(acceptedCounts.starts?` · ${acceptedCounts.starts} started`:'')+(acceptedCounts.returns?` · ${acceptedCounts.returns} sent back`:'')));const link=returnLink();if(link)section.append(link);main.append(section);document.body.replaceChildren(main);main.focus();
   }
+  const unanswered=c=>{const r=records[c.dataset.key];return !!r&&!r.closed&&!foldable(r)&&!r.item.sent_back;};
+  // Render without moving the reader: the active card keeps its place on screen.
+  // When it leaves the list, the next unanswered card (or the nearest before it)
+  // takes over, moved no further than it takes to be seen.
+  function holdPlace(update){
+    const before=cards().map(c=>({key:c.dataset.key,top:c.getBoundingClientRect().top}));
+    const at=before.findIndex(c=>c.key===kbKey),offset=boardScroller().scrollTop;
+    update();
+    const scroller=boardScroller();
+    scroller.scrollTo({top:offset,behavior:'instant'});
+    if(at<0)return;
+    const now=new Map(cards().map(c=>[c.dataset.key,c]));
+    const near=[...before.slice(at+1),...before.slice(0,at).reverse()].filter(c=>now.has(c.key));
+    const stayed=now.has(before[at].key);
+    const anchor=stayed?before[at]:near.find(c=>unanswered(now.get(c.key)))||near[0];
+    if(!anchor)return;
+    if(!stayed){kbKey=anchor.key;applyKb(false);}
+    const card=now.get(anchor.key);
+    scroller.scrollBy({top:card.getBoundingClientRect().top-anchor.top,behavior:'instant'});
+    if(stayed)return;
+    const box=card.getBoundingClientRect(),view=scroller.getBoundingClientRect();
+    const top=view.top+toolbarHeight()+12,bottom=view.bottom-12;
+    const by=box.top<top?box.top-top:box.bottom>bottom?Math.min(box.bottom-bottom,box.top-top):0;
+    if(by)scroller.scrollBy({top:by,behavior:'instant'});
+  }
+  function toolbarHeight(){
+    const bar=$('main').querySelector('.toolbar');
+    return bar&&getComputedStyle(bar).position==='sticky'?bar.offsetHeight:0;
+  }
+  // Where focus and the caret were in a card, to put them back after the cards are rebuilt.
+  function cardFocus(){
+    const node=document.activeElement,card=node?.closest?.('#main .decision[data-key]');
+    if(!card)return null;
+    const caret=typeof node.selectionStart==='number'?[node.selectionStart,node.selectionEnd,node.selectionDirection]:null;
+    return {key:card.dataset.key,id:node===card?'':node.id,caret};
+  }
+  function restoreCardFocus(spot){
+    const now=document.activeElement;
+    // Focus that has moved somewhere else since is left alone.
+    if(now&&now!==document.body&&!now.closest('.queue, #queue-sheet'))return;
+    const card=activeCard();
+    if(!card)return;
+    const field=spot?.key===card.dataset.key&&spot.id?$(spot.id):null,target=field||card;
+    restoringFocus=true;
+    target.focus({preventScroll:true});
+    restoringFocus=false;
+    if(field&&spot.caret)field.setSelectionRange(...spot.caret);
+  }
+  const needsLook=k=>{const r=records[k];return !!r&&(!!r.recovery||(!r.closed||!!r.elsewhere)&&!!(r.attention||r.changed||isQueued(r)&&!ready(r)));};
+  const toastTime=6000;
+  function dismissToast(){
+    if(!toast)return;
+    const {node,timer}=toast,focused=node.contains(document.activeElement);
+    clearTimeout(timer);toast=null;node.remove();$('toast-live').textContent='';
+    if(focused)activeCard()?.focus({preventScroll:true});
+  }
+  function showToast({sent,failed,error,targets}){
+    dismissToast();
+    const sticky=!!(failed||error),node=el('div',`toast${sticky?' failed':''}`),text=el('div','toast-text');
+    const title=failed?(sent?'Responses sent':'Responses need another look'):'Answers sent';
+    const detail=failed?`${sent} sent · ${failed} needs another look`:'Your responses have been sent.';
+    text.append(el('strong','',title),el('p','',detail));
+    if(error)text.append(el('p','',error));
+    node.append(text);
+    const current={node,sticky,targets,error,found:targets.some(needsLook),left:toastTime,timer:0,hovered:false};
+    if(current.found)node.append(button('Show item',showNeedsLook,'btn toast-show'));
+    const close=button('✕',dismissToast,'btn ghost icon-btn');close.setAttribute('aria-label','Dismiss');node.append(close);
+    // A success leaves by itself, but waits while it is hovered or focused.
+    let started=0;
+    const hold=()=>{if(!current.timer)return;clearTimeout(current.timer);current.timer=0;current.left=Math.max(2000,current.left-(performance.now()-started));};
+    const run=()=>{if(sticky||current.timer||toast!==current||current.hovered||node.contains(document.activeElement))return;started=performance.now();current.timer=setTimeout(dismissToast,current.left);};
+    node.onpointerenter=()=>{current.hovered=true;hold();};
+    node.onpointerleave=()=>{current.hovered=false;run();};
+    node.addEventListener('focusin',hold);
+    node.addEventListener('focusout',()=>setTimeout(run,0));
+    node.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();dismissToast();}});
+    toast=current;document.body.append(node);
+    // The live region must already exist and change, so a repeat result is read again.
+    $('toast-live').textContent='';
+    setTimeout(()=>{if(toast===current)$('toast-live').textContent=[title,detail,error].filter(Boolean).join('. ').replace(/\.\./g,'.');},50);
+    placeToast();run();
+  }
+  // Sit just above the queue bar, or over the header when that would cover one of
+  // the active card's controls.
+  function placeToast(){
+    if(!toast||toast.hovered||toast.node.contains(document.activeElement))return;
+    const node=toast.node,column=$('board-scroll').querySelector('.board-column').getBoundingClientRect();
+    const width=Math.min(440,column.width-24),left=column.left+(column.width-width)/2;
+    node.style.width=width+'px';node.style.left=left+'px';
+    const low=$('queue').getBoundingClientRect().top-node.offsetHeight-10;
+    const covers=[...activeCard()?.querySelectorAll('button,textarea,input,a,summary,.opt')||[]].some(n=>{
+      const r=n.getBoundingClientRect();
+      return r.height&&r.right>left&&r.left<left+width&&r.bottom>low&&r.top<low+node.offsetHeight;
+    });
+    node.classList.toggle('top',covers);node.style.top=covers?'':low+'px';
+  }
+  let placing=0;
+  const replaceToast=()=>{if(toast&&!placing)placing=requestAnimationFrame(()=>{placing=0;placeToast();});};
+  addEventListener('scroll',replaceToast,{passive:true,capture:true});addEventListener('resize',replaceToast);
+  document.addEventListener('focusin',replaceToast);
+  function showNeedsLook(){
+    if(busy||answering||!toast)return;
+    const keys=toast.targets.filter(needsLook),k=cards().map(c=>c.dataset.key).find(k=>keys.includes(k))||keys[0],r=records[k];
+    if(!r)return;
+    if(r.recovery&&!r.elsewhere){
+      const detail=document.querySelector(`.unsent-recovery[data-key="${k}"]`);
+      if(detail){detail.open=true;detail.querySelector('summary').focus({preventScroll:true});detail.scrollIntoView({block:'nearest'});}
+      return;
+    }
+    const kind=T.category(r.item.kind);
+    if(screen!=='browse'||selected!==r.role||tab!==kind||showHistory||r.item.deferred_at&&!showDeferred){
+      clearArrival();selectBoard(r.role);tab=kind;screen='browse';resetHistory();kbKey='';expandedKey='';
+      if(r.item.deferred_at)showDeferred=true;
+      render();
+    }
+    goToCard(k);
+  }
   async function submit(closeAfter=false){
     if(busy||answering||expired||finished||!session?.can_respond)return;
     const q=queued();if(!q.length||q.some(r=>!ready(r)))return;
-    busy=true;generation++;expandedKey='';render();
+    dismissToast();clearArrival();
+    const spot=cardFocus();
+    busy=true;generation++;expandedKey='';holdPlace(()=>render());
+    const targets=q.map(r=>key(r.role,r.item.id));
     let failed=false;const roundRole=selected,roundTab=tab;let failureCount=0,roundConfirmed=0;
     for(const group of L.batches(q)){
       for(const r of group.records){
@@ -1728,11 +1844,17 @@
     }
     if(!failed&&closeAfter&&!framed&&!pendingLaunch){busy=false;sent();return;}
     screen='browse';selected=roundRole;tab=roundTab;
-    let refreshError='';
-    try{const next=await snapshot();reconcile(next);}catch(e){refreshError='Board refresh failed: '+e.message;}
-    busy=false;
-    submitNotice={role:roundRole,tab:roundTab,sent:roundConfirmed,failed:failureCount};
-    message(refreshError);render();boardScroller().scrollTo(0,0);applyPendingLaunch();scheduleRefresh();
+    let refreshError='',next=null;
+    const refreshFailed=e=>{refreshError='Board refresh failed: '+e.message;};
+    try{next=await snapshot();}catch(e){refreshFailed(e);}
+    // The fresh snapshot paints once, with the reader's place held.
+    holdPlace(()=>{
+      try{if(next)reconcile(next,{paint:false});}catch(e){refreshFailed(e);}
+      busy=false;message('');render();
+    });
+    restoreCardFocus(spot);
+    showToast({sent:roundConfirmed,failed:failureCount,error:refreshError,targets});
+    applyPendingLaunch();scheduleRefresh();
   }
   function closeDrawer(){$('drawer').close();$('drawer-trigger').focus();}
   $('drawer-trigger').onclick=()=>{$('drawer').showModal();};$('drawer-close').onclick=closeDrawer;$('drawer').addEventListener('cancel',e=>{e.preventDefault();closeDrawer();});
@@ -2274,7 +2396,7 @@
         try{sessionStorage.setItem(principalKey,JSON.stringify(principal));}catch{}
         records=loadDrafts();rows=[];taskBoards.clear();resetHistory();acceptedSnapshot='';selected=0;
         activeItem='';activeAnnotation='';selectionDraft=null;composer=null;
-        cardOrder.clear();clearNotice();
+        cardOrder.clear();dismissToast();
         for(const name of Object.keys(acceptedCounts))acceptedCounts[name]=0;
       }
       session=opened;

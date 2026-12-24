@@ -284,7 +284,7 @@ async function narrow(browser) {
     await page.getByRole("tab", { name: /^FYIs/ }).click();
     await page.getByRole("button", { name: /^Dismiss/ }).first().click();
     await page.locator("#submit:not([disabled])").click();
-    await page.locator(".submit-note").waitFor();
+    await page.locator(".toast").waitFor();
     await shot(page, `narrow-${width}-sent`);
     await clear("the sent banner");
     await context.close();
