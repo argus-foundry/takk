@@ -23,8 +23,8 @@ const left = (count, queued = 0) => {
   const items = count === 1 ? "item" : "items";
   return `${count} ${items} left | ${count} ${items} left, ${queued} queued`;
 };
-async function expectLeft(page, count, queued) {
-  const want = left(count, queued);
+const expectLeft = (page, count, queued) => expectHero(page, left(count, queued));
+async function expectHero(page, want) {
   const deadline = Date.now() + 8000;
   while (await heroText(page).catch(() => "") !== want && Date.now() < deadline) await page.waitForTimeout(50);
   assert.equal(await heroText(page), want);
@@ -72,7 +72,7 @@ async function main() {
     await page.goto(fixture.launch);
 
     // Decide opens on the board that has something waiting, not the todos-only one above it.
-    await expectLeft(page, 28);
+    await expectLeft(page, 26);
     const rail = page.locator(`#desktop-nav .rail-row[data-role="${fixture.reported}"]`);
     assert.equal(await rail.getAttribute("aria-current"), "true");
     assert.deepEqual(await tabCounts(page), { decision: "7", fyi: "6", action: "15", todo: "3", task: "49" });
@@ -82,28 +82,54 @@ async function main() {
     // Deferred items are never counted, even while they are shown.
     await page.locator('[data-tab="action"]').click();
     await page.locator('[data-act="defer"]').first().click();
-    await expectLeft(page, 27);
+    await expectLeft(page, 25);
     await page.keyboard.press("d");
     await page.locator('.btn[data-act="deferred"][aria-pressed="true"]').waitFor({ state: "attached" });
-    await expectLeft(page, 27);
+    await expectLeft(page, 25);
     assert.equal((await tabCounts(page)).action, "15");
     await page.locator('[data-act="defer"]', { hasText: "Restore" }).click();
-    await expectLeft(page, 28);
+    await expectLeft(page, 26);
     await page.keyboard.press("d");
 
     // A queued closing response leaves the number at once.
     await page.locator('[data-response="done"]').first().click();
-    await expectLeft(page, 27, 1);
+    await expectLeft(page, 25, 1);
 
     // Once sent, a done action stays out, and so does one sent back.
     await submit(page);
-    await expectLeft(page, 27);
+    await expectLeft(page, 25);
     const card = page.locator("section.decision:has([data-response=send_back])").first();
     await card.locator('[data-response="send_back"]').click();
     await card.locator("textarea").fill("The quote expired.");
-    await expectLeft(page, 26, 1);
+    await expectLeft(page, 24, 1);
     await submit(page);
-    await expectLeft(page, 26);
+    await expectLeft(page, 24);
+
+    // Only waiting actions: none is left to do, and the page says they are waiting.
+    await visit(page, fixture.blocked);
+    await expectHero(page, "0 items left | 0 items left, 0 queued, 2 waiting");
+    assert.deepEqual(await tabCounts(page), { decision: "0", fyi: "0", action: "2", todo: "0", task: "0" });
+    await page.locator('[data-tab="decision"]').click();
+    await page.locator(".empty-state").getByText("2 actions are waiting on a trigger").locator("visible=true").waitFor();
+    assert.equal(await page.getByText("nothing waiting on you").count(), 0);
+    await shot(page, "waiting-only");
+    const waiting = page.locator(".waiting-jump");
+    assert.equal(await waiting.innerText(), "2 waiting");
+    await waiting.click();
+    await page.locator('[data-tab="action"][aria-selected="true"]').waitFor();
+    await page.locator("section.decision.later.kb-active").waitFor();
+    await shot(page, "waiting-actions");
+
+    // A met trigger brings the action back into the number while the page is open.
+    const listed = await (await page.request.get(new URL(`/api/v1/boards/${fixture.blocked}/items`, fixture.launch).href,
+      { headers: { Authorization: "Bearer " + fixture.admin } })).json();
+    const met = await page.request.patch(new URL(`/api/v1/items/${listed.items[0].id}`, fixture.launch).href, {
+      headers: { Authorization: "Bearer " + fixture.admin },
+      data: { expected_revision: listed.items[0].revision, fields: { trigger_pending: false } },
+    });
+    assert.equal(met.status(), 200, await met.text());
+    await expectLeft(page, 1);
+    assert.equal(await waiting.count(), 0);
 
     // Only todos and tasks: nothing is waiting, and both tabs stay reachable.
     await visit(page, fixture.parked);

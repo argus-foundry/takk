@@ -1,6 +1,8 @@
 export type Status = {
   /** Items still open on the board. */
   open: number
+  /** Actions waiting on a trigger, when there are any. */
+  waiting?: number
   /** Answers waiting in the inbox, not yet acknowledged by the agent. */
   answered: number
   /** The last poll failed; counts are from the previous one. */

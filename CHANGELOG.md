@@ -12,6 +12,7 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Changed
 
+- "Items left" in Decide, and the "open" count in the Claude Code band, no longer count an action while its trigger is pending. When that leaves zero, Decide says **N waiting** and links to those actions, and the band reads **0 ready, N waiting**.
 - Submitting in Decide keeps your place: the card you are on stays put instead of the board jumping to the top. If you submitted that card, the next unanswered one takes over.
 - "Answers sent" is now a floating message that moves nothing. A failed send stays up until you act, with **Show item** to go to the first item that needs another look.
 - Blocking items that arrive while Decide is open are listed first in their tab, like those already there when it loads.

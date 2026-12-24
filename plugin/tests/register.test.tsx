@@ -790,3 +790,34 @@ for (const [name, open, waiting, asks] of [
     expect(fetched.some(url => url.endsWith('/boards/1/kinds'))).toBe(asks)
   })
 }
+
+/** A board whose action counts include actions waiting on a trigger. */
+function waitingEngine(open: number, ready: number) {
+  return {
+    env: { get: async () => '/data' },
+    session: { info: async () => ({ platform: 'macos' }) },
+    fs: { read: async () => { throw new Error('ENOENT') } },
+    http: {
+      fetch: async (url: string) => {
+        if (url.endsWith('/release')) return { ok: false, status: 404, text: '' }
+        const body = url.includes('/items') ? { counts: { by_kind: { action: { open, ready } } } } : { notices: [] }
+        return { ok: true, status: 200, text: JSON.stringify(body) }
+      },
+    },
+  } as never
+}
+
+test('the poll leaves out actions waiting on a trigger and reports them', async () => {
+  expect((await pollBoard(waitingEngine(5, 3), CONN)).counts).toEqual({ open: 3, waiting: 2 })
+  expect((await pollBoard(waitingEngine(2, 0), CONN)).counts).toEqual({ open: 0, waiting: 2 })
+  expect((await pollBoard(waitingEngine(2, 2), CONN)).counts).toEqual({ open: 2 })
+})
+
+test('the band does not say only that nothing is open while actions wait', async ($, on) => {
+  on('state.get', (_, e) => ({
+    value: { value: e.key === 'status' ? { open: 0, waiting: 2, answered: 0, isOffline: false } : null, version: 1 },
+  }))
+  const ui = await $.ui.mount(BAND)
+  expect((await ui.find({ type: 'Text', text: /waiting/ }))?.text).toBe('takk board: 0 ready, 2 waiting')
+  await ui.unmount()
+})

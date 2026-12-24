@@ -280,7 +280,8 @@ button.md-image { padding: 0; border: 0; background: none; color: var(--accent-i
 /* Blocker markers: solid, unlike the tinted action counts, with an icon beside the number. */
 .blocking-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 4px; height: 20px; padding: 0 7px; border: 0; border-radius: var(--pill-radius); background: var(--warn); color: var(--bg); font: 700 11px/1 var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .blocking-mark svg { width: 11px; height: 11px; flex-shrink: 0; fill: currentColor; }
-.blocking-jump { height: 30px; padding: 0 12px; font-size: 13px; cursor: pointer; }
+.blocking-jump, .waiting-jump { height: 30px; padding: 0 12px; font-size: 13px; cursor: pointer; }
+.waiting-jump { border: 0; }
 .blocking-jump:hover { filter: brightness(1.08); }
 .tab-blocking { height: 16px; padding: 0 3px; }
 .tab-blocking span { display: none; }
@@ -482,7 +483,7 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
   .phone-trigger { display: flex; justify-content: space-between; width: calc(100% - 24px); margin: 10px 12px 0; }
   .board-column > .wrap, .wrap { padding-inline: 12px; }
   .btn, .rail-row, .clear, .annotation-trigger, #selection-toolbar .btn { min-height: 40px; }
-  .blocking-jump { height: 40px; }
+  .blocking-jump, .waiting-jump { height: 40px; }
   textarea { font-size: 16px; }
   .queue-inner { grid-template-columns: 1fr; }
   .queue .actions { grid-column: 1; grid-row: auto; flex-wrap: wrap; }

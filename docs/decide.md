@@ -4,7 +4,9 @@ Decide is the review page. The rail on the left (the **Boards** drawer on a phon
 
 ## Items left
 
-The number above a board's tabs is what needs you now: open decisions, FYIs and actions, plus custom item types that are not marked quiet. Todos and tasks are never counted, and neither are deferred or sent-back items, so a board holding only those says **0 items left**. The tabs and the rail still count every type.
+The number above a board's tabs is what you can act on now: open decisions, FYIs and ready actions, plus custom item types that are not marked quiet. Todos and tasks are never counted, and neither are deferred or sent-back items, so a board holding only those says **0 items left**. The tabs and the rail still count every type.
+
+An action waiting on a trigger is not counted either, until the agent says the trigger is met. It stays in the Actions tab, marked **Later**. When the number is zero and actions are waiting, **N waiting** beside it takes you to them.
 
 ## Blocking items
 

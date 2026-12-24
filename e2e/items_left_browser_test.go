@@ -43,7 +43,7 @@ func TestDecideItemsLeft(t *testing.T) {
 					for n := range count {
 						input := args{"kind": kind, "subject": fmt.Sprintf("%s %d", kind, n+1)}
 						if kind == "action" {
-							// Some actions wait on a trigger, which still counts.
+							// Some actions wait on a trigger, so they cannot be acted on yet.
 							input["fields"] = args{"blocking": false}
 							if n < 2 {
 								input["fields"] = args{"blocking": false, "trigger": "Pilot deployed", "trigger_pending": true}
@@ -52,7 +52,12 @@ func TestDecideItemsLeft(t *testing.T) {
 						f.rest(t, f.client, "POST", fmt.Sprintf("/api/v1/boards/%d/items", owner.ID), f.admin, "", 201, input)
 					}
 				}
-				// Sorted first, so that opening on a later board shows it was passed over.
+				// Sorted first, so that opening on a later board shows these were passed over.
+				blocked := create("Waiting work")
+				for n := range 2 {
+					f.rest(t, f.client, "POST", fmt.Sprintf("/api/v1/boards/%d/items", blocked.ID), f.admin, "", 201,
+						args{"kind": "action", "subject": fmt.Sprintf("waiting %d", n+1), "fields": args{"blocking": false, "trigger": "Pilot deployed"}})
+				}
 				parked := create("Parked work")
 				post(parked, "todo", 2)
 				post(parked, "host/task", 3)
@@ -72,7 +77,7 @@ func TestDecideItemsLeft(t *testing.T) {
 				}
 				runBrowser(t, f, "items-left.cjs", args{
 					"launch": launch(ids), "browser": browser, "width": width, "admin": f.admin,
-					"parked": parked.ID, "reported": reported.ID, "custom": custom.ID,
+					"parked": parked.ID, "blocked": blocked.ID, "reported": reported.ID, "custom": custom.ID,
 				})
 			})
 		}

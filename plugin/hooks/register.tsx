@@ -114,6 +114,9 @@ async function logHint($: Engine, hint: Hint, origin: string): Promise<void> {
   await appendServerLog($, line)
 }
 
+/** "0 open" alone would read as all done while actions wait on a trigger. */
+const openLabel = (s: { open: number; waiting?: number }) => (s.open === 0 && s.waiting ? `0 ready, ${s.waiting} waiting` : `${s.open} open`)
+
 async function start($: Engine, m: Mod): Promise<void> {
   stop(m)
   await update($, owner, () => m.boot)
@@ -451,7 +454,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         <Text bold>{pane.view}</Text>
-        {counts ? <Text dimColor>{counts.open} open, {counts.answered} answered{counts.isOffline ? ' (board unreachable, showing the last counts)' : ''}</Text> : null}
+        {counts ? <Text dimColor>{openLabel(counts)}, {counts.answered} answered{counts.isOffline ? ' (board unreachable, showing the last counts)' : ''}</Text> : null}
         <Text>Decide at {pane.snapshot.boardUrl}</Text>
         <Text dimColor>Open Decide in your browser · /{PRODUCT} open</Text>
         {entries.map(item => (
@@ -474,7 +477,7 @@ export const register: Register = on => {
         ) : s.isConnecting ? (
           <Text dimColor>{PRODUCT} board: connecting…</Text>
         ) : (
-          <Text dimColor>{PRODUCT} board: {s.open} open</Text>
+          <Text dimColor>{PRODUCT} board: {openLabel(s)}</Text>
         )}
         {s.isConnecting || s.isNew ? null : <Text dimColor> • </Text>}
         {s.isConnecting || s.isNew ? null : (
