@@ -61,14 +61,20 @@ async function inView(view, item, what) {
   assert(box.top >= box.head - 1 && box.top < box.limit - 40, `${what}: card not in view ${JSON.stringify(box)}`);
 }
 
-// The toast covers neither the queue bar nor a control of the active card.
+// The toast covers neither the queue bar nor a control of the active card. It
+// moves on the next frame after a scroll, so allow it a moment to settle.
 async function clear(view, what) {
-  const covered = await view.locator("body").evaluate(() => {
+  const measure = () => view.locator("body").evaluate(() => {
     const t = document.querySelector(".toast").getBoundingClientRect();
     const hit = r => r.width && r.height && r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top;
     const nodes = [document.querySelector("#queue"), ...document.querySelectorAll(".decision.kb-active button, .decision.kb-active textarea")];
     return nodes.filter(n => hit(n.getBoundingClientRect())).map(n => n.id || n.className || n.textContent);
   });
+  let covered = await measure();
+  for (let tries = 0; covered.length && tries < 10; tries++) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    covered = await measure();
+  }
   assert.deepEqual(covered, [], `${what}: the toast covers ${covered}`);
   const box = await view.locator(".toast").boundingBox(), size = view.viewportSize();
   assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= size.width && box.y + box.height <= size.height, `${what}: toast off screen ${JSON.stringify(box)}`);
@@ -241,6 +247,47 @@ const scenarios = {
     assert.equal(where.length, 2);
     await page.evaluate(() => dispatchEvent(new Event("resize")));
     await clear(page, "controls top and bottom");
+  },
+  // Blocking markers and the submit result share the page: blockers close, the
+  // header count and the phone's picker lose them, and the reader stays put.
+  async blockers(page, items, name) {
+    const post = async (subject, blocking) => {
+      const made = await page.request.post(`${fixture.origin}/api/v1/boards/${fixture.boards[name]}/items`, { headers: auth, data: { kind: "action", subject, body: "Approve the quote.", fields: { blocking } } });
+      assert.equal(made.status(), 201);
+      return made.json();
+    };
+    const first = await post("Sign the order", true), second = await post("Rotate the key", true);
+    await answer(page, items[0]);
+    const jump = page.getByRole("button", { name: "2 blocking", exact: true });
+    await jump.waitFor();
+    await press(jump);
+    await card(page, first).and(page.locator(".kb-active")).waitFor();
+    await press(card(page, first).locator('[data-response="done"]'));
+    await card(page, first).locator(".fold-check").waitFor();
+    await settled(page);
+    await hold(page, second, 320);
+    const before = await top(card(page, second));
+    await send(page);
+    await card(page, first).waitFor({ state: "detached" });
+    await held(page, second, before, "submit beside a blocker");
+    await page.getByRole("button", { name: "1 blocking", exact: true }).waitFor();
+    await clear(page, "beside a blocker");
+    // Jumping to the blocker is navigation, so a success leaves with it.
+    await press(page.getByRole("tab", { name: /^Decisions/ }));
+    await toast(page).waitFor({ state: "detached" });
+    // A failure stays through the jump and covers none of the blocker's controls.
+    await answer(page, items[1]);
+    await page.route("**/responses", async route => {
+      const body = route.request().postDataJSON();
+      body.actions[0].expected_revision += 7;
+      await route.continue({ postData: JSON.stringify(body) });
+    });
+    await send(page);
+    await press(page.getByRole("button", { name: "1 blocking", exact: true }));
+    await card(page, second).and(page.locator(".kb-active")).waitFor();
+    assert.equal(await toast(page).count(), 1, "the failure left on the jump to a blocker");
+    await clear(page, "after the jump to a blocker");
+    await shot(page, "blocker");
   },
   async failure(page, items) {
     for (const item of [items[1], items[2], items[3]]) await answer(page, item);

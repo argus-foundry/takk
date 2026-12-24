@@ -6,6 +6,12 @@ Decide is the review page. The rail on the left (the **Boards** drawer on a phon
 
 The number above a board's tabs is what needs you now: open decisions, FYIs and actions, plus custom item types that are not marked quiet. Todos and tasks are never counted, and neither are deferred or sent-back items, so a board holding only those says **0 items left**. The tabs and the rail still count every type.
 
+## Blocking items
+
+A blocking item means an agent is stuck until you act. Each board with one shows a warning pill with an icon and the number in the board list, and the selected board shows **N blocking** beside **items left**. Press it to go to the first blocking item. Its tab is marked too, and blocking items are listed first. On a phone the board picker says **N blocking elsewhere** when another board has one.
+
+The count follows **items left**: a deferred, sent-back or resolved item is not counted, and one with a queued **Done** or **Send back** leaves at once. A custom item type counts when its `blocking` field is true and the type is not marked quiet. With nothing blocking, nothing is shown.
+
 ## After you submit
 
 You keep your place. The card you were on stays where it is on screen, even as answered cards around it leave. If that card was one you submitted, the next unanswered one takes over.

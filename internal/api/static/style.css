@@ -269,6 +269,14 @@ button.md-image { padding: 0; border: 0; background: none; color: var(--accent-i
 .pill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--pill-radius); background: var(--pill-bg); color: var(--reason-text); font: 600 11px/1 var(--body); box-shadow: var(--pill-shadow); }
 .rec-pill { background: var(--rec-fill); color: var(--on-rec); box-shadow: var(--rec-shadow); font-weight: 700; letter-spacing: .02em; }
 .pill.blocking { background: var(--warn); color: var(--bg); }
+/* Blocker markers: solid, unlike the tinted action counts, with an icon beside the number. */
+.blocking-mark { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 4px; height: 20px; padding: 0 7px; border: 0; border-radius: var(--pill-radius); background: var(--warn); color: var(--bg); font: 700 11px/1 var(--body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.blocking-mark svg { width: 11px; height: 11px; flex-shrink: 0; fill: currentColor; }
+.blocking-jump { height: 30px; padding: 0 12px; font-size: 13px; cursor: pointer; }
+.blocking-jump:hover { filter: brightness(1.08); }
+.tab-blocking { height: 16px; padding: 0 3px; }
+.tab-blocking span { display: none; }
+.trigger-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-list { margin-block: 16px; }
 .task-group { display: grid; gap: 6px; margin-block: 16px; }
 .task-group h2 { margin-bottom: 2px; color: var(--muted); font: 600 13px var(--mono); }
@@ -311,7 +319,8 @@ button.md-image { padding: 0; border: 0; background: none; color: var(--accent-i
 .opt.other { background: transparent; border-style: dashed; }
 .opt.other:has(input:checked) { border-style: solid; background: var(--accent-soft); }
 
-.hero-stat { display: grid; grid-template-columns: auto auto auto auto; justify-content: start; align-items: baseline; gap: 6px 10px; margin-top: 18px; }
+.stat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 18px; }
+.hero-stat { display: grid; grid-template-columns: auto auto auto auto; justify-content: start; align-items: baseline; gap: 6px 10px; }
 .hero-stat > span { font: 600 11px var(--body); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
 .hero-stat b.q { margin-left: 22px; background: none; color: var(--ink-2); }
 .hero-stat b { font: 700 40px/1.08 var(--display); letter-spacing: -.03em; }
@@ -464,6 +473,7 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
   .phone-trigger { display: flex; justify-content: space-between; width: calc(100% - 24px); margin: 10px 12px 0; }
   .board-column > .wrap, .wrap { padding-inline: 12px; }
   .btn, .rail-row, .clear, .annotation-trigger, #selection-toolbar .btn { min-height: 40px; }
+  .blocking-jump { height: 40px; }
   textarea { font-size: 16px; }
   .queue-inner { grid-template-columns: 1fr; }
   .queue .actions { grid-column: 1; grid-row: auto; flex-wrap: wrap; }
