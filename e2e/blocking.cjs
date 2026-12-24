@@ -234,6 +234,16 @@ async function main() {
     await resolve(page, fixture.stuck, second.id);
     await expectHeader(page, 2);
 
+    // Scrolled only a little, with the counts in view, a new blocker does not push them away.
+    await page.locator(scroller).evaluate(node => { node.scrollTop = 20; });
+    const counts = page.locator(".stat-row");
+    at = await top(counts);
+    const third = await post(page, fixture.stuck, "Sign the lease");
+    await expectHeader(page, 3);
+    await held(counts, at, "the counts");
+    await resolve(page, fixture.stuck, third.id);
+    await expectHeader(page, 2);
+
     // The header button keeps the keyboard focus through a live update elsewhere.
     await jump(page).focus();
     await post(page, fixture.calm, "Water the plants", false);

@@ -1456,7 +1456,9 @@
     const visible=card=>{const box=card.getBoundingClientRect();return box.bottom>top&&box.top<bottom;};
     const own=focused?.closest('#main .decision[data-key]');
     if(own&&visible(own))return own;
-    if(scroller.scrollTop<=0)return null;
+    // While the counts are still in view, let the header stay put so a new blocker is seen.
+    const stat=$('main').querySelector('.stat-row');
+    if(scroller.scrollTop<=0||stat&&visible(stat))return null;
     const shown=cards().filter(visible);
     return shown.find(card=>!changed?.has(card.dataset.key))||shown[0]||null;
   }
