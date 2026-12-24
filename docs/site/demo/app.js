@@ -641,7 +641,10 @@
     if(queueMore.hidden)closeQueueSheet();
   }
   const total=row=>Object.entries(row.open).reduce((sum,[kind,count])=>sum+(kind==='task'?0:count),0);
-  const firstBoard=()=>rows.find(row=>total(row)>0)||rows.find(row=>row.returned>0)||rows.find(row=>row.deferred>0)||rows.find(row=>row.tasks>0)||rows.find(row=>row.mode==='onboarding');
+  // What waits on the person. Quiet kinds (todos), the host's tasks, deferred and sent-back items do not.
+  const waiting=row=>Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&!r.item.deferred_at&&!r.item.sent_back&&
+    !r.item.definition?.quiet&&r.item.kind!=='todo'&&r.item.kind!==T.taskKind);
+  const firstBoard=()=>rows.find(row=>waiting(row).length)||rows.find(row=>total(row)>0)||rows.find(row=>row.returned>0)||rows.find(row=>row.deferred>0)||rows.find(row=>row.tasks>0)||rows.find(row=>row.mode==='onboarding');
   const hasWork=row=>total(row)>0||row.deferred>0||row.tasks>0||row.returned>0;
   const selectableRows=()=>rows.filter(row=>row.board_id===selected||hasWork(row));
   // Ancestors of shown boards are already in the rail as headings, so they are not hidden.
@@ -661,7 +664,7 @@
   const baseCount=(row,kind)=>kind==='task'?row.tasks:showDeferred?Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&!r.item.sent_back&&T.category(r.item.kind)===kind).length:row.open[kind]||0;
   const tabsFor=row=>TABS.filter(kind=>kind!=='other'||row?.open.other||Object.values(records).some(r=>r.role===row?.board_id&&!r.closed&&T.category(r.item.kind)==='other'));
   const countOf=(row,kind)=>Math.max(0,baseCount(row,kind)-Object.values(records).filter(r=>r.role===row.board_id&&!r.item.sent_back&&T.category(r.item.kind)===kind&&(showDeferred||!r.item.deferred_at)&&settles(r)).length);
-  const liveTotal=row=>TABS.reduce((n,k)=>n+countOf(row,k),0);
+  const itemsLeft=row=>waiting(row).filter(r=>!settles(r)).length;
   // Sent-back cards are not counted, but the tab keys still reach them.
   const hasOpen=kind=>{const row=rowFor(selected);return !!row&&(countOf(row,kind)>0||Object.values(records).some(r=>r.role===selected&&!r.closed&&r.item.sent_back&&T.category(r.item.kind)===kind));};
   const TAB_LABEL={decision:'Decisions',fyi:'FYIs',action:'Actions',todo:'Todos',task:'Tasks',other:'Other'},KIND_LABEL={decision:'Decision',fyi:'FYI',action:'Action',todo:'Todo',task:'Task',other:'Item'};
@@ -669,7 +672,7 @@
   function updateBoardCounts(){
     const row=rowFor(selected),hero=document.querySelector('.hero-stat');
     if(!row||!hero)return;
-    const left=liveTotal(row),count=queued().filter(r=>r.role===selected).length;
+    const left=itemsLeft(row),count=queued().filter(r=>r.role===selected).length;
     if(!hero.firstChild)hero.append(el('b','roll'),el('span'),el('b','q roll'),el('span','','queued'));
     const [remaining,label,queuedCount]=hero.children;
     roll(remaining,String(left));roll(queuedCount,String(count));
@@ -1370,9 +1373,9 @@
     }
     renderSubmitNotice(main,visible.length>0);
     if(!visible.length&&!submitNotice){
-      const empty=el('section','decision empty-state'),hint=el('p','subtle'),hasOpenItems=total(row)>0;
+      const empty=el('section','decision empty-state'),hint=el('p','subtle'),hasOpenItems=total(row)>0,needsYou=waiting(row).length>0;
       const noItems='This board has nothing waiting on you.';
-      hint.append(el('span','desktop-empty-hint',hasOpenItems?'Try another tab, or show deferred items.':noItems),el('span','phone-empty-hint',parked&&!showDeferred?'Use the ⋯ menu to show deferred items.':hasOpenItems||parked?'Try another tab.':noItems));
+      hint.append(el('span','desktop-empty-hint',needsYou?'Try another tab, or show deferred items.':noItems),el('span','phone-empty-hint',parked&&!showDeferred?'Use the ⋯ menu to show deferred items.':needsYou||parked?'Try another tab.':noItems));
       empty.append(el('h2','',hasOpenItems?`No open ${TAB_LABEL[tab].toLowerCase()}`:`Nothing open for ${boardName(row)}`),hint);main.append(empty);
     }
     for(const r of visible)renderCard(main,r);

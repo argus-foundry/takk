@@ -734,7 +734,7 @@ function fakeEngine(release: object | undefined, failure?: string) {
         if (url.endsWith('/release')) {
           return release ? { ok: true, status: 200, text: JSON.stringify(release) } : { ok: false, status: 404, text: '' }
         }
-        const body = url.includes('/items') ? { counts: { open: 3 } } : { notices: [] }
+        const body = url.includes('/items') ? { counts: { open: 3, by_kind: { fyi: { open: 3 } } } } : { notices: [] }
         return { ok: true, status: 200, text: JSON.stringify(body) }
       },
     },
@@ -755,5 +755,38 @@ for (const [name, release, failure, update] of [
     const poll = await pollBoard(fakeEngine(release, failure), CONN)
     expect(poll.counts.open).toBe(3)
     expect(poll.update).toBe(update)
+  })
+}
+
+/** A board holding these open counts, whose kinds endpoint marks `local/note` quiet. */
+function countingEngine(open: Record<string, number>, fetched: string[]) {
+  return {
+    env: { get: async () => '/data' },
+    session: { info: async () => ({ platform: 'macos' }) },
+    fs: { read: async () => { throw new Error('ENOENT') } },
+    http: {
+      fetch: async (url: string) => {
+        fetched.push(url)
+        if (url.endsWith('/release')) return { ok: false, status: 404, text: '' }
+        const body = url.endsWith('/kinds') ? { kinds: [{ key: 'local/check' }, { key: 'local/note', quiet: true }] }
+          : url.includes('/items') ? { counts: { by_kind: Object.fromEntries(Object.entries(open).map(([kind, n]) => [kind, { open: n }])) } }
+          : { notices: [] }
+        return { ok: true, status: 200, text: JSON.stringify(body) }
+      },
+    },
+  } as never
+}
+
+for (const [name, open, waiting, asks] of [
+  ['leaves out todos', { decision: 7, fyi: 6, action: 15, todo: 3 }, 28, false],
+  ['says nothing is open when only todos are left', { todo: 3 }, 0, false],
+  ['counts a normal custom kind and not a quiet one', { decision: 2, todo: 3, 'local/check': 1, 'local/note': 4 }, 3, true],
+  ['does not ask about kinds with nothing open', { fyi: 1, 'local/note': 0 }, 1, false],
+] as const) {
+  test(`the poll ${name}`, async () => {
+    const fetched: string[] = []
+    const poll = await pollBoard(countingEngine(open, fetched), CONN)
+    expect(poll.counts.open).toBe(waiting)
+    expect(fetched.some(url => url.endsWith('/boards/1/kinds'))).toBe(asks)
   })
 }
