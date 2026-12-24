@@ -11,6 +11,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Changed
 
+- "Items left" in Decide, and the "open" count in the Claude Code band, now count only what needs you: todos, tasks, quiet item types and deferred items are left out. Tab and rail counts are unchanged.
+- Decide opens on a board with something waiting before one that holds only todos.
 - Open actions move to version 2 of the action kind on upgrade, so they get the button too. Their content and revision do not change.
 - The database format is newer: an earlier release cannot open it after the upgrade. Back up the data directory first if you may need to roll back.
 - Hosts that map action states, results or counts themselves need to handle `sent_back` and `returned` before they upgrade.

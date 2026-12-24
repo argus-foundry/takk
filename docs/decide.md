@@ -2,6 +2,10 @@
 
 Decide is the review page. The rail on the left (the **Boards** drawer on a phone) lists your boards with their decision, FYI, action and todo counts.
 
+## Items left
+
+The number above a board's tabs is what needs you now: open decisions, FYIs and actions, plus custom item types that are not marked quiet. Todos and tasks are never counted, and neither are deferred or sent-back items, so a board holding only those says **0 items left**. The tabs and the rail still count every type.
+
 ## Search
 
 The **🔍** button at the right of the header, on every board, opens a search box. Press `/` to open it from the keyboard. Type an item number, such as `3939` or `#3939`, or any text. Search covers every board you can review, archived boards and resolved items included, and lists open items first. The matching item comes first for a number, followed by items whose subject, body or note contain it. Each result shows the item number, subject, board and whether it is open or resolved. Press Enter to open the first result, use the up and down arrows to pick another, or click or tap one. Escape closes the box.

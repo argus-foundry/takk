@@ -208,16 +208,29 @@ async function updateNotice($: Engine, conn: Connection): Promise<string | undef
   }
 }
 
+/** Open items waiting on the person: todos and quiet custom kinds do not. */
+async function waitingCount($: Engine, conn: Connection, byKind: Record<string, { open: number }>): Promise<number> {
+  const held = Object.entries(byKind).filter(([kind, count]) => kind !== 'todo' && count.open > 0)
+  const quiet = new Set<string>()
+  // Todo is the only quiet built-in kind, so only custom kinds (namespace/name) need their definitions.
+  if (held.some(([kind]) => kind.includes('/'))) {
+    const { kinds } = (await request($, conn.base, conn.token, 'GET', `/boards/${conn.boardId}/kinds`)) as { kinds?: { key: string; quiet?: boolean }[] }
+    for (const kind of kinds ?? []) if (kind.quiet) quiet.add(kind.key)
+  }
+  return held.reduce((sum, [kind, count]) => sum + (quiet.has(kind) ? 0 : count.open), 0)
+}
+
 /** Counts and pending notices. Throws when the board cannot be reached. */
 export async function pollBoard($: Engine, conn: Connection): Promise<Poll> {
   const items = (await request($, conn.base, conn.token, 'GET', `/boards/${conn.boardId}/items?limit=1`)) as {
-    counts?: { open?: unknown }
+    counts?: { by_kind?: Record<string, { open: number }> }
   }
   const inbox = (await request($, conn.base, conn.token, 'GET', `/inbox?board_id=${conn.boardId}&limit=100`)) as {
     notices?: unknown
   }
-  const open = items.counts?.open
-  if (typeof open !== 'number' || !Array.isArray(inbox.notices)) throw new Error('unexpected board response')
+  const kinds = items.counts?.by_kind
+  if (!kinds || !Array.isArray(inbox.notices)) throw new Error('unexpected board response')
+  const open = await waitingCount($, conn, kinds)
   const notices = inbox.notices.flatMap(n => typeof n?.id === 'number' ? [{ id: n.id, claimed: n.wake_claimed === true }] : [])
   const update = await updateNotice($, conn)
   return { counts: { open }, notices, wake: conn.wake, ...(update ? { update } : {}) }

@@ -100,7 +100,7 @@ set:
   contact the service.
 
 Any other value, or leaving it unset, keeps the plugin on. The band reads
-`takk board: <n> open • <n> answered • view takk board` when it is on, or `takk board: connecting… • view takk board` until the board first answers.
+`takk board: <n> open • <n> answered • view takk board` when it is on, where open counts what needs you (not todos, quiet item types or deferred items), or `takk board: connecting… • view takk board` until the board first answers.
 
 ## Updating
 
