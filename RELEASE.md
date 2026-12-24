@@ -118,6 +118,42 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.15.0
+
+**This release upgrades the board database, and v1.14.0 or earlier cannot open it afterwards. Back up the data directory before you upgrade.**
+
+Actions have a **Send back** button next to **Done**, for a step you cannot or will not do. It needs a reason (a note, annotation or image). The agent is told the action was not done and why, and the card stays on the board as **Sent back** until the agent updates it.
+
+**Items left** in Decide, and the **open** count in the Claude Code band, now count only what needs you: open decisions, FYIs, actions and custom item types that are not marked quiet. Todos, tasks, quiet types, deferred and sent-back items are left out. Tab and rail counts are unchanged. Decide also opens on a board with something waiting before one that holds only todos.
+
+#### Back up before upgrading to v1.15.0
+
+These steps are for a standalone install. Do them before you update the plugin or the checkout. If Claude Code updates plugins automatically, do them before your next session.
+
+1. Quit every Claude Code and Codex session that uses the board, so none restarts the server.
+2. Stop the server. With the plugin's CLI, run `~/.takk/bin/takk stop`. From a checkout, run `./stop.sh`. It should print **Server is stopped.**
+3. Copy the whole data directory, which keeps the database together with its `-wal` file:
+
+   ```sh
+   cp -Rp ~/.takk/data ~/.takk/data-before-v1.15.0
+   ```
+
+   If you set `TAKK_DATA_DIR` or use `--data-dir`, copy that folder instead. The copy holds your board tokens, so keep it private.
+4. Upgrade as described below.
+
+To roll back, stop the server, move the upgraded data aside and put the copy back. Anything posted or answered since the upgrade is not in the copy.
+
+```sh
+mv ~/.takk/data ~/.takk/data-v1.15.0
+cp -Rp ~/.takk/data-before-v1.15.0 ~/.takk/data
+```
+
+Then run v1.14.0. From a checkout, run `git checkout v1.14.0 && ./quickstart.sh`. With the plugin, first run `claude plugin disable takk@takk`, because a v1.15.0 plugin upgrades the CLI again, then use the binary from the v1.14.0 release.
+
+- **Plugin users** can then update with `claude plugin update takk@takk` and run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** that map action states, results or counts themselves must handle the `sent_back` item field and result and the `returned` count before they upgrade. Sent-back items are not in `open`, `ready` or `deferred`. Open actions move to version 2 of the action kind on startup, without changing their content or revision. Back up the board data directory before bumping the module to `v1.15.0`. Hosts that vendor the viewer need the new `app.js`, `transport.js` and `style.css`.
+
 ### v1.14.0
 
 Item text and Markdown file previews in Decide render much more GitHub-style Markdown: italics, setext headings, indented code, blocks inside list items, reference links, autolinks, footnotes, alert quotes, a few attribute-free HTML tags and image links that never load remote content. The `board-usage` skill lists what renders.
