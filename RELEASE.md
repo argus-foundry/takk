@@ -118,7 +118,7 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
-### v1.17.0
+### Next release (v1.17.0)
 
 **This release upgrades the board database, and v1.16.0 or earlier cannot open it afterwards. Back up the board data before you upgrade.**
 
