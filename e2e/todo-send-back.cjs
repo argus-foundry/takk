@@ -94,6 +94,13 @@ async function main() {
     assert.deepEqual(await buttons(page, later), ["done", "dropped", "start"]);
     await shot(page, later, "sent-back");
 
+    // A plain note on a sent-back todo is still a comment.
+    await note(page, later).fill("Ask again next month.");
+    await submit(page, [later.id]);
+    await sent.getByText("The flags are still in use.").waitFor();
+    await card(page, later).locator(".sent-comments").getByText("Ask again next month.").waitFor();
+    await expectCount(page, 2);
+
     // An annotation is a reason on its own.
     await suggestDeletion(page, annotated);
     await expand(page, annotated);

@@ -1489,7 +1489,7 @@
       const empty=el('section','decision empty-state'),hint=el('p','subtle'),hasOpenItems=total(row)>0,needsYou=waiting(row).length>0;
       const held=needsYou?0:onHold(row).length;
       const noItems=held?`Nothing needs you now. ${waitingWords(held)}, in the Actions tab.`:'This board has nothing waiting on you.';
-      hint.append(el('span','desktop-empty-hint',needsYou?'Try another tab, or show deferred items.':noItems),el('span','phone-empty-hint',parked&&!showDeferred?'Use the ⋯ menu to show deferred items.':needsYou||parked?'Try another tab.':noItems));
+      hint.append(el('span','desktop-empty-hint',needsYou?'Try another tab, or show deferred items.':noItems),el('span','phone-empty-hint',held?noItems:parked&&!showDeferred?'Use the ⋯ menu to show deferred items.':needsYou||parked?'Try another tab.':noItems));
       empty.append(el('h2','',hasOpenItems?`No open ${TAB_LABEL[tab].toLowerCase()}`:`Nothing open for ${boardName(row)}`),hint);main.append(empty);
     }
     for(const r of visible)renderCard(main,r);

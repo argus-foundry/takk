@@ -18,7 +18,7 @@ export const NO_CREDENTIAL = 'no board credential'
 /** What the first answer cost, for a log line that says where startup time went. */
 export type Connected = { afterMs: number; checks: number; lastFailure: string | undefined }
 export type Notice = { id: number; claimed?: boolean }
-export type Counts = { open: number }
+export type Counts = { open: number; waiting?: number }
 export type Poll = { counts: Counts; notices: Notice[]; wake?: boolean; update?: string }
 
 export interface WakeEnv {

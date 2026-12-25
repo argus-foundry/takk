@@ -15,6 +15,7 @@ func TestInstructionsFollowKindSettings(t *testing.T) {
 	server, session := startHTTP(t, f)
 	first := session.InitializeResult().Instructions
 	for _, want := range []string{"Core rules:", "## Decision (decision)", "## FYI (fyi)", "## Action (action)", "## Todo (todo)",
+		"A sent-back action or todo", "a sent-back todo was not started",
 		"call board_kinds if unsure: the list may have changed"} {
 		if !strings.Contains(first, want) {
 			t.Fatalf("instructions miss %q:\n%s", want, first)

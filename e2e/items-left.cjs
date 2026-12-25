@@ -107,6 +107,11 @@ async function main() {
 
     // Only waiting actions: none is left to do, and the page says they are waiting.
     await visit(page, fixture.blocked);
+    // A deferred item must not hide that actions are waiting, on a phone either.
+    // Posted here so that Decide did not open on this board.
+    await post(page, fixture.blocked, "fyi", "Park me");
+    await page.locator('[data-tab="fyi"]').click();
+    await page.locator('section.decision [data-act="defer"]').click();
     await expectHero(page, "0 items left | 0 items left, 0 queued, 2 waiting");
     assert.deepEqual(await tabCounts(page), { decision: "0", fyi: "0", action: "2", todo: "0", task: "0" });
     await page.locator('[data-tab="decision"]').click();
