@@ -4,6 +4,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-25
+
 ### Added
 
 - A card says what Submit will send, such as **Done, with your note** or **Comment only · stays open**, with **Clear queued response** beside it.
@@ -525,7 +527,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/argus-foundry/takk/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/argus-foundry/takk/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/argus-foundry/takk/compare/v1.13.1...v1.14.0
 [1.13.1]: https://github.com/argus-foundry/takk/compare/v1.13.0...v1.13.1
