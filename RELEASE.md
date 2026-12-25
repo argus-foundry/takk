@@ -118,6 +118,18 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### v1.16.0
+
+No database change and no breaking change.
+
+On an action, **Done** with a note now stays Done. Response buttons no longer toggle off when pressed again, so a note can't be sent on its own by accident; use **Clear queued response** to undo. A queued card says what Submit will send, and after you send a comment the open card shows it under **You commented**.
+
+Submitting keeps your place on the board, "Answers sent" is a floating message that moves nothing, and Decide calls attention to blocking items in the board list, beside "items left" and on their tab.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** have nothing they must change. Hosts that vendor the viewer need the new `decide.html`, `app.js`, `transport.js` and `style.css` together, because `app.js` uses elements added to the page. The item list takes a new optional `include_comments=true`, which returns the caller's own sent comments; a host that proxies the list or supplies its own transport needs to pass it through to show **You commented**.
+
 ### v1.15.0
 
 **This release upgrades the board database, and v1.14.0 or earlier cannot open it afterwards. Back up the data directory before you upgrade.**
