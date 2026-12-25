@@ -306,7 +306,7 @@ func TestStandaloneWorkflow(t *testing.T) {
 		case "fyi", "action":
 			wantVersion = 2
 		case "todo":
-			wantVersion = 3
+			wantVersion = 4
 		}
 		if item.Kind != input["kind"] || item.BoardID != f.boardID || item.KindVersion != wantVersion {
 			t.Fatalf("post returned wrong kind, board or version: %+v", item)

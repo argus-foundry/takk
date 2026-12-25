@@ -868,7 +868,7 @@ A sent-back action SHALL show that it was sent back and not done, with the reaso
 
 ### Requirement: Items left
 
-The selected board's "items left" number, in both its text and its accessible label, SHALL count only items waiting on the reviewer: open items that are not deferred, not sent back, not of a quiet kind and not of the host's task kind. Todo is a quiet kind. A custom kind SHALL count unless its definition is quiet, and an item with no available definition SHALL count. An action waiting on a trigger SHALL count. A queued response that closes or sends back an item SHALL remove it from the number, and showing deferred items SHALL NOT add them. The tab counts and rail columns SHALL keep counting every kind. The label SHALL read "item left" for exactly one and "items left" otherwise.
+The selected board's "items left" number, in both its text and its accessible label, SHALL count only items waiting on the reviewer: open items that are not deferred, not sent back, not of a quiet kind and not of the host's task kind. Todo is a quiet kind. A custom kind SHALL count unless its definition is quiet, and an item with no available definition SHALL count. An action waiting on a trigger (`trigger_pending`) SHALL NOT count, and SHALL count again once it is no longer pending. It SHALL stay listed and counted in the Actions tab and rail. When the number is zero while actions of the board are waiting, the page SHALL say beside it how many are waiting, as a control that opens the Actions tab at the first one, and an empty tab SHALL say they are waiting rather than that nothing is left. A queued response that closes or sends back an item SHALL remove it from the number, and showing deferred items SHALL NOT add them. The tab counts and rail columns SHALL keep counting every kind. The label SHALL read "item left" for exactly one and "items left" otherwise.
 
 #### Scenario: A board with todos and tasks
 
@@ -896,6 +896,22 @@ The selected board's "items left" number, in both its text and its accessible la
 
 - **WHEN** an agent posts a todo and then a decision to the selected board
 - **THEN** the number rises only for the decision
+
+#### Scenario: A waiting action
+
+- **WHEN** a board has one open decision and one action whose trigger is pending
+- **THEN** it says 1 item left and the Actions tab still lists the action as waiting
+
+#### Scenario: The trigger is met
+
+- **WHEN** an agent clears the pending trigger while the page is open
+- **THEN** the number rises by one
+
+#### Scenario: Only waiting actions remain
+
+- **WHEN** a board's only open items are two actions with pending triggers
+- **THEN** it says 0 items left and 2 waiting
+- **AND** choosing "2 waiting" opens the Actions tab
 
 ### Requirement: Blocking items call for attention
 
@@ -1027,4 +1043,23 @@ An open item's card SHALL show the comments the person has sent on it, each head
 #### Scenario: A redacted version
 - **WHEN** a comment quoted or pictured a version that is later redacted
 - **THEN** the card keeps the person's own text and shows neither the quote nor the image
+
+### Requirement: Send back control on todos
+
+An open todo that is not started SHALL offer Send back beside Done, Dropped and Start it, and SHALL behave as Send back does on an action: a number key, tooltip and keyboard help, a note box labelled as the reason, a required reason, text annotations and a sent-back card with the reason. The sent-back card SHALL offer Done, Dropped, Start it and a comment note, and no Defer. It SHALL NOT be offered as the next item to answer or counted in board or tab totals, and its board SHALL NOT be hidden as empty. The controls SHALL work at desktop and phone widths.
+
+#### Scenario: Send back without a reason
+
+- **WHEN** a person presses Send back on a todo with an empty note
+- **THEN** the note box has focus, an inline error shows and nothing can be submitted
+
+#### Scenario: A sent-back todo card
+
+- **WHEN** a person submits Send back with a reason
+- **THEN** the card stays with its reason, the Todos count drops and it can still be started, done or dropped
+
+#### Scenario: A started todo
+
+- **WHEN** a todo is started
+- **THEN** it offers no Send back
 
