@@ -359,10 +359,16 @@ textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--i
 .command .btn { justify-self: start; }
 .focused { scroll-margin-top: 64px; }
 
-/* Submit notices, recovery, review */
-.submit-note { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--ok); border-radius: var(--r); background: var(--ok-bg); display: grid; gap: 2px; }
-.submit-note h2, .submit-note strong { color: var(--ok); }
-.submit-note.compact { padding: 10px 14px; }
+/* Submit result toast, recovery, review. The toast floats so that nothing moves when it comes or goes. */
+.toast { position: fixed; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border: 1px solid var(--ok); border-radius: var(--r); background: linear-gradient(var(--ok-bg), var(--ok-bg)), linear-gradient(var(--dialog-bg), var(--dialog-bg)), var(--bg); box-shadow: var(--shadow-lg); animation: toast-in .18s ease-out; }
+.toast.top { top: calc(var(--safe-top) + 6px); }
+.toast-text { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.toast-text p { margin: 0; color: var(--muted); }
+.toast strong { color: var(--ok); }
+.toast.failed { border-color: var(--warn); background: linear-gradient(var(--warn-bg), var(--warn-bg)), linear-gradient(var(--dialog-bg), var(--dialog-bg)), var(--bg); }
+.toast.failed strong { color: var(--warn); }
+.toast .btn { flex: none; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
 .unsent-recovery { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); font-size: 13px; color: var(--muted); }
 .unsent-recovery summary { cursor: pointer; font-weight: 500; }
 .recovery-body { padding-top: 10px; }

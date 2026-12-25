@@ -104,7 +104,7 @@ async function desktop(page) {
   assert.equal(body.results[0].outcome, "commented");
   assert.equal(body.results[0].receipt.annotations[0].quote, "Choose a rollout plan.");
   await card(page, fixture.first).waitFor();
-  await page.locator(".submit-note").getByText("Answers sent", { exact: true }).waitFor();
+  await page.locator(".toast").getByText("Answers sent", { exact: true }).waitFor();
 }
 
 async function phone(page, launch, width) {

@@ -12,6 +12,12 @@ A blocking item means an agent is stuck until you act. Each board with one shows
 
 The count follows **items left**: a deferred, sent-back or resolved item is not counted, and one with a queued **Done** or **Send back** leaves at once. A custom item type counts when its `blocking` field is true and the type is not marked quiet. With nothing blocking, nothing is shown.
 
+## After you submit
+
+You keep your place. The card you were on stays where it is on screen, even as answered cards around it leave. If that card was one you submitted, the next unanswered one takes over.
+
+The result floats in a small message above the **Submit** bar, or over the header when it would cover the card's buttons. **Answers sent** goes away after a few seconds, or when you dismiss it. If something could not be sent, the message stays until you deal with it, and **Show item** takes you to the first one that needs another look.
+
 ## Search
 
 The **🔍** button at the right of the header, on every board, opens a search box. Press `/` to open it from the keyboard. Type an item number, such as `3939` or `#3939`, or any text. Search covers every board you can review, archived boards and resolved items included, and lists open items first. The matching item comes first for a number, followed by items whose subject, body or note contain it. Each result shows the item number, subject, board and whether it is open or resolved. Press Enter to open the first result, use the up and down arrows to pick another, or click or tap one. Escape closes the box.

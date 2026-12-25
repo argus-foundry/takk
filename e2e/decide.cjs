@@ -93,7 +93,7 @@ async function main() {
     });
 
     await button("Submit").click();
-    await page.getByText("0 sent · 2 needs another look").waitFor();
+    await page.locator(".toast").getByText("0 sent · 2 needs another look").waitFor();
     await page.reload();
     await card(stale).getByText(/unconfirmed|failed to fetch/i).waitFor();
     await button("Submit").click();
