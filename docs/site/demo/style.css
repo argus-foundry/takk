@@ -215,8 +215,16 @@ section.decision[data-queued="true"]::after { content: ""; position: absolute; t
 .sent-back { margin: 12px 0; padding: 10px 12px; border-left: 3px solid var(--warn); background: var(--warn-bg); border-radius: 6px; overflow-wrap: anywhere; }
 .sent-back p { margin: 4px 0 0; white-space: pre-wrap; }
 .sent-back blockquote { margin: 8px 0 0; }
-.sent-back-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.sent-back-images img { max-width: min(100%, 240px); max-height: 180px; border-radius: 6px; }
+.sent-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.sent-comments { display: grid; gap: 8px; margin: 12px 0; }
+.sent-comment { max-height: 14rem; overflow: auto; padding: 10px 12px; border-left: 3px solid var(--line-strong); background: var(--surface); border-radius: 6px; overflow-wrap: anywhere; }
+.sent-comment p { margin: 4px 0 0; white-space: pre-wrap; }
+.sent-comment blockquote { margin: 8px 0 0; }
+.will-send { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.will-send[hidden] { display: none; }
+.will-send p { margin: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.will-send-words { font-weight: 700; }
+.sent-images img { max-width: min(100%, 240px); height: 120px; object-fit: contain; border-radius: 6px; }
 section.decision[data-done="true"] .state { color: var(--ok); }
 .card-tools { margin-left: auto; display: inline-flex; gap: 2px; align-items: center; }
 .card-tools .btn { min-height: 28px; padding: 0 9px; font-size: 12.5px; }
@@ -331,9 +339,10 @@ section.decision.collapsed:hover { background: var(--surface-2); border-color: v
 section.decision.collapsed.kb-active, section.decision.collapsed.focused { background: var(--folded-fill) padding-box, var(--focus-edge) border-box; border-color: transparent; animation: var(--card-motion); }
 section.decision.collapsed::after { display: none; }
 .fold-check { display: grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: var(--grad); color: var(--on-gradient); font: 700 11px/1 var(--body); box-shadow: var(--fold-shadow); }
+.fold-check.stays-open { background: var(--surface-2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .fold-check svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fold-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-weight: 500; }
-.fold-answer { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 9px; border-radius: var(--pill-radius); background: var(--accent-soft); color: var(--decision-text); font: 600 12px/1.3 var(--body); box-shadow: var(--answer-shadow); }
+.fold-answer { flex-shrink: 0; max-width: 55%; overflow-wrap: anywhere; padding: 3px 9px; border-radius: var(--pill-radius); background: var(--accent-soft); color: var(--decision-text); font: 600 12px/1.3 var(--body); box-shadow: var(--answer-shadow); }
 .fold-undo { min-height: 26px !important; padding: 0 8px !important; font-size: 12px !important; }
 section.decision.waiting { opacity: var(--waiting-opacity); transform: scale(.985); filter: saturate(.55); cursor: pointer; }
 section.decision.waiting:hover { opacity: var(--waiting-hover-opacity); }
@@ -485,7 +494,7 @@ dialog::backdrop { background: var(--backdrop); backdrop-filter: var(--backdrop-
   section.decision.collapsed { gap: 6px; padding-inline: 8px; }
   .fold-kind { display: none; }
   .fold-subject { min-width: 5rem; }
-  .fold-answer { max-width: 28%; }
+  .fold-answer { max-width: 45%; }
   .opt.recommended { gap: 7px; padding-inline: 9px; }
   .opt.recommended .rec-pill { padding-inline: 6px; }
   .opt.recommended .trade { grid-template-columns: 1fr; gap: 0; }

@@ -168,16 +168,15 @@
     return wrap.children.length?wrap:null;
   }
   // Why an action was sent back, in the person's own words and images.
-  function sentBackReason(i){
-    const sent=i.sent_back,box=el('section','sent-back');box.setAttribute('role','note');
-    box.append(el('strong','','Sent back — not done'),el('p','subtle',`Waiting for the agent · ${sent.by}`));
+  // The text, annotations and images of a response the server holds.
+  function paintSent(box,i,sent){
     if(sent.note)box.append(pathText('p',sent.note));
     for(const a of sent.annotations||[]){
       if(a.quote)box.append(el('blockquote','',a.quote));
       box.append(a.comment?pathText('p',a.comment):el('p','subtle',a.type==='DELETION'?'Suggested deleting this':'Comment'));
     }
     if(sent.attachment_ids?.length){
-      const list=el('div','sent-back-images');
+      const list=el('div','sent-images');
       for(const [n,id] of sent.attachment_ids.entries()){
         const img=el('img');img.alt=`Attached image ${n+1}`;img.loading='lazy';
         img.src=`/api/v1/boards/${i.board_id}/receipts/${encodeURIComponent(sent.principal_id)}/${encodeURIComponent(sent.action_id)}/attachments/${encodeURIComponent(id)}`;
@@ -185,7 +184,60 @@
       }
       box.append(list);
     }
+  }
+  function sentBackReason(i){
+    const sent=i.sent_back,box=el('section','sent-back');box.setAttribute('role','note');
+    box.append(el('strong','','Sent back — not done'),el('p','subtle',`Waiting for the agent · ${sent.by}`));
+    paintSent(box,i,sent);
     return box;
+  }
+  // What this person has already sent on an item that is still open.
+  function sentComments(i){
+    if(!i.sent_comments?.length)return null;
+    const box=el('section','sent-comments');box.setAttribute('role','note');
+    for(const sent of i.sent_comments){
+      const one=el('div','sent-comment');one.append(el('strong','','You commented'));
+      paintSent(one,i,sent);
+      // A long comment scrolls in place, so it needs to take the keyboard.
+      if((sent.note||'').length>400||(sent.note||'').split('\n').length>8||sent.annotations?.length>2||sent.attachment_ids?.length)one.tabIndex=0;
+      box.append(one);
+    }
+    return box;
+  }
+  const queuedAction=r=>r.item.kind==='decision'&&r.draft.choice?'answer':r.draft.action;
+  // Send back leaves the person's queue, so only the agent still has it open.
+  const staysOpen=r=>queuedAction(r)!=='send_back'&&!T.closes(r.item,queuedAction(r));
+  // What Submit will send for this draft, in words.
+  function outcome(r){
+    const i=r.item,d=r.draft,action=queuedAction(r);
+    if(!action)return '';
+    const transition=i.transitions.find(t=>t.key===action);
+    let head=action==='comment'?'Comment only':ACTION_LABEL[action]||action;
+    if(transition?.feedback==='answer'){
+      const options=i.structured?.options||i.fields?.[transition.options_field]?.options;
+      const chosen=options?.find(o=>o.id===d.choice)?.label;
+      head=d.choice==='other'&&options?'Something else':r.previousChoice||chosen||'Answer';
+    }
+    const count=(n,word)=>n?[`${n} ${word}${n===1?'':'s'}`]:[];
+    const silent=transition?.feedback==='silent',note=!!d.note.trim();
+    const parts=[...note&&!silent&&action!=='comment'?['your note']:[],...count(images(r).length,'image'),...count(anns(r).length,'annotation')];
+    if(action==='comment_and_dismiss'&&parts.length)head='Dismiss';
+    if(parts.length)head+=', with '+(parts.length>1?parts.slice(0,-1).join(', ')+' and '+parts.at(-1):parts[0]);
+    if(silent&&note)head+=' · your note is not sent';
+    if(staysOpen(r))head+=' · stays open';
+    return head;
+  }
+  // The queued response in words, beside the control that removes it.
+  // discardable says there is a draft to remove even with no response chosen.
+  function willSend(r,clear,discardable=()=>false){
+    const node=el('div','will-send'),line=el('p'),lead=el('span'),words=el('span','will-send-words');words.dataset.outcome='';
+    line.append(lead,words);node.append(line,clear);
+    const update=()=>{
+      const d=r.draft,text=L.valid(r.item,d)?outcome(r):'';
+      lead.textContent=r.changed?'Queued once you reconfirm: ':'Will send: ';words.textContent=text;
+      line.hidden=!text;clear.hidden=!(r.changed||d.choice||d.action||discardable());node.hidden=line.hidden&&clear.hidden;
+    };
+    update();return {node,update};
   }
   const changedBadge=i=>i.change_unread&&!i.terminal?el('span','pill changed','Changed'):null;
   // A queued draft only opens a comparison that records an edit made after the draft's revision.
@@ -537,7 +589,9 @@
   }
   function persist(){
     if(!principal)return;
-    const drafts=Object.fromEntries(Object.entries(records).filter(([,r])=>r.draft.sent||r.draft.choice||r.draft.action||r.draft.note||r.draft.stale||anns(r).length||images(r).length));
+    const drafts=Object.fromEntries(Object.entries(records).filter(([,r])=>r.draft.sent||r.draft.choice||r.draft.action||r.draft.note||r.draft.stale||anns(r).length||images(r).length).map(([k,r])=>{
+      const {sent_comments,...item}=r.item;return [k,{...r,item}];
+    }));
     if(storage.save(storedKey(),drafts)&&redactions.size){
       try{localStorage.removeItem(`review.drafts.${principal}`);}catch{}
     }
@@ -1076,12 +1130,14 @@
     const body=el('div','situation');body.append(field('body',L.markup(i.body,document,true)));
     card.append(meta,fmt('h2','',i.subject),body);
     const changes=changeBlock(i,key(r.role,i.id),{pending:pendingChange(r)});if(changes)card.append(changes);
+    {const comments=!r.elsewhere&&sentComments(i);if(comments)card.append(comments);}
     if(r.elsewhere){
       paintReplyImages(card,r,true);
       if(r.recovery)card.append(button('Copy unsent note',()=>copyText(recoveryText(r))));
       main.append(card);return;
     }
     const actions=el('div','fyi-actions');
+    let queued=null;
     function choose(action,choice=''){
       if(d.stale)return;
       clearNotice();forgetEdit(r);d.action=action;d.choice=choice;delete d.implicit;
@@ -1133,7 +1189,7 @@
           d.implicit=true;d.action=(d.note.trim()||anns(r).length||images(r).length)?preferred?.key||'':'';d.choice='';
         }
         for(const control of actions.children)control.setAttribute('aria-pressed',String(d.action===control.dataset.response));
-        updateHint();persist();drawNav();updateBoardCounts();update();
+        updateHint();queued?.update();persist();drawNav();updateBoardCounts();update();
       };
       updateHint();group.append(label,note,hint);mountReplyImages(group,note,r,locked);card.append(group);
     }
@@ -1143,9 +1199,8 @@
       stale.append(button('Remove stale draft',()=>{delete d.stale;persist();render();}));card.append(stale);
     }
     if(r.changed&&!d.stale)card.append(button('Reconfirm response',()=>{forgetEdit(r);persist();render();}));
-    if(d.action||d.note||anns(r).length){
-      const clear=button('Clear queued response',()=>clearResponse(r),'clear');clear.disabled=locked;card.append(clear);
-    }
+    const clear=button('Clear queued response',()=>clearResponse(r),'clear');clear.disabled=locked;clear.dataset.act='undo';clear.dataset.keys='X';
+    queued=willSend(r,clear,()=>!!(d.note||anns(r).length));card.append(queued.node);
     main.append(card);
   }
   function renderCard(main,r){
@@ -1172,7 +1227,6 @@
       card.classList.add('collapsed');card.dataset.key=k;card.dataset.queued='true';card.tabIndex=0;
       if(responses.length)card.dataset.responseCount=String(responses.length);
       card.dataset.tip='Queued. Click or press Enter to change it.';card.dataset.keys='↵';
-      const answer=d.choice?(d.choice==='other'?'Something else':i.structured?.options.find(o=>o.id===d.choice)?.label||'Answer'):ACTION_LABEL[d.action]||d.action;
       const open=()=>{
         activateCard(k);expandedKey=k;render();
         const opened=document.getElementById(card.id);
@@ -1184,11 +1238,11 @@
       subject.textContent=subject.textContent;
       const kind=el('span','kind');
       kind.append(el('span','fold-kind',KIND_LABEL[i.kind]||'Decision'),` #${i.id}`);
-      const check=el('span','fold-check');
+      // A receipt that leaves the item open is not marked as finished.
+      const unfinished=staysOpen(r),check=el('span',`fold-check${unfinished?' stays-open':''}`);
       check.setAttribute('aria-hidden','true');
-      check.append($('receipt-check').content.cloneNode(true));
-      const imageLabel=images(r).length?` · ${images(r).length} ${images(r).length===1?'image':'images'}`:'';
-      card.append(check,kind,subject,el('span','fold-answer',answer+((d.note||'').trim()||anns(r).length?' · with note':'')+imageLabel),undo);
+      check.append($(unfinished?'receipt-comment':'receipt-check').content.cloneNode(true));
+      card.append(check,kind,subject,el('span','fold-answer',outcome(r)),undo);
       main.append(card);return;
     }
     card.dataset.key=k;card.dataset.queued=String(!!(d.choice||d.action));card.tabIndex=-1;
@@ -1220,6 +1274,7 @@
       }
     }
     if(sentBack)card.append(sentBackReason(i));
+    {const comments=sentComments(i);if(comments)card.append(comments);}
     card.onpointerdown=e=>{if(!e.target.closest('button,input,textarea')){activeItem=key(r.role,i.id);renderPanel();}};
     const locked=busy||expired||!session?.can_respond||!!d.sent;
     let confirm=null;
@@ -1238,7 +1293,7 @@
       hint.textContent=L.noteError(i,d);hint.hidden=!hint.textContent;
       state.textContent=r.changed?changeLabel:(d.action||d.choice)?'Queued':sentBack?'Sent back':started?'Started':i.prior_answer?reopenedLabel:'Open';
       if(done)label.textContent=noteLabel();state.dataset.s=state.textContent;
-      card.dataset.queued=String(!!(d.action||d.choice));clear.hidden=!(r.changed||d.action||d.choice);
+      card.dataset.queued=String(!!(d.action||d.choice));clear.hidden=!(r.changed||d.action||d.choice);queued.update();
       if(confirm)confirm.disabled=cannotConfirm();
       for(const b of card.querySelectorAll('.fyi-actions button'))b.setAttribute('aria-pressed',String(d.action===b.dataset.response));
       if(responses.length)responseHelp.textContent=responseHint();
@@ -1295,13 +1350,9 @@
         const label=el('span','',ACTION_LABEL[action]);
         const b=button('',()=>{
           clearNotice();r.attention=false;r.status='';
-          const toggledOff=d.action===action;
-          d.action=toggledOff?'':action;
+          // A press always leaves this response chosen; only Clear queued response removes it.
+          d.action=action;
           delete d.implicit;delete d.action_id;
-          if(toggledOff&&action!=='comment'&&(noteAction()||anns(r).length)){
-            d.action='comment';
-            if(i.kind==='fyi')d.implicit=true;
-          }
           if(d.action==='dismiss'&&(d.note.trim()||anns(r).length||images(r).length))d.action='comment_and_dismiss';
           persist();
           // Send back needs a reason, so put the person in the box that takes it.
@@ -1329,7 +1380,8 @@
       confirm.disabled=cannotConfirm();
       card.append(confirm);
     }
-    const clear=button(r.changed&&!d.choice&&!d.action?'Clear draft':'Clear queued response',()=>clearResponse(r),'clear');clear.disabled=locked;clear.hidden=!(r.changed||d.choice||d.action);clear.dataset.act='undo';card.append(clear);
+    const clear=button(r.changed&&!d.choice&&!d.action?'Clear draft':'Clear queued response',()=>clearResponse(r),'clear');clear.disabled=locked;clear.hidden=!(r.changed||d.choice||d.action);clear.dataset.act='undo';clear.dataset.keys='X';
+    const queued=willSend(r,clear);card.append(queued.node);
     const fa=card.querySelector('.fyi-actions');if(fa){const row=el('div','action-row'),help=fa.nextElementSibling;const note=card.querySelector('.note');if(note)note.before(row);else card.append(row);row.append(fa);if(help?.classList.contains('subtle'))row.append(help);}
     main.append(card);
   }
@@ -1340,7 +1392,7 @@
     for(const [role,items]of groups){
       const group=el('section','review-group');group.append(el('h2','',labelFor(role)));
       for(const r of items){
-        const i=r.item,d=r.draft,row=el('section','receipt');row.dataset.key=key(role,i.id);row.append(el('strong','',`#${i.id} ${i.subject}`),el('p','subtle',d.choice?r.previousChoice||i.structured?.options.find(o=>o.id===d.choice)?.label||'Something else':ACTION_LABEL[d.action]||d.action));
+        const i=r.item,d=r.draft,row=el('section','receipt');row.dataset.key=key(role,i.id);const words=el('p','subtle',outcome(r));words.dataset.outcome='';row.append(el('strong','',`#${i.id} ${i.subject}`),words);
         if(d.note)row.append(fmt('p','',d.note,true));
         paintReplyImages(row,r,true);
         if(i.resolution_note)row.append(fmt('p','',i.resolution_note,true));
@@ -1914,7 +1966,13 @@
             }
             if(result&&['conflict','invalid','not_found','closed','forbidden'].includes(result.outcome)){
               const note=r.draft.note,stale=anns(r).length?{revision:r.item.revision,note,annotations:anns(r)}:undefined;r.draft={...r.draft,sent:undefined,action_id:undefined};
-              if(result.outcome==='conflict'&&result.item){r.item=T.item(result.item,r.item.definition);r.draft={...draft(),note,images:images(r),...(stale?{stale}:{})};imageFeedback(r);r.attention=true;r.changed=true;r.status='Item changed. Your draft is kept; review your response again.';}
+              if(result.outcome==='conflict'&&result.item){
+                // The chosen response stays, waiting to be reconfirmed, as it does for an edit seen live.
+                const {action,choice,implicit}=r.draft;
+                r.previousChoice=r.item.structured?.options.find(option=>option.id===choice)?.label;
+                r.item=T.item(result.item,r.item.definition);r.draft={...draft(),note,images:images(r),...(stale?{stale}:{})};
+                if(r.item.transitions.some(t=>t.key===(action||(choice?'answer':''))))Object.assign(r.draft,{action,choice,implicit});
+                imageFeedback(r);r.attention=true;r.changed=true;r.status='Item changed. Your draft is kept; review your response again.';}
               else if(result.outcome==='not_found'||result.outcome==='closed'||result.item?.terminal){
                 if(result.item)r.item=T.item(result.item,r.item.definition);
                 r.closed=true;recover(r);

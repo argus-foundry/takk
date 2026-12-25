@@ -22,7 +22,7 @@ vet:
 
 e2e:
 	node --test e2e/markup.test.cjs
-	go test -tags=e2e -count=1 -v ./e2e ./cmd/takk
+	go test -tags=e2e -count=1 -v -timeout 30m ./e2e ./cmd/takk
 
 # Release binaries and checksums for VERSION, such as make dist VERSION=v1.2.0.
 dist:

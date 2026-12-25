@@ -205,7 +205,8 @@ func (s server) listItems(r request) {
 	filter := board.ListFilter{
 		Kind: q.get("kind"), State: q.get("state"), IncludeClosed: q.flag("include_closed"),
 		IncludeDeferred: q.flag("include_deferred"), IncludeDefinitions: q.flag("include_definitions"),
-		AfterID: q.number("after_id", 0, 0, math.MaxInt64), Limit: int(q.number("limit", 50, 1, 100)),
+		IncludeComments: q.flag("include_comments"),
+		AfterID:         q.number("after_id", 0, 0, math.MaxInt64), Limit: int(q.number("limit", 50, 1, 100)),
 		Order: q.get("order"), ExcludeKind: q.get("exclude_kind"), PageCursor: q.get("page_cursor"),
 	}
 	if !q.valid(r.ResponseWriter) {

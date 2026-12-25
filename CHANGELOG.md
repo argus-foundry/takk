@@ -6,6 +6,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ### Added
 
+- A card says what Submit will send, such as **Done, with your note** or **Comment only · stays open**, with **Clear queued response** beside it.
+- After you send a comment, the open card shows it under **You commented**, also after a reload. Hosts and API clients can list their own with `include_comments=true` on the item list.
 - Decide calls attention to blocking items. Boards that have one are marked with a count in the board list, the selected board shows **N blocking** beside "items left" and jumps to the first one, its tab is marked, and on a phone the board picker says when another board is blocked.
 
 ### Changed
@@ -13,6 +15,10 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 - Submitting in Decide keeps your place: the card you are on stays put instead of the board jumping to the top. If you submitted that card, the next unanswered one takes over.
 - "Answers sent" is now a floating message that moves nothing. A failed send stays up until you act, with **Show item** to go to the first item that needs another look.
 - Blocking items that arrive while Decide is open are listed first in their tab, like those already there when it loads.
+
+### Fixed
+
+- Pressing **Done** (or any other response button) a second time, such as after reopening the card or by pressing its number key, no longer clears it. With a note written, that used to send the note alone as a comment and leave the action open.
 
 ## [1.15.0] - 2026-12-23
 
