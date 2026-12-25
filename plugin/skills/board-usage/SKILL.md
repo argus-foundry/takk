@@ -94,11 +94,11 @@ Put code in backticks. `count(*)`, `snake_case`, globs and paths are left alone,
 
 Set `fields.blocking` to `true` when work is stuck until the human acts, or `false` when the step can wait. Put a command in `fields.command` and a condition in `fields.trigger`. On a blocking action the trigger only describes the condition; on a non-blocking action or a todo the item waits until the trigger is met.
 
-## A sent-back action
+## A sent-back action or todo
 
-The human can send an action back instead of doing it: "I can't do this because…". The notice says `SENT BACK, NOT done`, the receipt result is `sent_back`, and the item stays unresolved with `sent_back` holding the reason (note, annotations, images). It no longer counts as waiting on the human. It is waiting on you.
+The human can send an action, or a todo they have not started, back instead of doing it: "I can't do this because…". The notice says `SENT BACK, NOT done`, the receipt result is `sent_back`, and the item stays unresolved with `sent_back` holding the reason (note, annotations, images). It no longer counts as waiting on the human. It is waiting on you.
 
-**Never treat a sent-back action as done.** The step did not happen.
+**Never treat a sent-back item as done.** The step did not happen, and a sent-back todo was not started, so do not begin the work on the old wording.
 
 1. Read the reason with `board_receipt`, and fetch any images.
 2. Pick one:
@@ -107,7 +107,7 @@ The human can send an action back instead of doing it: "I can't do this because�
    - **Resolve** it with `done` only if the step was completed another way, or `dismiss` if it is no longer needed. Say why in the note or in an fyi.
 3. Acknowledge the notice.
 
-The human can still mark a sent-back action Done if they change their mind. You will get a new notice.
+The human can still change their mind: mark a sent-back action Done, or start, finish or drop a sent-back todo. You will get a new notice.
 
 ## Post, update, check
 
@@ -120,7 +120,7 @@ The human can still mark a sent-back action Done if they change their mind. You 
 ## Read answers, act, acknowledge
 
 1. Call `board_answers` with the board id. Add `wait_seconds` (at most 30) only when you have nothing else to do.
-2. Each pending notice names the items answered. Read the full feedback with `board_receipt`. A comment can leave the item open, a sent-back action was not done (see above), and annotations on option text matter. Fetch relevant images with `board_receipt_attachment` using the receipt identifiers and attachment ID.
+2. Each pending notice names the items answered. Read the full feedback with `board_receipt`. A comment can leave the item open, a sent-back action or todo was not done (see above), and annotations on option text matter. Fetch relevant images with `board_receipt_attachment` using the receipt identifiers and attachment ID.
 3. Do what the answer says.
 4. Call `board_acknowledge` with the notice ids you handled. Do this after you act, not before. Acknowledge only what you handled. Anything unacknowledged stays in your inbox, so it is never lost.
 

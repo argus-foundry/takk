@@ -118,6 +118,31 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
+### Next release
+
+**This release upgrades the board database, and v1.15.0 or earlier cannot open it afterwards. Back up the board data before you upgrade.**
+
+Todos you have not started have a **Send back** button, as actions do. A reason is required. The agent is told the todo was neither started nor done, and the card stays on the board as **Sent back** until the agent updates it, or until you start, finish or drop it.
+
+**Items left** in Decide, and the **open** count in the Claude Code band, no longer count an action while its trigger is pending. When only those remain, Decide shows **N waiting** and the band reads **0 ready, N waiting**.
+
+#### Back up before upgrading to the next release
+
+Each board data directory is upgraded the first time a new binary or host opens it. Back up every one you have, with everything that uses it stopped, **before** that happens.
+
+- **Standalone `~/.takk`:** follow the steps in [the v1.15.0 backup](#back-up-before-upgrading-to-v1150) (quit sessions, stop the server, check it says **Server is stopped.**), then copy the data directory:
+
+  ```sh
+  cp -Rp ~/.takk/data ~/.takk/data-before-todo-send-back
+  ```
+
+- **A board embedded in a host such as Argus:** stop the host's daemon, then copy the data directory it passes to the board, the folder holding the board's database, including any `-wal` file. It is separate from `~/.takk`, so the standalone copy does not cover it. Do this before installing a host version that pins this release.
+
+The copies hold board tokens, so keep them private. To roll back, stop everything that uses the board, move the upgraded data directory aside, put the copy back and run v1.15.0 (or the host version that pins it). Anything posted or answered since the upgrade is not in the copy. v1.15.0 refuses an upgraded database with `unsupported schema version` and changes nothing.
+
+- **Plugin users** must run `claude plugin disable takk@takk` before rolling back, because a newer plugin upgrades the CLI again.
+- **Embedding hosts** must offer `send_back` on unstarted todos, and ask for an explicit outcome before resolving a sent-back todo, so it is not recorded as done by default. Open todos move to version 4 of the todo kind on startup, without changing their content or revision. Hosts that vendor the viewer need the new `app.js`, `markup.js` and `style.css`.
+
 ### v1.15.0
 
 **This release upgrades the board database, and v1.14.0 or earlier cannot open it afterwards. Back up the data directory before you upgrade.**

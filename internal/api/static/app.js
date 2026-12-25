@@ -167,7 +167,7 @@
     }
     return wrap.children.length?wrap:null;
   }
-  // Why an action was sent back, in the person's own words and images.
+  // Why an item was sent back, in the person's own words and images.
   // The text, annotations and images of a response the server holds.
   function paintSent(box,i,sent){
     if(sent.note)box.append(pathText('p',sent.note));
@@ -187,7 +187,7 @@
   }
   function sentBackReason(i){
     const sent=i.sent_back,box=el('section','sent-back');box.setAttribute('role','note');
-    box.append(el('strong','','Sent back — not done'),el('p','subtle',`Waiting for the agent · ${sent.by}`));
+    box.append(el('strong','',i.kind==='todo'?'Sent back — not started, not done':'Sent back — not done'),el('p','subtle',`Waiting for the agent · ${sent.by}`));
     paintSent(box,i,sent);
     return box;
   }
@@ -1223,7 +1223,7 @@
     if(T.category(r.item.kind)==='other'){renderCustom(main,r);return;}
     const i=r.item,d=r.draft,done=L.isCompletion(i.kind),started=!!i.started_at&&d.sent?.action!=='start',card=el('section',`decision${i.blocking?' blocking':''}${i.trigger_pending&&!started?' later':''}`);card.id=`decision-${i.id}`;
     const sentBack=i.sent_back;
-    const responses=(i.kind==='fyi'?['comment','dismiss','comment_and_dismiss']:done&&!started?(i.kind==='todo'?['done','dropped','start']:['done','send_back']):[]).filter(action=>i.transitions.some(t=>t.key===action));
+    const responses=(i.kind==='fyi'?['comment','dismiss','comment_and_dismiss']:done&&!started?(i.kind==='todo'?['done','dropped','start','send_back']:['done','send_back']):[]).filter(action=>i.transitions.some(t=>t.key===action));
     // An item with a complete queued response folds to one line until you open it again.
     const k=key(r.role,i.id);
     if(r.elsewhere){
@@ -1298,8 +1298,8 @@
     const responseHelp=el('p','subtle');
     const responseHint=()=>{
       if(d.action&&d.action!=='comment')return boardWorkTip(d.action);
-      if(sentBack)return 'This is waiting on the agent. Add a comment, or mark it Done if you changed your mind.';
-      if(responses.includes('send_back'))return 'A note on its own is sent as a comment, and the action stays open.';
+      if(sentBack)return `This is waiting on the agent. Add a comment, or ${i.kind==='todo'?'start, finish or drop it':'mark it Done'} if you changed your mind.`;
+      if(responses.includes('send_back'))return `A note on its own is sent as a comment, and the ${i.kind} stays open.`;
       if(i.kind==='fyi')return 'Submit a note to send feedback and keep this FYI open.';
       if(i.setup)return 'Mark this done to skip it, or leave it open until the theme changes.';
       return 'Submit a note to send feedback to the agent and keep this open.';
@@ -1967,6 +1967,11 @@
             else if(p.action==='answer')acceptedCounts.answers++;
             else if(!staysOpen)acceptedCounts.completions++;
             const savedItem=result.item||result.receipt.item;
+            // Starting or finishing a sent-back item takes it back from the agent.
+            if(r.item.sent_back&&!savedItem.sent_back){
+              const row=rowFor(r.role),kind=T.category(r.item.kind);
+              if(row){row.returned=Math.max(0,row.returned-1);if(staysOpen)row.open[kind]=(row.open[kind]||0)+1;}
+            }
             if((!staysOpen||savedItem.sent_back)&&!r.item.sent_back){
               const row=rowFor(r.role),kind=T.category(r.item.kind);
               if(row&&!r.item.deferred_at)row.open[kind]=Math.max(0,(row.open[kind]||0)-1);
@@ -2128,7 +2133,7 @@
   // Keyboard layer: one active card (J/K), single-key actions on it, page-wide submit.
   const ACTION_LABEL={done:'Done',send_back:'Send back',dropped:'Dropped',start:'Start it',comment:'Comment',dismiss:'Dismiss',comment_and_dismiss:'Comment and dismiss'};
   const TIPS={done:'Mark done. The agent is notified.',send_back:'Send this back with your reason. It is not marked done.',dropped:'Drop this todo. The agent is notified.',start:'Tell the agent to start this todo. It stays open.',comment:'Send your note. The FYI stays open.',dismiss:'Close silently. No message is sent.',comment_and_dismiss:'Send your note and close the FYI'};
-  const TAB_TIPS={decision:'Choices the agent needs from you',fyi:'Updates to acknowledge, comment on or dismiss',action:'Steps for you to run, then mark done or send back',todo:'Team work to start, finish or drop',task:'Tracked work and release evidence',other:'Items with custom types'};
+  const TAB_TIPS={decision:'Choices the agent needs from you',fyi:'Updates to acknowledge, comment on or dismiss',action:'Steps for you to run, then mark done or send back',todo:'Team work to start, finish, drop or send back',task:'Tracked work and release evidence',other:'Items with custom types'};
   const positionLabel=()=>tab==='decision'?'Question':KIND_LABEL[tab];
   function roll(node,value){
     const previous=node.querySelector('.roll-value')?.textContent;
