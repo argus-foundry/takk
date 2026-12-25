@@ -167,7 +167,6 @@
     }
     return wrap.children.length?wrap:null;
   }
-  // Why an item was sent back, in the person's own words and images.
   // The text, annotations and images of a response the server holds.
   function paintSent(box,i,sent){
     if(sent.note)box.append(pathText('p',sent.note));
@@ -185,6 +184,7 @@
       box.append(list);
     }
   }
+  // Why an item was sent back, in the person's own words and images.
   function sentBackReason(i){
     const sent=i.sent_back,box=el('section','sent-back');box.setAttribute('role','note');
     box.append(el('strong','',i.kind==='todo'?'Sent back — not started, not done':'Sent back — not done'),el('p','subtle',`Waiting for the agent · ${sent.by}`));

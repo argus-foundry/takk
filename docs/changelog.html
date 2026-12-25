@@ -37,6 +37,16 @@
 <h1>Changelog</h1>
 <p>What changed in each Takk release, newest first. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and Takk uses <a href="https://semver.org/">semantic versioning</a> from 1.0. Upgrade steps for hosts and checkout users are in the <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md">release guide</a>.</p>
 <h2 id="unreleased">Unreleased</h2>
+<p>Before you upgrade: <strong>this release upgrades the board database</strong>, and v1.16.0 or earlier cannot open it afterwards, so <a href="https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-v1170">back up the data directory</a> first.</p>
+<h3>Added</h3>
+<ul>
+<li>Todos you have not started have <strong>Send back</strong> too, working as it does on actions: a reason is required, the agent is told the todo was neither started nor done, and the card stays as <strong>Sent back</strong>. If you change your mind, start, finish or drop it.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>&#34;Items left&#34; in Decide, and the &#34;open&#34; count in the Claude Code band, no longer count an action while its trigger is pending. When that leaves zero, Decide says <strong>N waiting</strong> and links to those actions, and the band reads <strong>0 ready, N waiting</strong>.</li>
+</ul>
+<h2 id="v1.16.0"><a href="https://github.com/argus-foundry/takk/compare/v1.15.0...v1.16.0">1.16.0</a> <time datetime="2026-12-25">2026-12-25</time></h2>
 <h3>Added</h3>
 <ul>
 <li>A card says what Submit will send, such as <strong>Done, with your note</strong> or <strong>Comment only · stays open</strong>, with <strong>Clear queued response</strong> beside it.</li>

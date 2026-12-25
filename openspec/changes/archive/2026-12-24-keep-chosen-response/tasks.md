@@ -13,4 +13,4 @@
 ## 3. Finish
 
 - [x] 3.1 Docs, changelog and site demo copy
-- [ ] 3.2 Full local gate and independent review
+- [x] 3.2 Full local gate and independent review

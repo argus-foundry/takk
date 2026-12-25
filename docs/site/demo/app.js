@@ -167,7 +167,6 @@
     }
     return wrap.children.length?wrap:null;
   }
-  // Why an action was sent back, in the person's own words and images.
   // The text, annotations and images of a response the server holds.
   function paintSent(box,i,sent){
     if(sent.note)box.append(pathText('p',sent.note));
@@ -185,9 +184,10 @@
       box.append(list);
     }
   }
+  // Why an item was sent back, in the person's own words and images.
   function sentBackReason(i){
     const sent=i.sent_back,box=el('section','sent-back');box.setAttribute('role','note');
-    box.append(el('strong','','Sent back — not done'),el('p','subtle',`Waiting for the agent · ${sent.by}`));
+    box.append(el('strong','',i.kind==='todo'?'Sent back — not started, not done':'Sent back — not done'),el('p','subtle',`Waiting for the agent · ${sent.by}`));
     paintSent(box,i,sent);
     return box;
   }
@@ -701,8 +701,10 @@
     replaceToast();
   }
   const total=row=>Object.entries(row.open).reduce((sum,[kind,count])=>sum+(kind==='task'?0:count),0);
-  // What waits on the person. Quiet kinds (todos), the host's tasks, deferred and sent-back items do not.
-  const asks=r=>!r.item.deferred_at&&!r.item.sent_back&&!r.item.definition?.quiet&&r.item.kind!=='todo'&&r.item.kind!==T.taskKind;
+  // What waits on the person. Quiet kinds (todos), the host's tasks, deferred and sent-back items do not,
+  // and neither does an action whose trigger is still pending.
+  const pending=r=>r.item.kind==='action'&&!!r.item.trigger_pending;
+  const asks=r=>!pending(r)&&!r.item.deferred_at&&!r.item.sent_back&&!r.item.definition?.quiet&&r.item.kind!=='todo'&&r.item.kind!==T.taskKind;
   const waiting=row=>Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&asks(r));
   const firstBoard=()=>rows.find(row=>waiting(row).length)||rows.find(row=>total(row)>0)||rows.find(row=>row.returned>0)||rows.find(row=>row.deferred>0)||rows.find(row=>row.tasks>0)||rows.find(row=>row.mode==='onboarding');
   const hasWork=row=>total(row)>0||row.deferred>0||row.tasks>0||row.returned>0;
@@ -725,6 +727,9 @@
   const tabsFor=row=>TABS.filter(kind=>kind!=='other'||row?.open.other||Object.values(records).some(r=>r.role===row?.board_id&&!r.closed&&T.category(r.item.kind)==='other'));
   const countOf=(row,kind)=>Math.max(0,baseCount(row,kind)-Object.values(records).filter(r=>r.role===row.board_id&&!r.item.sent_back&&T.category(r.item.kind)===kind&&(showDeferred||!r.item.deferred_at)&&settles(r)).length);
   const itemsLeft=row=>waiting(row).filter(r=>!settles(r)).length;
+  // Actions the person cannot act on yet. They stay in the Actions tab.
+  const onHold=row=>Object.values(records).filter(r=>r.role===row.board_id&&!r.closed&&!r.unavailable&&pending(r)&&!r.item.deferred_at&&!r.item.sent_back&&!settles(r));
+  const waitingWords=n=>`${n} ${n===1?'action is':'actions are'} waiting on a trigger`;
   // Blockers are part of "items left": an agent is stuck until the person acts.
   const blockersOf=row=>waiting(row).filter(r=>r.item.blocking&&!settles(r));
   const urgent=r=>!!r.item.blocking&&asks(r);
@@ -736,12 +741,12 @@
     shape.setAttribute('fill-rule','evenodd');svg.append(shape);mark.append(svg,el('span','',text));
     return mark;
   }
-  // Opens the tab holding the first blocker and puts the focus on its card.
-  function goToBlocker(){
-    const blockers=blockersOf(rowFor(selected)),kind=TABS.find(k=>blockers.some(r=>T.category(r.item.kind)===k));
+  // Opens the tab holding the first of these items and puts the focus on its card.
+  function goToFirst(items){
+    const kind=TABS.find(k=>items.some(r=>T.category(r.item.kind)===k));
     if(!kind||busy||answering)return;
     browse(selected,kind);
-    const first=cards().find(c=>blockers.some(r=>key(r.role,r.item.id)===c.dataset.key));
+    const first=cards().find(c=>items.some(r=>key(r.role,r.item.id)===c.dataset.key));
     if(first)goToCard(first.dataset.key);
   }
   // Sent-back cards are not counted, but the tab keys still reach them.
@@ -756,16 +761,27 @@
     const [remaining,label,queuedCount]=hero.children;
     roll(remaining,String(left));roll(queuedCount,String(count));
     label.textContent=left===1?'item left':'items left';
-    hero.setAttribute('aria-label',`${left} ${left===1?'item':'items'} left, ${count} queued`);
+    // Zero alone would read as all done, so say what is still waiting.
+    const held=left?[]:onHold(row);
+    hero.setAttribute('aria-label',`${left} ${left===1?'item':'items'} left, ${count} queued${held.length?`, ${held.length} waiting`:''}`);
     const blockers=blockersOf(row),stat=hero.parentElement;
     let jump=stat.querySelector('.blocking-jump');
     if(!blockers.length)jump?.remove();
     else{
       if(!jump){
-        jump=blockingMark('button','blocking-jump','');jump.type='button';jump.onclick=goToBlocker;
+        jump=blockingMark('button','blocking-jump','');jump.type='button';jump.onclick=()=>goToFirst(blockersOf(rowFor(selected)));
         jump.dataset.tip='Go to the first blocking item';jump.dataset.act='blocking';stat.append(jump);
       }
       jump.querySelector('span').textContent=`${blockers.length} blocking`;
+    }
+    let later=stat.querySelector('.waiting-jump');
+    if(!held.length)later?.remove();
+    else{
+      if(!later){
+        later=button('',()=>goToFirst(onHold(rowFor(selected))),'pill later waiting-jump');
+        later.dataset.tip='Go to the actions waiting on a trigger';later.dataset.act='waiting';stat.append(later);
+      }
+      later.textContent=`${held.length} waiting`;
     }
     for(const kind of TABS){
       const b=document.querySelector(`[data-tab="${kind}"]`),n=countOf(row,kind);
@@ -1207,7 +1223,7 @@
     if(T.category(r.item.kind)==='other'){renderCustom(main,r);return;}
     const i=r.item,d=r.draft,done=L.isCompletion(i.kind),started=!!i.started_at&&d.sent?.action!=='start',card=el('section',`decision${i.blocking?' blocking':''}${i.trigger_pending&&!started?' later':''}`);card.id=`decision-${i.id}`;
     const sentBack=i.sent_back;
-    const responses=(i.kind==='fyi'?['comment','dismiss','comment_and_dismiss']:done&&!started?(i.kind==='todo'?['done','dropped','start']:['done','send_back']):[]).filter(action=>i.transitions.some(t=>t.key===action));
+    const responses=(i.kind==='fyi'?['comment','dismiss','comment_and_dismiss']:done&&!started?(i.kind==='todo'?['done','dropped','start','send_back']:['done','send_back']):[]).filter(action=>i.transitions.some(t=>t.key===action));
     // An item with a complete queued response folds to one line until you open it again.
     const k=key(r.role,i.id);
     if(r.elsewhere){
@@ -1282,8 +1298,8 @@
     const responseHelp=el('p','subtle');
     const responseHint=()=>{
       if(d.action&&d.action!=='comment')return boardWorkTip(d.action);
-      if(sentBack)return 'This is waiting on the agent. Add a comment, or mark it Done if you changed your mind.';
-      if(responses.includes('send_back'))return 'A note on its own is sent as a comment, and the action stays open.';
+      if(sentBack)return `This is waiting on the agent. Add a comment, or ${i.kind==='todo'?'start, finish or drop it':'mark it Done'} if you changed your mind.`;
+      if(responses.includes('send_back'))return `A note on its own is sent as a comment, and the ${i.kind} stays open.`;
       if(i.kind==='fyi')return 'Submit a note to send feedback and keep this FYI open.';
       if(i.setup)return 'Mark this done to skip it, or leave it open until the theme changes.';
       return 'Submit a note to send feedback to the agent and keep this open.';
@@ -1471,7 +1487,8 @@
     }
     if(!visible.length){
       const empty=el('section','decision empty-state'),hint=el('p','subtle'),hasOpenItems=total(row)>0,needsYou=waiting(row).length>0;
-      const noItems='This board has nothing waiting on you.';
+      const held=needsYou?0:onHold(row).length;
+      const noItems=held?`Nothing needs you now. ${waitingWords(held)}, in the Actions tab.`:'This board has nothing waiting on you.';
       hint.append(el('span','desktop-empty-hint',needsYou?'Try another tab, or show deferred items.':noItems),el('span','phone-empty-hint',parked&&!showDeferred?'Use the ⋯ menu to show deferred items.':needsYou||parked?'Try another tab.':noItems));
       empty.append(el('h2','',hasOpenItems?`No open ${TAB_LABEL[tab].toLowerCase()}`:`Nothing open for ${boardName(row)}`),hint);main.append(empty);
     }
@@ -1950,6 +1967,11 @@
             else if(p.action==='answer')acceptedCounts.answers++;
             else if(!staysOpen)acceptedCounts.completions++;
             const savedItem=result.item||result.receipt.item;
+            // Starting or finishing a sent-back item takes it back from the agent.
+            if(r.item.sent_back&&!savedItem.sent_back){
+              const row=rowFor(r.role),kind=T.category(r.item.kind);
+              if(row){row.returned=Math.max(0,row.returned-1);if(staysOpen)row.open[kind]=(row.open[kind]||0)+1;}
+            }
             if((!staysOpen||savedItem.sent_back)&&!r.item.sent_back){
               const row=rowFor(r.role),kind=T.category(r.item.kind);
               if(row&&!r.item.deferred_at)row.open[kind]=Math.max(0,(row.open[kind]||0)-1);
@@ -2111,7 +2133,7 @@
   // Keyboard layer: one active card (J/K), single-key actions on it, page-wide submit.
   const ACTION_LABEL={done:'Done',send_back:'Send back',dropped:'Dropped',start:'Start it',comment:'Comment',dismiss:'Dismiss',comment_and_dismiss:'Comment and dismiss'};
   const TIPS={done:'Mark done. The agent is notified.',send_back:'Send this back with your reason. It is not marked done.',dropped:'Drop this todo. The agent is notified.',start:'Tell the agent to start this todo. It stays open.',comment:'Send your note. The FYI stays open.',dismiss:'Close silently. No message is sent.',comment_and_dismiss:'Send your note and close the FYI'};
-  const TAB_TIPS={decision:'Choices the agent needs from you',fyi:'Updates to acknowledge, comment on or dismiss',action:'Steps for you to run, then mark done or send back',todo:'Team work to start, finish or drop',task:'Tracked work and release evidence',other:'Items with custom types'};
+  const TAB_TIPS={decision:'Choices the agent needs from you',fyi:'Updates to acknowledge, comment on or dismiss',action:'Steps for you to run, then mark done or send back',todo:'Team work to start, finish, drop or send back',task:'Tracked work and release evidence',other:'Items with custom types'};
   const positionLabel=()=>tab==='decision'?'Question':KIND_LABEL[tab];
   function roll(node,value){
     const previous=node.querySelector('.roll-value')?.textContent;

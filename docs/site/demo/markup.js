@@ -30,7 +30,7 @@ globalThis.BoardDecisions = (() => {
     if(isCompletion(item.kind)){
       if(draft.action==='comment')return !!draft.note.trim()||!!a.length||images;
       if(a.length&&!transition.allow_annotations)return false;
-      return !item.started_at&&(item.kind==='todo'?['done','dropped','start']:['done','send_back']).includes(draft.action);
+      return !item.started_at&&(item.kind==='todo'?['done','dropped','start','send_back']:['done','send_back']).includes(draft.action);
     }
     if(item.kind==='fyi')return ['comment','dismiss','comment_and_dismiss'].includes(draft.action)&&(draft.action==='dismiss'?!a.length:(!!draft.note.trim()||!!a.length||images));
     if (draft.choice === 'other') return !!draft.note.trim();

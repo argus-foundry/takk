@@ -118,30 +118,42 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
-### Next release
+### v1.17.0
 
-**This release upgrades the board database, and v1.15.0 or earlier cannot open it afterwards. Back up the board data before you upgrade.**
+**This release upgrades the board database, and v1.16.0 or earlier cannot open it afterwards. Back up the board data before you upgrade.**
 
 Todos you have not started have a **Send back** button, as actions do. A reason is required. The agent is told the todo was neither started nor done, and the card stays on the board as **Sent back** until the agent updates it, or until you start, finish or drop it.
 
 **Items left** in Decide, and the **open** count in the Claude Code band, no longer count an action while its trigger is pending. When only those remain, Decide shows **N waiting** and the band reads **0 ready, N waiting**.
 
-#### Back up before upgrading to the next release
+#### Back up before upgrading to v1.17.0
 
 Each board data directory is upgraded the first time a new binary or host opens it. Back up every one you have, with everything that uses it stopped, **before** that happens.
 
 - **Standalone `~/.takk`:** follow the steps in [the v1.15.0 backup](#back-up-before-upgrading-to-v1150) (quit sessions, stop the server, check it says **Server is stopped.**), then copy the data directory:
 
   ```sh
-  cp -Rp ~/.takk/data ~/.takk/data-before-todo-send-back
+  cp -Rp ~/.takk/data ~/.takk/data-before-v1.17.0
   ```
 
 - **A board embedded in a host such as Argus:** stop the host's daemon, then copy the data directory it passes to the board, the folder holding the board's database, including any `-wal` file. It is separate from `~/.takk`, so the standalone copy does not cover it. Do this before installing a host version that pins this release.
 
-The copies hold board tokens, so keep them private. To roll back, stop everything that uses the board, move the upgraded data directory aside, put the copy back and run v1.15.0 (or the host version that pins it). Anything posted or answered since the upgrade is not in the copy. v1.15.0 refuses an upgraded database with `unsupported schema version` and changes nothing.
+The copies hold board tokens, so keep them private. To roll back, stop everything that uses the board, move the upgraded data directory aside, put the copy back and run v1.16.0 (or the host version that pins it). Anything posted or answered since the upgrade is not in the copy. v1.16.0 refuses an upgraded database with `unsupported schema version` and changes nothing.
 
 - **Plugin users** must run `claude plugin disable takk@takk` before rolling back, because a newer plugin upgrades the CLI again.
 - **Embedding hosts** must offer `send_back` on unstarted todos, and ask for an explicit outcome before resolving a sent-back todo, so it is not recorded as done by default. Open todos move to version 4 of the todo kind on startup, without changing their content or revision. Hosts that vendor the viewer need the new `app.js`, `markup.js` and `style.css`.
+
+### v1.16.0
+
+No database change and no breaking change.
+
+On an action, **Done** with a note now stays Done. Response buttons no longer toggle off when pressed again, so a note can't be sent on its own by accident; use **Clear queued response** to undo. A queued card says what Submit will send, and after you send a comment the open card shows it under **You commented**.
+
+Submitting keeps your place on the board, "Answers sent" is a floating message that moves nothing, and Decide calls attention to blocking items in the board list, beside "items left" and on their tab.
+
+- **Plugin users** can update with `claude plugin update takk@takk` and run `/reload-plugins` in Claude Code.
+- **Checkout users** can follow the checkout upgrade steps above.
+- **Embedding hosts** have nothing they must change. Hosts that vendor the viewer need the new `decide.html`, `app.js`, `transport.js` and `style.css` together, because `app.js` uses elements added to the page. The item list takes a new optional `include_comments=true`, which returns the caller's own sent comments; a host that proxies the list or supplies its own transport needs to pass it through to show **You commented**.
 
 ### v1.15.0
 

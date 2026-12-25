@@ -4,18 +4,26 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
-Before you upgrade: **this release upgrades the board database**, and v1.15.0 or earlier cannot open it afterwards, so [back up the data directory](https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-the-next-release) first.
+Before you upgrade: **this release upgrades the board database**, and v1.16.0 or earlier cannot open it afterwards, so [back up the data directory](https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-v1170) first.
 
 ### Added
 
 - Todos you have not started have **Send back** too, working as it does on actions: a reason is required, the agent is told the todo was neither started nor done, and the card stays as **Sent back**. If you change your mind, start, finish or drop it.
+
+### Changed
+
+- "Items left" in Decide, and the "open" count in the Claude Code band, no longer count an action while its trigger is pending. When that leaves zero, Decide says **N waiting** and links to those actions, and the band reads **0 ready, N waiting**.
+
+## [1.16.0] - 2026-12-25
+
+### Added
+
 - A card says what Submit will send, such as **Done, with your note** or **Comment only · stays open**, with **Clear queued response** beside it.
 - After you send a comment, the open card shows it under **You commented**, also after a reload. Hosts and API clients can list their own with `include_comments=true` on the item list.
 - Decide calls attention to blocking items. Boards that have one are marked with a count in the board list, the selected board shows **N blocking** beside "items left" and jumps to the first one, its tab is marked, and on a phone the board picker says when another board is blocked.
 
 ### Changed
 
-- "Items left" in Decide, and the "open" count in the Claude Code band, no longer count an action while its trigger is pending. When that leaves zero, Decide says **N waiting** and links to those actions, and the band reads **0 ready, N waiting**.
 - Submitting in Decide keeps your place: the card you are on stays put instead of the board jumping to the top. If you submitted that card, the next unanswered one takes over.
 - "Answers sent" is now a floating message that moves nothing. A failed send stays up until you act, with **Show item** to go to the first item that needs another look.
 - Blocking items that arrive while Decide is open are listed first in their tab, like those already there when it loads.
@@ -529,7 +537,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.16.0...HEAD
+[1.16.0]: https://github.com/argus-foundry/takk/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/argus-foundry/takk/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/argus-foundry/takk/compare/v1.13.1...v1.14.0
 [1.13.1]: https://github.com/argus-foundry/takk/compare/v1.13.0...v1.13.1
