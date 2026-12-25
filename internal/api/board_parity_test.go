@@ -254,7 +254,7 @@ func TestBoardParityPresetVersions(t *testing.T) {
 	if r := run(2, "Note on old FYI", human); r.Outcome != "invalid" {
 		t.Fatalf("old FYI acquired optional note: %+v", r)
 	}
-	for kind, version := range map[string]int{"decision": 2, "fyi": 2, "todo": 3} {
+	for kind, version := range map[string]int{"decision": 2, "fyi": 2, "todo": 4} {
 		item := decode[board.Item](t, f.call(t, "POST", path+"/items", 201,
 			board.PostInput{Kind: kind, Subject: "New " + kind}, agent).Body)
 		if item.KindVersion != version {

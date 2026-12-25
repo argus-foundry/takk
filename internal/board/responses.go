@@ -19,6 +19,7 @@ type acceptedFeedback struct {
 	subject     string
 	note        string
 	annotations int
+	kind        string
 	// sentBack reports that the item was left sent back.
 	sentBack bool
 }
@@ -297,7 +298,7 @@ func (s *Service) applyResponse(ctx context.Context, tx *sql.Tx, a, caller acces
 	}
 	ref := ReceiptRef{ActionID: response.ActionID, Action: response.Action, PrincipalID: a.ID, Actor: actorName, ItemID: i.ID, Result: result, AttachmentCount: len(attachments)}
 	return out, &acceptedFeedback{recipient: i.Assignee, ref: ref, subject: i.Subject, note: response.Note,
-		annotations: len(annotations), sentBack: i.SentBack != nil}, nil
+		annotations: len(annotations), kind: i.Kind, sentBack: i.SentBack != nil}, nil
 }
 
 func validateFeedback(r Response, tr Transition, i Item) error {

@@ -250,7 +250,7 @@ func presetVersion(key string) int {
 	case "decision", "fyi":
 		return 2
 	case "todo":
-		return 3
+		return 4
 	case "action":
 		return 2
 	default:
@@ -302,16 +302,7 @@ func presets(key string, version int) (Kind, bool) {
 			k.Fields = append(k.Fields, Field{Key: "blocking", Label: "Blocking", Type: FieldBoolean, Required: true}, Field{Key: "command", Label: "Command", Type: FieldText, MaxBytes: 16384})
 			// Version 2 only adds to version 1; a schema migration repins open actions.
 			if version >= 2 {
-				k.Transitions[len(k.Transitions)-1].AllowAnnotations = true
-				k.States = append(k.States, State{Key: "returned", AwaitsAgent: true})
-				returnedDone := k.Transitions[len(k.Transitions)-1]
-				returnedDone.From = "returned"
-				k.Transitions = append(k.Transitions,
-					Transition{Key: "send_back", From: "open", To: "returned", Roles: human, Feedback: FeedbackTransition, AllowAnnotations: true, RequireFeedback: true},
-					comment("returned"), returnedDone,
-					// Lets the agent replace a sent-back action without recording it as done.
-					Transition{Key: "dismiss", From: "returned", To: "resolved", Roles: assignedWorker, Feedback: FeedbackTransition,
-						SilentRoles: nonHuman, AgentAuthorOrAssigneeOnly: true})
+				k.addSendBack()
 			}
 		} else {
 			k.Label, k.Purpose = "Todo", builtinGuidance["todo"]
@@ -331,11 +322,39 @@ func presets(key string, version int) (Kind, bool) {
 				Transition{Key: "start", From: "open", To: "started", Roles: human, Feedback: FeedbackTransition, StampStart: true},
 				Transition{Key: "dropped", From: "open", To: "resolved", Roles: workers, Feedback: FeedbackTransition, AssigneeOnly: true},
 				comment("started"), done, dropped)
+			// Version 4 only adds to version 3; a schema migration repins open todos.
+			if version >= 4 {
+				k.addSendBack()
+			}
 		}
 	default:
 		return Kind{}, false
 	}
 	return k, true
+}
+
+// addSendBack lets a person hand an open item back to its agent. A sent-back
+// item accepts what an open one does, and the agent can also dismiss it.
+func (k *Kind) addSendBack() {
+	human, comment := []Role{Human}, Transition{Key: "comment", From: "returned", To: "returned", Roles: []Role{Human}, Feedback: FeedbackComment}
+	var again []Transition
+	for i, tr := range k.Transitions {
+		if tr.From != "open" || tr.Feedback == FeedbackComment {
+			continue
+		}
+		// An annotation made as a reason must not block the other responses.
+		k.Transitions[i].AllowAnnotations = true
+		tr = k.Transitions[i]
+		tr.From = "returned"
+		again = append(again, tr)
+	}
+	k.States = append(k.States, State{Key: "returned", AwaitsAgent: true})
+	k.Transitions = append(k.Transitions, Transition{Key: "send_back", From: "open", To: "returned", Roles: human,
+		Feedback: FeedbackTransition, AllowAnnotations: true, RequireFeedback: true}, comment)
+	k.Transitions = append(k.Transitions, again...)
+	// Lets the agent replace a sent-back item without recording it as done.
+	k.Transitions = append(k.Transitions, Transition{Key: "dismiss", From: "returned", To: "resolved", Roles: []Role{Agent, Integration},
+		Feedback: FeedbackTransition, SilentRoles: []Role{Agent, Integration, Administrator}, AgentAuthorOrAssigneeOnly: true})
 }
 
 // loadKind returns the stored version, or the latest when version is zero.

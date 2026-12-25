@@ -218,7 +218,7 @@ func TestOpenActionsGainSendBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	must(db.ExecContext(ctx, `UPDATE items SET kind_version=1, payload=json_set(payload,'$.kind_version',1)`))
-	must(db.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schema-1)))
+	must(db.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schema-2)))
 	db.Close()
 
 	db = must(store.Open(ctx, path))
