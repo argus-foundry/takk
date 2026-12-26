@@ -108,6 +108,9 @@ func (s *Service) importItem(ctx context.Context, tx *sql.Tx, a access, input Im
 	if i.Kind == "action" && i.KindVersion == 1 && !i.Terminal {
 		i.KindVersion = 2
 	}
+	if i.Kind == "todo" && i.KindVersion < 4 && i.State == "open" {
+		i.KindVersion = 4
+	}
 	if i.SentBack != nil {
 		i.DeferredAt = nil
 	}

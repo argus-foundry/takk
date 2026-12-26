@@ -325,7 +325,11 @@ func feedbackSummary(entries []acceptedFeedback) string {
 				fmt.Fprintln(&summary, "The images that gave the reason have been removed.")
 			}
 		}
-		fmt.Fprintln(&summary, "The action waits for you: rewrite, replace or resolve it. Never treat it as done.")
+		what := "The action"
+		if f.kind == "todo" {
+			what = "The todo was not started. It"
+		}
+		fmt.Fprintln(&summary, what+" waits for you: rewrite, replace or resolve it. Never treat it as done.")
 	}
 	return summary.String()
 }

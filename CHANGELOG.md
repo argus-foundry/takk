@@ -4,6 +4,16 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+Before you upgrade: **this release upgrades the board database**, and v1.16.0 or earlier cannot open it afterwards, so [back up the data directory](https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-v1170) first.
+
+### Added
+
+- Todos you have not started have **Send back** too, working as it does on actions: a reason is required, the agent is told the todo was neither started nor done, and the card stays as **Sent back**. If you change your mind, start, finish or drop it.
+
+### Changed
+
+- "Items left" in Decide, and the "open" count in the Claude Code band, no longer count an action while its trigger is pending. When that leaves zero, Decide says **N waiting** and links to those actions, and the band reads **0 ready, N waiting**.
+
 ## [1.16.0] - 2026-12-25
 
 ### Added

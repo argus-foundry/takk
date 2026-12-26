@@ -1,0 +1,4 @@
+- [x] 1 Failing browser and plugin tests
+- [x] 2 Decide header and empty state, plugin band
+- [x] 3 Documentation, changelog and demo
+- [x] 4 Gate, independent review, archive, pull request

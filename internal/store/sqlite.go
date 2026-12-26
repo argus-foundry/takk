@@ -316,4 +316,9 @@ ALTER TABLE reply_attachments ADD COLUMN agent_data BLOB;
 -- be sent back. Revision, content and read state are unchanged.
 UPDATE items SET kind_version=2, payload=json_set(payload,'$.kind_version',2)
 WHERE kind='action' AND kind_version=1 AND terminal=0;
+`, `
+-- Todo version 4 adds send back to todos not yet started, so those move to it.
+-- Started and closed todos keep their version; nothing else changes.
+UPDATE items SET kind_version=4, payload=json_set(payload,'$.kind_version',4)
+WHERE kind='todo' AND kind_version<4 AND state='open';
 `}

@@ -4,7 +4,9 @@ Decide is the review page. The rail on the left (the **Boards** drawer on a phon
 
 ## Items left
 
-The number above a board's tabs is what needs you now: open decisions, FYIs and actions, plus custom item types that are not marked quiet. Todos and tasks are never counted, and neither are deferred or sent-back items, so a board holding only those says **0 items left**. The tabs and the rail still count every type.
+The number above a board's tabs is what you can act on now: open decisions, FYIs and ready actions, plus custom item types that are not marked quiet. Todos and tasks are never counted, and neither are deferred or sent-back items, so a board holding only those says **0 items left**. The tabs and the rail still count every type.
+
+An action waiting on a trigger is not counted either, until the agent says the trigger is met. It stays in the Actions tab, marked **Later**. When the number is zero and actions are waiting, **N waiting** beside it takes you to them.
 
 ## Blocking items
 
@@ -40,11 +42,11 @@ Pressing a response button chooses it, and pressing it again keeps it chosen. To
 
 A note you type without choosing a response is a comment, and the item stays open. After you submit it, the card shows it under **You commented** for as long as the item is open.
 
-## Send an action back
+## Send an action or todo back
 
-An action card has two buttons: **Done** (key `1`) and **Send back** (key `2`). Use **Send back** when you cannot or will not do the step, and say why with a note, an annotation or a reply image. A reason is required.
+An action card has two buttons: **Done** (key `1`) and **Send back** (key `2`). A todo you have not started has **Done**, **Dropped**, **Start it** and **Send back** (keys `1` to `4`). Use **Send back** when you cannot or will not do the step, and say why with a note, an annotation or a reply image. A reason is required.
 
-The agent is told the action was sent back, was not done, and why. The card stays on the board as **Sent back** with your reason, and stops counting as waiting on you. It comes back as open and unread when the agent updates it. If you change your mind, mark it **Done**. A note sent on its own is still a comment and leaves the action open.
+The agent is told the item was sent back, was not done (nor, for a todo, started), and why. The card stays on the board as **Sent back** with your reason, and stops counting as waiting on you. It comes back as open and unread when the agent updates it. If you change your mind, mark it **Done**; a sent-back todo can also be started or dropped. A todo you already started cannot be sent back, and a sent-back item cannot be deferred. A note sent on its own is still a comment and leaves the item open.
 
 ## Edited items
 

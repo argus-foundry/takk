@@ -194,7 +194,7 @@ func redactNotices(ctx context.Context, tx *sql.Tx, i Item) error {
 				subject = "Previous version redacted"
 			}
 			entries = append(entries, acceptedFeedback{ref: ref, subject: subject, note: receipt.Note,
-				annotations: len(receipt.Annotations), sentBack: receipt.Item.SentBack != nil})
+				annotations: len(receipt.Annotations), kind: receipt.Item.Kind, sentBack: receipt.Item.SentBack != nil})
 		}
 		if affected {
 			notice.Summary = feedbackSummary(entries)

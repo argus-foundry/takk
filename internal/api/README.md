@@ -48,8 +48,8 @@ next page can be empty. Item counts cover the whole board, including
 `open`, `deferred`, `closed`, `unread`, `ready`, and `returned`, with `by_kind` breakdowns.
 Ready items are open, non-deferred and have no pending trigger.
 
-A human sends an action back with the `send_back` action and a note,
-annotation or reply image. The receipt result is `sent_back`. The item stays
+A human sends an action, or a todo not yet started, back with the `send_back`
+action and a note, annotation or reply image. The receipt result is `sent_back`. The item stays
 unresolved in `returned` and carries `sent_back` (`action_id`, `principal_id`,
 `revision`, `by`, `note`, `annotations`, `attachment_ids`, `at`). It was not
 done. It counts only as `returned`, cannot be deferred, and reopens on the next
