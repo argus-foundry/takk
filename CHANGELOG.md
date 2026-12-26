@@ -4,6 +4,8 @@ What changed in each Takk release, newest first. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-26
+
 Before you upgrade: **this release upgrades the board database**, and v1.16.0 or earlier cannot open it afterwards, so [back up the data directory](https://github.com/argus-foundry/takk/blob/main/RELEASE.md#back-up-before-upgrading-to-v1170) first.
 
 ### Added
@@ -537,7 +539,8 @@ The first release.
 - A Settings page. [#21](https://github.com/argus-foundry/takk/pull/21)
 - A Go package and client for embedding the board in another app. [#22](https://github.com/argus-foundry/takk/pull/22)
 
-[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.16.0...HEAD
+[Unreleased]: https://github.com/argus-foundry/takk/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/argus-foundry/takk/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/argus-foundry/takk/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/argus-foundry/takk/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/argus-foundry/takk/compare/v1.13.1...v1.14.0

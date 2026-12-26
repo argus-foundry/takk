@@ -118,7 +118,7 @@ On startup, use `Bootstrap` with stable administrator and human IDs and a human 
 
 ## Release notes
 
-### Next release (v1.17.0)
+### v1.17.0
 
 **This release upgrades the board database, and v1.16.0 or earlier cannot open it afterwards. Back up the board data before you upgrade.**
 
@@ -140,7 +140,8 @@ Each board data directory is upgraded the first time a new binary or host opens 
 
 The copies hold board tokens, so keep them private. To roll back, stop everything that uses the board, move the upgraded data directory aside, put the copy back and run v1.16.0 (or the host version that pins it). Anything posted or answered since the upgrade is not in the copy. v1.16.0 refuses an upgraded database with `unsupported schema version` and changes nothing.
 
-- **Plugin users** must run `claude plugin disable takk@takk` before rolling back, because a newer plugin upgrades the CLI again.
+- **Plugin users** can update with `claude plugin update takk@takk` and run `/reload-plugins` in Claude Code, after the backup. Before rolling back, run `claude plugin disable takk@takk`, because a newer plugin upgrades the CLI again.
+- **Checkout users** can follow the checkout upgrade steps above, after the backup.
 - **Embedding hosts** must offer `send_back` on unstarted todos, and ask for an explicit outcome before resolving a sent-back todo, so it is not recorded as done by default. Open todos move to version 4 of the todo kind on startup, without changing their content or revision. Hosts that vendor the viewer need the new `app.js`, `markup.js` and `style.css`.
 
 ### v1.16.0
